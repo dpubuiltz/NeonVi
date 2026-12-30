@@ -54,4 +54,4 @@ if [ -n "$mem_gb" ]; then
 fi
 host="${host:-unknown host}"
 
-printf 'winmac: %s | %s | %s\n' "$ver" "$os" "$host"
+printf 'silvex: %s | %s | %s\n' "$ver" "$os" "$host"

@@ -8,7 +8,7 @@ wine=${WINE:-"$root/target/wine-cx/bin/wine"}
 wineserver="$(dirname -- "$wine")/wineserver"
 [ -x "$wineserver" ] || { echo "Cannot find wineserver next to wine." >&2; exit 1; }
 cc=${MINGW_CC:-x86_64-w64-mingw32-gcc}
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/winmac-spatial.XXXXXX")
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/silvex-spatial.XXXXXX")
 export WINEPREFIX="$tmp/prefix"
 export WINESERVER="$wineserver"
 cleanup() {

@@ -3,7 +3,7 @@ static void shadowFixture(NSString *path,const char *arg,const char *size)
     char *end=NULL;
     float radius=strtof(arg,&end);
     check(end!=arg && !*end && isfinite(radius) && radius>=0 && radius<=32,@"Invalid radius");
-    check(replay_outside_tree(path),@"Choose a path outside WinMac");
+    check(replay_outside_tree(path),@"Choose a path outside Silvex");
     // The game also blurs a 512x512 source into the 256x256 target: the same pattern at that size.
     unsigned extent=size ? (unsigned)atoi(size) : 256;
     check(extent==256 || extent==512,@"Invalid input size (256 or 512)");
@@ -47,7 +47,7 @@ static BOOL shadowRun(NSDictionary *sample,NSString *axis,int count,NSString *ou
     id<MTLDevice> gpu=MTLCreateSystemDefaultDevice();
     id<MTLCommandQueue> queue=[gpu newCommandQueue];
     NSError *error=nil;
-    NSString *path=NSProcessInfo.processInfo.environment[@"WINMAC_REPLAY_METALLIB"];
+    NSString *path=NSProcessInfo.processInfo.environment[@"SVX_REPLAY_METALLIB"];
     check(path.length && queue,@"Missing converter output or Metal queue");
     id<MTLLibrary> library=[gpu newLibraryWithURL:[NSURL fileURLWithPath:path] error:&error];
     check(library && library.functionNames.count==1,error.description ?: @"Invalid shadow library");

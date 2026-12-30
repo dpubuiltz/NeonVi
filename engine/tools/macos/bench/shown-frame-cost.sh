@@ -4,7 +4,7 @@
 # Each number is the middle of nine runs of 40 passes that keep the GPU busy throughout, so its clock is the same for all.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/winmac-cost.XXXXXX")"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/silvex-cost.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 sh "$root/tools/macos/metal-bridge.sh" "$tmp/out" none >/dev/null
 sed -n '/^#import <AppKit\/AppKit.h>/,/^OBJC$/p' "$root/tools/macos/metal-bridge.sh" | sed '$d' > "$tmp/cost.m"
@@ -139,7 +139,7 @@ int main(void)
         printf("make one frame               %.3f ms\ncopy at 1080p                %.3f ms\nMetalFX spatial to the panel %.3f ms\ncopy at the panel's size     %.3f ms\n",
                c_made, c_copy, c_fx, c_same);
         printf("draw a made frame   after MetalFX %.3f, edge %.3f, linear %.3f ms\ndraw a real frame   after MetalFX %.3f, edge %.3f, linear %.3f ms\n", g_fx, g_edge, g_linear, c_same, c_edge, c_linear);
-        // 12 rendered and 48 made frames a second, each drawn into a texture and copied to the screen (WINMAC_METALFX_FG_LINE).
+        // 12 rendered and 48 made frames a second, each drawn into a texture and copied to the screen (SVX_METALFX_FG_LINE).
         double each = 60 * c_same, make = 48 * c_made;
         double a = 60 * (c_copy + c_fx) + 48 * g_fx + 12 * c_same, b = 48 * g_edge + 12 * c_edge, c = 48 * g_linear + 12 * c_linear;
         printf("each second, 12 rendered and 48 made: making %.0f ms, copies to the screen %.0f ms, scaling MetalFX %.0f, edge %.0f, linear %.0f ms\n", make, each, a, b, c);
@@ -147,9 +147,9 @@ int main(void)
     }
 }
 OBJC
-/usr/bin/clang -include "$tmp/out/winmac-family.h" -arch arm64 -mmacosx-version-min=15.0 -O1 -fobjc-arc -fvisibility=hidden \
+/usr/bin/clang -include "$tmp/out/silvex-family.h" -arch arm64 -mmacosx-version-min=15.0 -O1 -fobjc-arc -fvisibility=hidden \
     -Wno-unused-function -Wno-unused-parameter -DWM_USB_AUDIO_TRIAL -framework IOKit \
     -iquote "$root/tools/metal/frame-replay" -iquote "$root/tools/metal/bridge" -I"$root/tools/metal/bridge" -I"$root" \
     "$root/tools/metal/bridge/dualsense.m" -x objective-c "$tmp/cost.m" -framework CoreAudio -framework GameController \
     -framework CoreHaptics -framework Metal -framework MetalFX -framework QuartzCore -framework Foundation -framework AppKit -o "$tmp/cost"
-WINMAC_METALFX_FG_GUARD=1 "$tmp/cost" 2> "$tmp/log" || { tail -20 "$tmp/log" >&2; exit 1; }
+SVX_METALFX_FG_GUARD=1 "$tmp/cost" 2> "$tmp/log" || { tail -20 "$tmp/log" >&2; exit 1; }

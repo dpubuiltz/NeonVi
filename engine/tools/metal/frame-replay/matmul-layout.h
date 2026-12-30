@@ -53,7 +53,7 @@ static NSData *layoutTruth(NSData *left, NSData *right, NSData *initial, NSData 
 
 static void layoutFixture(NSString *path, char **dimensions, BOOL wide)
 {
-    check(replay_outside_tree(path), @"Choose a path outside WinMac");
+    check(replay_outside_tree(path), @"Choose a path outside Silvex");
     unsigned shape[3]={64,520,128};
     if (dimensions) for (int axis=0; axis<3; axis++) {
         const char *arg=dimensions[axis];
@@ -142,7 +142,7 @@ static BOOL layoutRun(NSDictionary *frame, id<MTLCommandQueue> queue, id<MTLLibr
         check(product!=nil,@"Cannot allocate matrix output");
         if (converted) {
             bindings[mode]=originalBindings(gpu,inputs,product,params);
-            if ([mode isEqual:@"preset25"] && getenv("WINMAC_REPLAY_TEST_STRIDE")) {
+            if ([mode isEqual:@"preset25"] && getenv("SVX_REPLAY_TEST_STRIDE")) {
                 id<MTLBuffer> formats=bindings[mode][@"formats"];
                 for (NSUInteger slot=1; slot<formats.length/4; slot+=4) ((uint32_t *)formats.contents)[slot]=4;
             }

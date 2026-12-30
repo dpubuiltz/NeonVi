@@ -4,7 +4,7 @@ typedef struct {
 
 static id<MTLComputePipelineState> originalPipeline(id<MTLDevice> gpu)
 {
-    NSString *path=NSProcessInfo.processInfo.environment[@"WINMAC_REPLAY_METALLIB"];
+    NSString *path=NSProcessInfo.processInfo.environment[@"SVX_REPLAY_METALLIB"];
     check(path.length>0,@"Missing converted MatMul library");
     NSError *error=nil;
     id<MTLLibrary> library=[gpu newLibraryWithURL:[NSURL fileURLWithPath:path] error:&error];

@@ -1,4 +1,4 @@
-// `WINMAC_METALFX_CALM=<0..1>` (off unless set): a step between MetalFX's temporal scaler and the title's texture that calms
+// `SVX_METALFX_CALM=<0..1>` (off unless set): a step between MetalFX's temporal scaler and the title's texture that calms
 // what blinks. A thing thinner than a rendered pixel (a lamp's arm, a railing, a far window) is hit in one frame and missed in
 // the next, and at small render sizes the scaler lets part of that through.
 //
@@ -10,20 +10,20 @@
 // range of the scaler's picture one rendered pixel around, the hold ends when the changes stop, and changes too large to be
 // this kind of blinking are not held. Needs reversed depth, which the title has.
 //
-// `WINMAC_METALFX_CALM_EDGES=1` loosens the last brake where the picture itself has an edge as strong as the changes and stands
+// `SVX_METALFX_CALM_EDGES=1` loosens the last brake where the picture itself has an edge as strong as the changes and stands
 // (nearly) still: thin dark bars before a bright window swing by far more than 20 % and were never held.
 //
-// `WINMAC_METALFX_RIM=<0..1>` (off unless set): the outlines of what moves against its background (a leg before a floor, a
+// `SVX_METALFX_RIM=<0..1>` (off unless set): the outlines of what moves against its background (a leg before a floor, a
 // fan's blades) come out of the scaler in steps of a rendered pixel, as what is uncovered there has no history. The search
 // marks them (the nearest and the farthest thing of 3x3 rendered pixels move apart); the step that sharpens leaves them
 // unsharpened and draws them smooth along the edge instead, the way FXAA does. Everything else is sharpened as before.
 //
-// `WINMAC_METALFX_SOFT_LIGHT=<0..1>` (off unless set, with `WINMAC_METALFX_RIM`): light that moves over things that do not (sun
+// `SVX_METALFX_SOFT_LIGHT=<0..1>` (off unless set, with `SVX_METALFX_RIM`): light that moves over things that do not (sun
 // through leaves, the shade of a car, reflections in glass) has no motion vectors, so the scaler works from single noisy
 // frames there and frays it. Where the brightness of a spot has just changed a lot against the last frame, followed along the
 // motion, and is not held as blinking, the picture is softened by about a rendered pixel and not sharpened.
 //
-// `WINMAC_METALFX_UNCOVERED=<0..1>` (off unless set, with `WINMAC_METALFX_RIM`): what comes free behind something that moves (the
+// `SVX_METALFX_UNCOVERED=<0..1>` (off unless set, with `SVX_METALFX_RIM`): what comes free behind something that moves (the
 // wall behind a head) has no history, neither in the scaler nor in the title's own noise filters, and trembles for some ten
 // frames: a band behind the outline, as long as the thing is fast. The search knows such a place by the last frame's motion
 // there, which was another thing's. Its sums begin anew (the jump from hair to wall is not a change of the wall), and for 12
@@ -184,10 +184,10 @@ static float mfx_calm_amount(void)
     static float amount;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        const char *e = getenv("WINMAC_METALFX_CALM");
+        const char *e = getenv("SVX_METALFX_CALM");
         float v = e && e[0] ? strtof(e, NULL) : 0.0f;
         amount = v > 0.0f ? (v < 1.0f ? v : 1.0f) : 0.0f;
-        if (amount > 0.0f) fprintf(stderr, "winmac_metal: WINMAC_METALFX_CALM=%.2f: what blinks after the upscale is held\n", amount);
+        if (amount > 0.0f) fprintf(stderr, "silvex_metal: SVX_METALFX_CALM=%.2f: what blinks after the upscale is held\n", amount);
     });
     return amount;
 }
@@ -198,10 +198,10 @@ static float mfx_rim_amount(void)
     static float amount;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        const char *e = getenv("WINMAC_METALFX_RIM");
+        const char *e = getenv("SVX_METALFX_RIM");
         float v = e && e[0] ? strtof(e, NULL) : 0.0f;
         amount = v > 0.0f ? (v < 1.0f ? v : 1.0f) : 0.0f;
-        if (amount > 0.0f) fprintf(stderr, "winmac_metal: WINMAC_METALFX_RIM=%.2f: outlines of what moves are drawn smooth\n", amount);
+        if (amount > 0.0f) fprintf(stderr, "silvex_metal: SVX_METALFX_RIM=%.2f: outlines of what moves are drawn smooth\n", amount);
     });
     return amount;
 }
@@ -212,10 +212,10 @@ static float mfx_soft_amount(void)
     static float amount;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        const char *e = getenv("WINMAC_METALFX_SOFT_LIGHT");
+        const char *e = getenv("SVX_METALFX_SOFT_LIGHT");
         float v = e && e[0] ? strtof(e, NULL) : 0.0f;
         amount = v > 0.0f ? (v < 1.0f ? v : 1.0f) : 0.0f;
-        if (amount > 0.0f) fprintf(stderr, "winmac_metal: WINMAC_METALFX_SOFT_LIGHT=%.2f: light that moves over things is softened\n", amount);
+        if (amount > 0.0f) fprintf(stderr, "silvex_metal: SVX_METALFX_SOFT_LIGHT=%.2f: light that moves over things is softened\n", amount);
     });
     return amount;
 }
@@ -226,10 +226,10 @@ static float mfx_uncovered_amount(void)
     static float amount;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        const char *e = getenv("WINMAC_METALFX_UNCOVERED");
+        const char *e = getenv("SVX_METALFX_UNCOVERED");
         float v = e && e[0] ? strtof(e, NULL) : 0.0f;
         amount = v > 0.0f ? (v < 1.0f ? v : 1.0f) : 0.0f;
-        if (amount > 0.0f) fprintf(stderr, "winmac_metal: WINMAC_METALFX_UNCOVERED=%.2f: what comes free behind something that moves is calmed\n", amount);
+        if (amount > 0.0f) fprintf(stderr, "silvex_metal: SVX_METALFX_UNCOVERED=%.2f: what comes free behind something that moves is calmed\n", amount);
     });
     return amount;
 }
@@ -238,7 +238,7 @@ static uint32_t mfx_calm_edges(void)
 {
     static uint32_t on;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ const char *e = getenv("WINMAC_METALFX_CALM_EDGES"); on = e && !strcmp(e, "1"); });
+    dispatch_once(&once, ^{ const char *e = getenv("SVX_METALFX_CALM_EDGES"); on = e && !strcmp(e, "1"); });
     return on;
 }
 
@@ -259,7 +259,7 @@ static id<MTLComputePipelineState> mfx_calm_pipeline(int i)
             [v setConstantValue:&frees type:MTLDataTypeBool atIndex:2];
             id<MTLFunction> f = [lib newFunctionWithName:k > 2 ? @"rim_finish" : k ? @"calm_hold" : @"calm_find" constantValues:v error:&e];
             if (f) pso[k] = [device newComputePipelineStateWithFunction:f error:&e];
-            if (!pso[k]) fprintf(stderr, "winmac_metal: WINMAC_METALFX_CALM: %s\n", e.localizedDescription.UTF8String ?: "?");
+            if (!pso[k]) fprintf(stderr, "silvex_metal: SVX_METALFX_CALM: %s\n", e.localizedDescription.UTF8String ?: "?");
         }
     });
     return pso[i];

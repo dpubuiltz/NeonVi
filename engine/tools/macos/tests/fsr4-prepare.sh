@@ -1,16 +1,16 @@
 #!/bin/sh
-# WINMAC_FSR4_PREPARE (tools/macos/fsr4/build.sh): the first FSR 4 frame of a session that prepared it takes less time than
+# SVX_FSR4_PREPARE (tools/macos/fsr4/build.sh): the first FSR 4 frame of a session that prepared it takes less time than
 # one that did not, and its pixels are the same. No window, no game. Needs the FSR 4 bridge (tools/macos/fsr4/install.sh).
 set -eu
 cd "$(dirname "$0")/../../.."
 kit=target/metal-fsr4
-[ -s "$kit/fsr4/winmac_fsr4.o" ] || { echo "fsr4-prepare: no FSR 4 bridge here, skipped"; exit 0; }
-WINMAC_FSR4_ROOT="${WINMAC_FSR4_ROOT:-$(cat "$kit/fsr4-root")}"; export WINMAC_FSR4_ROOT WINMAC_FSR4=1
+[ -s "$kit/fsr4/silvex_fsr4.o" ] || { echo "fsr4-prepare: no FSR 4 bridge here, skipped"; exit 0; }
+SVX_FSR4_ROOT="${SVX_FSR4_ROOT:-$(cat "$kit/fsr4-root")}"; export SVX_FSR4_ROOT SVX_FSR4=1
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-arch=$(lipo -archs "$kit/fsr4/winmac_fsr4.o")
+arch=$(lipo -archs "$kit/fsr4/silvex_fsr4.o")
 /usr/bin/clang++ -arch "$arch" -std=c++17 -fobjc-arc -mmacosx-version-min=26.0 -O2 -I"$kit/fsr4" -framework Foundation -framework Metal \
-    -framework MetalFX "$kit/fsr4/winmac_fsr4.o" -x objective-c++ - -o "$tmp/probe" <<'PROBE'
-#include "winmac_fsr4.h"
+    -framework MetalFX "$kit/fsr4/silvex_fsr4.o" -x objective-c++ - -o "$tmp/probe" <<'PROBE'
+#include "silvex_fsr4.h"
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -24,7 +24,7 @@ int main(int, char **argv) {
         id<MTL4CommandAllocator> alloc = [d newCommandAllocator];
         CHECK(q && alloc);
         // With a file name: what a session does at its start.
-        winmac_fsr4_prepare(d, @(argv[1]));
+        silvex_fsr4_prepare(d, @(argv[1]));
         const int W = 1536, H = 960, OW = 2304, OH = 1440;
         auto tex = [&](MTLPixelFormat f, int w, int h) {
             auto t = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:f width:w height:h mipmapped:NO];
@@ -47,7 +47,7 @@ int main(int, char **argv) {
         [set commit]; [set requestResidency]; [q addResidencySet:set];
         uint64_t sum = 1469598103934665603ull;
         for (int n = 0; n < 3; n++) {
-            WinMacFSR4Frame f = {};
+            SilvexFSR4Frame f = {};
             f.owner = (__bridge const void *)d;
             f.color = color; f.depth = depth; f.motion = motion; f.output = out;
             f.inWidth = W; f.inHeight = H; f.outWidth = OW; f.outHeight = OH;
@@ -57,7 +57,7 @@ int main(int, char **argv) {
             id<MTL4CommandBuffer> cb = [d newCommandBuffer];
             [cb beginCommandBufferWithAllocator:alloc];
             double t = ms();
-            CHECK(winmac_fsr4_encode_mtl4(cb, q, d, &f));
+            CHECK(silvex_fsr4_encode_mtl4(cb, q, d, &f));
             if (n == 0) printf("first %.1f\n", ms() - t);
             [cb endCommandBuffer];
             dispatch_semaphore_t done = dispatch_semaphore_create(0);
@@ -78,7 +78,7 @@ int main(int, char **argv) {
 }
 PROBE
 /usr/bin/codesign --force --sign - "$tmp/probe" 2>/dev/null
-run() { WINMAC_FSR4_PREPARE=$1 "$tmp/probe" "$tmp/fsr4-frame.key" 2>"$tmp/err" || { cat "$tmp/err" >&2; exit 1; }; }
+run() { SVX_FSR4_PREPARE=$1 "$tmp/probe" "$tmp/fsr4-frame.key" 2>"$tmp/err" || { cat "$tmp/err" >&2; exit 1; }; }
 run 0 >/dev/null    # Metal's own cache is warm for both from here on
 plain=$(run 0)
 run 1 >/dev/null    # leaves its kind of frame

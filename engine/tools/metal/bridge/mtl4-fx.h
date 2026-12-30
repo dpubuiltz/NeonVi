@@ -2,16 +2,16 @@
 // `MTL4FXFrameInterpolator`) and native Metal 4 presentation (`present_mtl4_body`).
 //
 // Included by tools/macos/metal-bridge.sh between mtl4-cmd-state.h and
-// mtl4-cmd-submit.h. All macOS 26+ APIs are guarded by WINMAC_HAVE_MTL4FX and
+// mtl4-cmd-submit.h. All macOS 26+ APIs are guarded by SVX_HAVE_MTL4FX and
 // @available(macOS 26.0, *) so both x86_64 and arm64 compile cleanly at 15.0.
 
-#if WINMAC_HAVE_MTL4 && __has_include(<MetalFX/MTL4FXTemporalScaler.h>) && __has_include(<MetalFX/MTL4FXFrameInterpolator.h>)
-#define WINMAC_HAVE_MTL4FX 1
+#if SVX_HAVE_MTL4 && __has_include(<MetalFX/MTL4FXTemporalScaler.h>) && __has_include(<MetalFX/MTL4FXFrameInterpolator.h>)
+#define SVX_HAVE_MTL4FX 1
 #else
-#define WINMAC_HAVE_MTL4FX 0
+#define SVX_HAVE_MTL4FX 0
 #endif
 
-#if WINMAC_HAVE_MTL4FX
+#if SVX_HAVE_MTL4FX
 
 #ifndef GT_MFX_TEMPORAL
 #define GT_MFX_TEMPORAL 0x4F7000ull
@@ -45,7 +45,7 @@ static __strong id mtl4_at_pres_c;
 static id<MTLBuffer> mtl4_proj_res_map, mtl4_proj_res_cam;
 static id<MTLTexture> mtl4_proj_res_d, mtl4_proj_res_m;
 
-// `WINMAC_MTL4_PRESENT_WHEN_DONE=1` (off unless set): a present goes to the display queue only when the frame it shows is
+// `SVX_MTL4_PRESENT_WHEN_DONE=1` (off unless set): a present goes to the display queue only when the frame it shows is
 // done on the main queue.
 //
 // It used to be committed at once, behind a wait for the main queue's event. In every 4 s freeze looked at (15 in five
@@ -57,9 +57,9 @@ static int present_when_done(void)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_MTL4_PRESENT_WHEN_DONE");
+        const char *e = getenv("SVX_MTL4_PRESENT_WHEN_DONE");
         on = e && strcmp(e, "1") == 0;
-        if (on) fprintf(stderr, "winmac_metal: presents wait for their frame before they go to the GPU (WINMAC_MTL4_PRESENT_WHEN_DONE)\n");
+        if (on) fprintf(stderr, "silvex_metal: presents wait for their frame before they go to the GPU (SVX_MTL4_PRESENT_WHEN_DONE)\n");
     }
     return on;
 }
@@ -71,7 +71,7 @@ static void present_in_turn(id<MTLSharedEvent> ev, u64 value, int limit_s, void 
     static dispatch_queue_t line;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        line = dispatch_queue_create("winmac.present", dispatch_queue_attr_make_with_qos_class(
+        line = dispatch_queue_create("silvex.present", dispatch_queue_attr_make_with_qos_class(
             DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
     });
     dispatch_async(line, ^{
@@ -142,7 +142,7 @@ static int mtl4_fx_enabled(void)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_MTL4_FX");
+        const char *e = getenv("SVX_MTL4_FX");
         on = (e && !strcmp(e, "0")) ? 0 : 1;
     }
     return on && mtl4_fx_is_ready;
@@ -151,14 +151,14 @@ static int mtl4_fx_enabled(void)
 static void mtl4_fx_init(void)
 {
     if (!device) return;
-    const char *e = getenv("WINMAC_MTL4_FX");
+    const char *e = getenv("SVX_MTL4_FX");
     if (e && !strcmp(e, "0")) return;
     if (@available(macOS 26.0, *)) {
         NSError *err = nil;
         MTL4CompilerDescriptor *cd = [MTL4CompilerDescriptor new];
         id<MTL4Compiler> comp = [device newCompilerWithDescriptor:cd error:&err];
         if (!comp) {
-            fprintf(stderr, "winmac_metal: mtl4 fx compiler creation failed: %s\n",
+            fprintf(stderr, "silvex_metal: mtl4 fx compiler creation failed: %s\n",
                     err.localizedDescription.UTF8String ?: "?");
             return;
         }
@@ -169,7 +169,7 @@ static void mtl4_fx_init(void)
             mtl4_pres_ubuf[i] = [device newBufferWithLength:MTL4_PRES_UBUF_BYTES
                                                     options:MTLResourceStorageModeShared | MTLResourceHazardTrackingModeUntracked];
             if (!mtl4_pres_alloc[i] || !mtl4_pres_cb[i] || !mtl4_pres_sem[i] || !mtl4_pres_ubuf[i]) {
-                fprintf(stderr, "winmac_metal: mtl4 present ring init failed at slot %d\n", i);
+                fprintf(stderr, "silvex_metal: mtl4 present ring init failed at slot %d\n", i);
                 return;
             }
             make_resident(mtl4_pres_ubuf[i]);
@@ -183,7 +183,7 @@ static void mtl4_fx_init(void)
         id<MTLFence> df4 = [device newFence];
         id<MTLSharedEvent> dev4 = [device newSharedEvent];
         if (!dq4 || !df4 || !dev4) {
-            fprintf(stderr, "winmac_metal: mtl4 display queue creation failed\n");
+            fprintf(stderr, "silvex_metal: mtl4 display queue creation failed\n");
             return;
         }
         if (residency && !detach_on()) [dq4 addResidencySet:residency];
@@ -221,13 +221,13 @@ static id mtl4_get_temporal_scaler(
         mfx4_temporal_k = want;
         if (just_created) *just_created = 1;
         mfx_remember(want);
-        fprintf(stderr, "winmac_metal: MetalFX 4 temporal scaler created %lux%lu -> %lux%lu (cfmt=%lu dfmt=%lu mfmt=%lu rfmt=%lu)\n",
+        fprintf(stderr, "silvex_metal: MetalFX 4 temporal scaler created %lux%lu -> %lux%lu (cfmt=%lu dfmt=%lu mfmt=%lu rfmt=%lu)\n",
                 (unsigned long)want.in_w, (unsigned long)want.in_h,
                 (unsigned long)want.out_w, (unsigned long)want.out_h,
                 (unsigned long)want.color_fmt, (unsigned long)want.depth_fmt,
                 (unsigned long)want.motion_fmt, (unsigned long)want.reactive_fmt);
     } else {
-        fprintf(stderr, "winmac_metal: MetalFX 4 temporal scaler unsupported for %lux%lu -> %lux%lu; falling back\n",
+        fprintf(stderr, "silvex_metal: MetalFX 4 temporal scaler unsupported for %lux%lu -> %lux%lu; falling back\n",
                 (unsigned long)want.in_w, (unsigned long)want.in_h,
                 (unsigned long)want.out_w, (unsigned long)want.out_h);
     }
@@ -257,7 +257,7 @@ static id mtl4_get_spatial_scaler(
     if (s4) {
         mfx4_spatial = s4;
         mfx4_spatial_k = want;
-        fprintf(stderr, "winmac_metal: MetalFX 4 spatial scaler created %lux%lu -> %lux%lu\n",
+        fprintf(stderr, "silvex_metal: MetalFX 4 spatial scaler created %lux%lu -> %lux%lu\n",
                 (unsigned long)want.in_w, (unsigned long)want.in_h,
                 (unsigned long)want.out_w, (unsigned long)want.out_h);
     }
@@ -357,7 +357,7 @@ static id mtl4_get_frame_interpolator(
     slot->last_use = ++mfx_fg4_use_clock;
     slot->interp = fg4;
     if (!fg4) {
-        fprintf(stderr, "winmac_metal: MTL4FXFrameInterpolator creation failed (%lux%lu c=%lu d=%lu mv=%lu ui=%lu -> %lux%lu o=%lu)\n",
+        fprintf(stderr, "silvex_metal: MTL4FXFrameInterpolator creation failed (%lux%lu c=%lu d=%lu mv=%lu ui=%lu -> %lux%lu o=%lu)\n",
                 (unsigned long)in_w, (unsigned long)in_h, (unsigned long)color_fmt,
                 (unsigned long)depth_fmt, (unsigned long)motion_fmt, (unsigned long)ui_fmt,
                 (unsigned long)out_w, (unsigned long)out_h, (unsigned long)output_fmt);
@@ -398,7 +398,7 @@ static void mtl4_draw_panels(
 {
     if (!panel_pipeline) return;
     id<MTLTexture> snap[PANELS];
-    u64 pplace[PANELS], pinset[PANELS], pextent[PANELS];
+    u64 pplace[PANELS], pinset[PANELS];
     int shown = 0;
     os_unfair_lock_lock(&panel_lock);
     shown = panels_shown;
@@ -407,7 +407,6 @@ static void mtl4_draw_panels(
             snap[i] = panel_tex[i];
             pplace[i] = panel_place[i];
             pinset[i] = panel_inset[i];
-            pextent[i] = panel_extent[i];
         }
     }
     os_unfair_lock_unlock(&panel_lock);
@@ -426,15 +425,11 @@ static void mtl4_draw_panels(
         u.rect[1] = place == 0 ? floorf((th - h) * 0.5f) : inset;
         u.rect[2] = w;
         u.rect[3] = h;
-        if (place == 2) {
-            memcpy(&u.rect[0], &pinset[i], 8);
-            memcpy(&u.rect[2], &pextent[i], 8);
-        }
         u.inv_target[0] = tw > 0.0f ? 1.0f / tw : 0.0f;
         u.inv_target[1] = th > 0.0f ? 1.0f / th : 0.0f;
         uint64_t ua = mtl4_pres_push(ubuf, uused, &u, sizeof(u), retain, unres);
         if (!ua) continue;
-        [renc setRenderPipelineState:place == 2 && mod_panel_pipeline ? mod_panel_pipeline : panel_pipeline];
+        [renc setRenderPipelineState:panel_pipeline];
         [at_v setAddress:ua atIndex:0];
         [at_f setTexture:t.gpuResourceID atIndex:0];
         [renc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
@@ -809,7 +804,7 @@ static void still_text_mtl4(id<MTL4CommandBuffer> cb, id<MTL4ArgumentTable> at_c
 }
 
 // 3x and 4x: this frame's copy and every made frame of `m` in one command buffer on the render queue. They are shown
-// by present_mtl4_body_impl's display queue afterwards, each from its own texture. Without WINMAC_METALFX_FG_SETTLE and
+// by present_mtl4_body_impl's display queue afterwards, each from its own texture. Without SVX_METALFX_FG_SETTLE and
 // the motion-aware guard: both look half a motion to each side, and these frames are not halfway.
 static BOOL fg_multi_encode_mtl4(
     const struct fg_multi *m, id<MTL4CommandQueue> q4, id<MTLTexture> src, BOOL split, u64 frame_id, BOOL paced)
@@ -940,7 +935,7 @@ static BOOL present_mtl4_body_impl(
 
     id<MTLTexture> src = a->texture ? OBJ(a->texture) : nil;
     int filter = pipeline ? present_filter() : 0;
-    // WINMAC_METAL_PRESENT_FILTER=edge (present-edge.h). 3x and 4x have no drawable yet, so no target: the layer has its format.
+    // SVX_METAL_PRESENT_FILTER=edge (present-edge.h). 3x and 4x have no drawable yet, so no target: the layer has its format.
     id<MTLRenderPipelineState> edge_pso_out = nil;
     if (filter == 3 && !(edge_pso_out = edge_present_pipeline(target ? target.pixelFormat : layer.pixelFormat))) filter = 2;
     id<MTLTexture> present_src = src;
@@ -1031,7 +1026,7 @@ static BOOL present_mtl4_body_impl(
                               || (fg_motion_snap.usage & fg4.motionTextureUsage) != fg4.motionTextureUsage)) {
                 static dispatch_once_t m4_split_fb_once;
                 dispatch_once(&m4_split_fb_once, ^{
-                    fprintf(stderr, "winmac_metal: FG UI split fallback (mtl4): fg4=%d src_u=0x%lx/0x%lx cur_u=0x%lx/0x%lx\n",
+                    fprintf(stderr, "silvex_metal: FG UI split fallback (mtl4): fg4=%d src_u=0x%lx/0x%lx cur_u=0x%lx/0x%lx\n",
                             fg4 != nil, (unsigned long)src.usage, (unsigned long)(fg4 ? fg4.uiTextureUsage : 0),
                             (unsigned long)fg_curr_color.usage, (unsigned long)(fg4 ? fg4.colorTextureUsage : 0));
                 });
@@ -1185,7 +1180,7 @@ static BOOL present_mtl4_body_impl(
                                 static int last_risk = -1;
                                 static unsigned notices;
                                 if (risky != last_risk && notices < 24) {
-                                    fprintf(stderr, "winmac_metal: motion guard frame=%llu %s\n", frame_id,
+                                    fprintf(stderr, "silvex_metal: motion guard frame=%llu %s\n", frame_id,
                                             risky ? "MetalFX (motion or reset)" : "projection eligible");
                                     ++notices;
                                 }
@@ -1243,17 +1238,17 @@ static BOOL present_mtl4_body_impl(
                                 if (layered) ++fg_made_layered;
                                 if (layered && !scene_said) {
                                     scene_said = YES;
-                                    fprintf(stderr, "winmac_metal: FG scene: frames are made without the HUD, which goes on top (%lux%lu)\n", (unsigned long)out_w, (unsigned long)out_h);
+                                    fprintf(stderr, "silvex_metal: FG scene: frames are made without the HUD, which goes on top (%lux%lu)\n", (unsigned long)out_w, (unsigned long)out_h);
                                 }
                                 static dispatch_once_t m4_settle_notice;
                                 dispatch_once(&m4_settle_notice, ^{
-                                    fprintf(stderr, "winmac_metal: FG settle active (mtl4, %lux%lu to %lux%lu%s)\n", (unsigned long)in_w, (unsigned long)in_h,
+                                    fprintf(stderr, "silvex_metal: FG settle active (mtl4, %lux%lu to %lux%lu%s)\n", (unsigned long)in_w, (unsigned long)in_h,
                                             (unsigned long)out_w, (unsigned long)out_h, fg_settle_mode() == 2 ? ", swapped every 8 s" : "");
                                 });
                             } else if (!fg_was_projected) {
                                 static dispatch_once_t m4_proj_notice;
                                 dispatch_once(&m4_proj_notice, ^{
-                                    fprintf(stderr, "winmac_metal: projected interpolation active (mtl4, %lux%lu to %lux%lu)\n",
+                                    fprintf(stderr, "silvex_metal: projected interpolation active (mtl4, %lux%lu to %lux%lu)\n",
                                             (unsigned long)in_w, (unsigned long)in_h,
                                             (unsigned long)out_w, (unsigned long)out_h);
                                 });
@@ -1302,7 +1297,7 @@ static BOOL present_mtl4_body_impl(
 
                             u64 fg_seq = ++fg_interp_count;
                             if (fg_seq == 1) {
-                                fprintf(stderr, "winmac_metal: %s 4 Frame Generation active (world=%lux%lu fmt=%lu, mv/depth=%lux%lu, ui_split=%d, drawable=%lux%lu)\n",
+                                fprintf(stderr, "silvex_metal: %s 4 Frame Generation active (world=%lux%lu fmt=%lu, mv/depth=%lux%lu, ui_split=%d, drawable=%lux%lu)\n",
                                         projected ? "Projected" : "MetalFX",
                                         (unsigned long)out_w, (unsigned long)out_h, (unsigned long)src.pixelFormat,
                                         (unsigned long)in_w, (unsigned long)in_h, (int)split,
@@ -1311,7 +1306,7 @@ static BOOL present_mtl4_body_impl(
                             if (mfx_split && !projected) {
                                 static dispatch_once_t m4_ui_split_once;
                                 dispatch_once(&m4_ui_split_once, ^{
-                                    fprintf(stderr, "winmac_metal: FG single-plane UI split active (mtl4, %lux%lu fmt=%lu)\n",
+                                    fprintf(stderr, "silvex_metal: FG single-plane UI split active (mtl4, %lux%lu fmt=%lu)\n",
                                             (unsigned long)out_w, (unsigned long)out_h, (unsigned long)src.pixelFormat);
                                 });
                             }
@@ -1534,7 +1529,7 @@ static BOOL present_mtl4_body_impl(
                 [disp_i_retain addObject:disp_motion_tex];
                 static dispatch_once_t m4_edge_notice;
                 if (edge) dispatch_once(&m4_edge_notice, ^{
-                    fprintf(stderr, "winmac_metal: FG motion edge guard active (mtl4)\n");
+                    fprintf(stderr, "silvex_metal: FG motion edge guard active (mtl4)\n");
                 });
             } else if (split) {
                 [at_f setTexture:src.gpuResourceID atIndex:3];
@@ -1669,9 +1664,9 @@ static BOOL present_mtl4_body_impl(
     [ralloc reset];
     [cb_r4 beginCommandBufferWithAllocator:ralloc];
 
-#ifdef WINMAC_HAVE_FSR4
+#ifdef SVX_HAVE_FSR4
     if (fsr4_requested() && atomic_fetch_add(&fsr4_presents, 1) == 1799 && !atomic_load(&fsr4_encoded))
-        fprintf(stderr, "winmac_metal: FSR 4 requested but no neural frame encoded in 1800 presents; check the temporal input path\n");
+        fprintf(stderr, "silvex_metal: FSR 4 requested but no neural frame encoded in 1800 presents; check the temporal input path\n");
 #endif
 
     id<MTLTexture> plane = pipeline ? present_src : nil;

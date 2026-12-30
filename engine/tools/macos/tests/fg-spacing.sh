@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/../../.."
-check=$(mktemp "${TMPDIR:-/tmp}/winmac-spacing.XXXXXX")
+check=$(mktemp "${TMPDIR:-/tmp}/silvex-spacing.XXXXXX")
 trap 'rm -f "$check"' EXIT
 clang -std=c11 -Wall -Werror -x c -o "$check" - <<'C'
 #include <assert.h>

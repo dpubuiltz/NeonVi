@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Silvex's name on the left (SILVEX_HUD_LABEL=1) and its counter on the right, for SDR and HDR10 output: each drawn in its corner
-# and only when asked for, with every letter known.
+# Silvex's counter, and its name alone when another counter is chosen (SILVEX_HUD_LABEL=1), in the left corner, for SDR and
+# HDR10 output: one box at a time, drawn only when asked for, nothing on the right, with every letter known, and fainter with SILVEX_HUD_OPACITY or `hud=` in SILVEX_LIVE.
 # TEST_PICTURE=<folder> keeps the pictures.
 set -eu
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -29,7 +29,7 @@ static id<MTLLibrary> hdr_library(NSString *s, int out, NSError **e)
     return [device newLibraryWithSource:[OUT_COLOUR_SOURCE stringByAppendingString:s] options:o error:e];
 }
 #define silvex_live_h
-static _Atomic int silvex_live_noted, silvex_delay_last;
+static _Atomic int silvex_live_noted, silvex_live_hud, silvex_delay_last;
 static const char *silvex_live_notes[1] = { "Cool" };
 static void silvex_live_watch(void) {}
 static int fps_overlay_enabled(void) { return !getenv("NO_FIGURES"); }
@@ -47,10 +47,12 @@ int main(int c, char **v)
     d.colorAttachments[0].destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
     id<MTLRenderPipelineState> p = silvex_hud_pipeline(d, hdr);
     if (!p) return 1;
-    for (const char *s = "Silvex LauncherDev - @zidhuxd"; *s; s++) if (!strchr(SX_SET, *s)) return 2;
+    for (const char *s = "Silvex Launcher FPS - CPU - GPU -"; *s; s++) if (!strchr(SX_SET, *s)) return 2;
     struct fps_hud_uniform u;
-    silvex_fill_hud(&u, 12, 48, 40, 0);
-    if ((u.mark0 == 15 && u.mark1 == 14) != label || (u.count0 > 0) != fps_overlay_enabled()) return 3;
+    if (getenv("LIVE")) atomic_store(&silvex_live_hud, atoi(getenv("LIVE")));
+    silvex_fill_hud(&u, 12, 48, 40);
+    label = label && !fps_overlay_enabled(); // the counter has the name in its own first line
+    if ((u.mark0 == 15 && u.mark1 == 0) != label || (u.count0 == 15) != fps_overlay_enabled() || u.count2 || u.count3) return 3;
     enum { W = 1200, H = 400 };
     u.inv_target[0] = 1.0f / W; u.inv_target[1] = 1.0f / H;
     MTLTextureDescriptor *td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:f width:W height:H mipmapped:NO];
@@ -69,12 +71,17 @@ int main(int c, char **v)
     NSMutableData *px = [NSMutableData dataWithLength:W * H * 4];
     [t getBytes:px.mutableBytes bytesPerRow:W * 4 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
     const uint32_t *q = px.bytes;
-    int left = 0, right = 0, middle = 0;
+    int name = 0, figures = 0, right = 0;
+    long strength = 0;
     for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
-        if (q[y * W + x] != q[W * H - 1]) { if (x < 400) left++; else if (x > 800) right++; else middle++; }
+        uint32_t a = q[y * W + x], b = q[W * H - 1];
+        if (a == b) continue;
+        if (x > 500) right++; else if (label) name++; else figures++;
+        strength += labs((long)(hdr ? a >> 10 & 1023 : a >> 8 & 255) - (long)(hdr ? b >> 10 & 1023 : b >> 8 & 255));
     }
-    printf("silvex-hud: %s: %d pixels on the left, %d on the right\n", v[1], left, right);
-    if ((left > 9000) != label || (right > 9000) != fps_overlay_enabled() || middle) return 5;
+    printf("silvex-hud: %s: name %d pixels, figures %d, right %d, strength %ld\n", v[1], name, figures, right, strength);
+    if ((name > 6000) != label || (figures > 9000) != fps_overlay_enabled() || right) return 5;
+    if (getenv("STRENGTH")) { FILE *o = fopen(getenv("STRENGTH"), "w"); fprintf(o, "%ld", strength); fclose(o); }
     if (c > 2) {
         CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
         CGContextRef g = CGBitmapContextCreate(px.mutableBytes, W, H, 8, W * 4, cs, (CGBitmapInfo)kCGImageAlphaNoneSkipLast);
@@ -92,4 +99,13 @@ for out in sdr hdr; do for label in 0 1 name; do
     set --; [ "$label" != name ] || set -- NO_FIGURES=1
     env "$@" SILVEX_HUD_LABEL=$(echo $label | sed s/name/1/) "$TMP/t" $out ${TEST_PICTURE:+"$TEST_PICTURE/$out-$label.png"} || { echo "silvex-hud: $out label $label failed ($?)" >&2; exit 1; }
 done; done
+# At 15 percent, from the start or live, it changes the picture about 15 percent as much; live 100 is the full strength again.
+for out in sdr hdr; do
+    say() { file=$1; shift; env SILVEX_HUD_LABEL=1 STRENGTH="$TMP/$file" "$@" "$TMP/t" $out ${TEST_PICTURE:+"$TEST_PICTURE/$out-$file.png"} >/dev/null || { echo "silvex-hud: $out $file failed ($?)" >&2; exit 1; }; }
+    say full A=1; say faint SILVEX_HUD_OPACITY=15; say live LIVE=15; say back SILVEX_HUD_OPACITY=15 LIVE=100
+    full=$(cat "$TMP/full") faint=$(cat "$TMP/faint")
+    echo "silvex-hud: $out: strength $full, faded $faint"
+    [ "$faint" -gt $((full * 11 / 100)) ] && [ "$faint" -lt $((full * 19 / 100)) ] && [ "$(cat "$TMP/live")" = "$faint" ] && [ "$(cat "$TMP/back")" = "$full" ] ||
+        { echo "silvex-hud: $out: wrong opacity" >&2; exit 1; }
+done
 echo "silvex-hud: ok"

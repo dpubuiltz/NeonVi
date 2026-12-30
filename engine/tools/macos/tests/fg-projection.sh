@@ -6,7 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -f "$tmp/test"; rmdir "$tmp"' EXIT
 {
     # The bridge compiler pre-includes this generated header.
-    sed -n "/^cat > .*winmac-family.h.*'HEADER'$/,/^HEADER$/ {/^cat >/d; /^HEADER$/!p; }" tools/macos/metal-bridge.sh
+    sed -n "/^cat > .*silvex-family.h.*'HEADER'$/,/^HEADER$/ {/^cat >/d; /^HEADER$/!p; }" tools/macos/metal-bridge.sh
     sed -n '/^#import <AppKit\/AppKit.h>/,/^OBJC$/ { /^OBJC$/!p; }' tools/macos/metal-bridge.sh
     cat <<'TEST'
 #include <assert.h>
@@ -118,13 +118,13 @@ int main(void)
     u64 disp_tail[12] = {OP(K_DISPATCH, 12)};
     assert(fg_tail_target_write_op(nil, disp_tail, 0, 12) == K_DISPATCH);
     assert(fg_tail_target_write_op(nil, later, 0, 17) == K_COPY_TEXTURE);
-#if WINMAC_HAVE_MFX_FG
+#if SVX_HAVE_MFX_FG
     @autoreleasepool {
         device = MTLCreateSystemDefaultDevice();
         if (@available(macOS 26.0, *)) {
             if ([device supportsFamily:(MTLGPUFamily)1010] &&
                 [MTLFXFrameInterpolatorDescriptor supportsDevice:device]) {
-                setenv("WINMAC_METALFX_FG", "0", 1);
+                setenv("SVX_METALFX_FG", "0", 1);
                 fg_project_enabled = YES;
                 mfx_fg_init();
                 assert(!mfx_fg_enabled);

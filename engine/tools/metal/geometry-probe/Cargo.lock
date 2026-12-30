@@ -43,9 +43,9 @@ dependencies = [
  "objc2",
  "objc2-foundation",
  "objc2-metal",
- "winmac-metal-host",
- "winmac-metal-proto",
- "winmac-shader",
+ "silvex-metal-host",
+ "silvex-metal-proto",
+ "silvex-shader",
 ]
 
 [[package]]
@@ -172,7 +172,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
-name = "winmac-metal-host"
+name = "silvex-metal-host"
 version = "0.1.0"
 dependencies = [
  "block2",
@@ -180,18 +180,18 @@ dependencies = [
  "objc2",
  "objc2-foundation",
  "objc2-metal",
- "winmac-metal-proto",
+ "silvex-metal-proto",
 ]
 
 [[package]]
-name = "winmac-metal-proto"
+name = "silvex-metal-proto"
 version = "0.1.0"
 dependencies = [
  "windows-sys",
 ]
 
 [[package]]
-name = "winmac-shader"
+name = "silvex-shader"
 version = "0.1.0"
 dependencies = [
  "miniz_oxide",

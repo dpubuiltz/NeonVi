@@ -1,5 +1,5 @@
 #!/bin/sh
-# WINMAC_METALFX_FG_SETTLE: on by default and off on request, and its shaders compile in every Metal version Wine may
+# SVX_METALFX_FG_SETTLE: on by default and off on request, and its shaders compile in every Metal version Wine may
 # hand out (native ARM64 Wine gets an older one than Rosetta's). Then the step itself, as the bridge encodes it, on made-up
 # pictures: a box that moves stands halfway and the HUD stays as it is. No Wine, no title files.
 set -eu
@@ -8,12 +8,12 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/tools/macos"
 cp tools/macos/play-main-mac.sh "$root/tools/macos/"
-printf '#!/bin/sh\nprintf "%%s\\n" "${WINMAC_METALFX_FG_SETTLE-unset}"\n' > "$root/tools/macos/winmac.sh"
-chmod +x "$root/tools/macos/winmac.sh"
+printf '#!/bin/sh\nprintf "%%s\\n" "${SVX_METALFX_FG_SETTLE-unset}"\n' > "$root/tools/macos/silvex.sh"
+chmod +x "$root/tools/macos/silvex.sh"
 for want in 1 0 swap; do
-    given=; [ "$want" = 1 ] || given=WINMAC_METALFX_FG_SETTLE=$want
-    got=$(env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin WINMAC_GPU=metal RAYS=0 $given sh "$root/tools/macos/play-main-mac.sh" test.exe 2>/dev/null)
-    [ "$got" = "$want" ] || { echo "WINMAC_METALFX_FG_SETTLE is $got, not $want" >&2; exit 1; }
+    given=; [ "$want" = 1 ] || given=SVX_METALFX_FG_SETTLE=$want
+    got=$(env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin SVX_GPU=metal RAYS=0 $given sh "$root/tools/macos/play-main-mac.sh" test.exe 2>/dev/null)
+    [ "$got" = "$want" ] || { echo "SVX_METALFX_FG_SETTLE is $got, not $want" >&2; exit 1; }
 done
 {
     printf '#import <Foundation/Foundation.h>\n#import <Metal/Metal.h>\n#include <math.h>\n#include "%s"\nstatic NSString *projection(void)\n{\n' "$PWD/tools/metal/bridge/fg-settle-source.h"
@@ -320,6 +320,6 @@ int main(void)
 STEP
 clang -Wall -Wno-unused-function -Wno-unused-variable -fobjc-arc -mmacosx-version-min=26.0 -I. -I"$root/x" -framework Foundation -framework Metal "$root/step.m" -o "$root/step"
 for div in 2 4; do
-    WINMAC_METALFX_FG_SETTLE=1 WINMAC_METALFX_FG_FLOW_DIV=$div "$root/step"
+    SVX_METALFX_FG_SETTLE=1 SVX_METALFX_FG_FLOW_DIV=$div "$root/step"
 done
 echo 'FG settle checks passed'

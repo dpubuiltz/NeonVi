@@ -6,20 +6,20 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 # The folder install.sh built the bridge against, where it noted one.
 noted=$(cat "$here/../../../target/metal-fsr4/fsr4-root" 2>/dev/null || true)
-export WINMAC_FSR4_ROOT="${WINMAC_FSR4_ROOT:-${noted:-$HOME/Library/Application Support/fsr4-native-macos}}"
-export WINMAC_FSR4="${WINMAC_FSR4:-1}"
-arch="${WINMAC_BRIDGE_ARCH:-x86_64}"
+export SVX_FSR4_ROOT="${SVX_FSR4_ROOT:-${noted:-$HOME/Library/Application Support/fsr4-native-macos}}"
+export SVX_FSR4="${SVX_FSR4:-1}"
+arch="${SVX_BRIDGE_ARCH:-x86_64}"
 case "$arch" in
     arm64|aarch64) arch=arm64 ;;
     x86_64) ;;
-    *) echo "unsupported WINMAC_BRIDGE_ARCH: $arch" >&2; exit 2 ;;
+    *) echo "unsupported SVX_BRIDGE_ARCH: $arch" >&2; exit 2 ;;
 esac
-export WINMAC_BRIDGE_ARCH="$arch"
-sh "$here/build.sh" "$WINMAC_FSR4_ROOT" "$tmp/adapter.o"
+export SVX_BRIDGE_ARCH="$arch"
+sh "$here/build.sh" "$SVX_FSR4_ROOT" "$tmp/adapter.o"
 /usr/bin/clang++ -arch "$arch" -std=c++17 -fobjc-arc -mmacosx-version-min=26.0 -O2 \
     -I"$tmp" -framework Foundation -framework Metal -framework MetalFX \
     "$tmp/adapter.o" -x objective-c++ - -o "$tmp/probe" <<'PROBE'
-#include "winmac_fsr4.h"
+#include "silvex_fsr4.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -42,8 +42,8 @@ int main() {
         id<MTLCommandQueue> q = [d newCommandQueue];
         CHECK(q);
         constexpr int W=1280, H=720, OW=1920, OH=1080;
-        const std::string mode = getenv("WINMAC_FSR4");
-        const char *fsr_mode = getenv("WINMAC_FSR4_MODE");
+        const std::string mode = getenv("SVX_FSR4");
+        const char *fsr_mode = getenv("SVX_FSR4_MODE");
         fprintf(stderr, "Testing %s on %s\n", (fsr_mode && *fsr_mode) ? fsr_mode : mode.c_str(), d.name.UTF8String);
         id<MTLTexture> color = tex(d, MTLPixelFormatRGBA16Float, W, H);
         id<MTLTexture> depth = tex(d, MTLPixelFormatR32Float, W, H);
@@ -63,7 +63,7 @@ int main() {
         [depth replaceRegion:region mipmapLevel:0 withBytes:z.data() bytesPerRow:4*W];
         memset(z.data(), 0, z.size()*sizeof(float));
         [motion replaceRegion:region mipmapLevel:0 withBytes:z.data() bytesPerRow:4*W];
-        WinMacFSR4Frame f = {};
+        SilvexFSR4Frame f = {};
         f.owner = &f;
         f.color = color; f.depth = depth; f.motion = motion; f.output = output;
         f.inWidth = W; f.inHeight = H; f.outWidth = OW; f.outHeight = OH;
@@ -71,15 +71,15 @@ int main() {
         f.depthReversed = 1;
         f.fence = fence;
 
-        setenv("WINMAC_FSR4", "0", 1);
-        CHECK(!winmac_fsr4_encode_frame([q commandBuffer], &f));
-        setenv("WINMAC_FSR4", mode.c_str(), 1);
-        WinMacFSR4Frame bad = f;
+        setenv("SVX_FSR4", "0", 1);
+        CHECK(!silvex_fsr4_encode_frame([q commandBuffer], &f));
+        setenv("SVX_FSR4", mode.c_str(), 1);
+        SilvexFSR4Frame bad = f;
         bad.inWidth = 0;
-        CHECK(!winmac_fsr4_encode_frame([q commandBuffer], &bad));
+        CHECK(!silvex_fsr4_encode_frame([q commandBuffer], &bad));
         bad = f;
         bad.motion = nil;
-        CHECK(!winmac_fsr4_encode_frame([q commandBuffer], &bad));
+        CHECK(!silvex_fsr4_encode_frame([q commandBuffer], &bad));
         std::vector<uint16_t> result(OW*OH*4);
         MTLFXTemporalScalerDescriptor *md = [MTLFXTemporalScalerDescriptor new];
         md.colorTextureFormat = color.pixelFormat;
@@ -127,11 +127,11 @@ int main() {
             [before updateFence:fence];
             [before endEncoding];
             if (n < 2) {
-                CHECK(winmac_fsr4_encode_frame(cb, &f));
+                CHECK(silvex_fsr4_encode_frame(cb, &f));
             } else {
                 // Repeat with the game's auto-exposure flag while MetalFX
                 // still has a unit-exposure texture attached.
-                CHECK(winmac_fsr4_encode(cb, scaler, n >= 3 ? 0x29 : 0));
+                CHECK(silvex_fsr4_encode(cb, scaler, n >= 3 ? 0x29 : 0));
             }
             CHECK(cb.status == MTLCommandBufferStatusNotEnqueued);
             auto after = [cb blitCommandEncoder];
@@ -152,29 +152,29 @@ int main() {
             fprintf(stderr, "frame %d dark/bright samples (binary16) = %04x/%04x\n", n, left, right);
             CHECK(left > 0x2c00 && left < 0x3400 && right > 0x3800 && right < 0x4000);
         }
-        winmac_fsr4_invalidate();
+        silvex_fsr4_invalidate();
         // Innocent-victim cancellations during another queue's recovery reset history
         // rather than permanently disabling FSR 4.
         NSError *iogpuVictim = [NSError errorWithDomain:@"IOGPUCommandQueueErrorDomain" code:5 userInfo:nil];
         NSError *wrappedVictim = [NSError errorWithDomain:MTLCommandBufferErrorDomain
                                                      code:MTLCommandBufferErrorInternal
                                                  userInfo:@{NSUnderlyingErrorKey: iogpuVictim}];
-        CHECK(!winmac_fsr4_note_cb_error(wrappedVictim));
+        CHECK(!silvex_fsr4_note_cb_error(wrappedVictim));
         NSError *multiVictim = [NSError errorWithDomain:MTLCommandBufferErrorDomain
                                                    code:MTLCommandBufferErrorInternal
                                                userInfo:@{NSMultipleUnderlyingErrorsKey: @[iogpuVictim]}];
-        CHECK(!winmac_fsr4_note_cb_error(multiVictim));
+        CHECK(!silvex_fsr4_note_cb_error(multiVictim));
         NSError *descVictim = [NSError errorWithDomain:MTLCommandBufferErrorDomain
                                                   code:MTLCommandBufferErrorInternal
                                               userInfo:@{NSLocalizedDescriptionKey:
                                                   @"Discarded (victim of GPU error/recovery) (00000005:kIOGPUCommandBufferCallbackErrorInnocentVictim)"}];
-        CHECK(!winmac_fsr4_note_cb_error(descVictim));
+        CHECK(!silvex_fsr4_note_cb_error(descVictim));
         f.reset = 0;
         auto cbAfter = [q commandBuffer];
         auto beforeAfter = [cbAfter blitCommandEncoder];
         [beforeAfter updateFence:fence];
         [beforeAfter endEncoding];
-        CHECK(winmac_fsr4_encode_frame(cbAfter, &f));
+        CHECK(silvex_fsr4_encode_frame(cbAfter, &f));
         auto afterAfter = [cbAfter blitCommandEncoder];
         [afterAfter waitForFence:fence];
         [afterAfter endEncoding];
@@ -186,10 +186,10 @@ int main() {
         NSError *realErr = [NSError errorWithDomain:MTLCommandBufferErrorDomain
                                                code:MTLCommandBufferErrorTimeout
                                            userInfo:@{NSLocalizedDescriptionKey: @"Caused GPU Hang Error"}];
-        CHECK(winmac_fsr4_note_cb_error(realErr));
+        CHECK(silvex_fsr4_note_cb_error(realErr));
         // A trailing innocent-victim completion after a real error stays disabled.
-        CHECK(winmac_fsr4_note_cb_error(wrappedVictim));
-        CHECK(!winmac_fsr4_encode_frame([q commandBuffer], &f));
+        CHECK(silvex_fsr4_note_cb_error(wrappedVictim));
+        CHECK(!silvex_fsr4_encode_frame([q commandBuffer], &f));
         puts("PASS");
     }
 }

@@ -1,4 +1,4 @@
-// 3x and 4x frame generation (WINMAC_FG_MULTIPLIER): the projection of tools/metal/fg-projection makes two or three
+// 3x and 4x frame generation (SVX_FG_MULTIPLIER): the projection of tools/metal/fg-projection makes two or three
 // frames between two real ones. Included by tools/macos/metal-bridge.sh ahead of present(); the Metal 4 present
 // (mtl4-fx.h) shares fg_multi_begin and fg_multi_end. Guarded by `submit_lock`.
 
@@ -19,21 +19,21 @@ static double fg_refresh(void)
     return dt;
 }
 
-// `WINMAC_FG_TARGET=40` (off unless set; 24 to 120), with filling: so many frames shown a second, whatever is rendered, in
+// `SVX_FG_TARGET=40` (off unless set; 24 to 120), with filling: so many frames shown a second, whatever is rendered, in
 // place of one for each refresh. 13 rendered are then about 3x, 10 are 4x and 8 are 5x. It costs a third less than 60.
 static int fg_target(void)
 {
     static dispatch_once_t once;
     static int target;
     dispatch_once(&once, ^{
-        const char *e = getenv("WINMAC_FG_TARGET");
+        const char *e = getenv("SVX_FG_TARGET");
         int n = e ? atoi(e) : 0;
         target = n >= 24 && n <= 120 ? n : 0;
     });
     return target;
 }
 
-// `WINMAC_METALFX_FG_FILL=1` (off unless set), with 4x on Metal 4 and WINMAC_METALFX_FG_LINE=1: as many made frames as
+// `SVX_METALFX_FG_FILL=1` (off unless set), with 4x on Metal 4 and SVX_METALFX_FG_LINE=1: as many made frames as
 // the screen has refreshes for, 1 to 9, in place of three. A warm MacBook Air renders 10 to 13 frames a second, and 4x
 // then shows 40 to 52 on a screen of 60. Not on faster screens, where it would make twice as many (not measured).
 static BOOL fg_ahead_on(void);
@@ -43,7 +43,7 @@ static BOOL fg_fill_on(void)
     static dispatch_once_t once;
     static BOOL on;
     dispatch_once(&once, ^{
-        const char *fill = getenv("WINMAC_METALFX_FG_FILL"), *line = getenv("WINMAC_METALFX_FG_LINE");
+        const char *fill = getenv("SVX_METALFX_FG_FILL"), *line = getenv("SVX_METALFX_FG_LINE");
         on = fill && !strcmp(fill, "1") && line && !strcmp(line, "1") && (fg_refresh() > 1.0 / 76.0 || fg_target() > 0);
     });
     return fg_ahead_exact() || (on && (fg_multiplier == 4 || (fg_multiplier == 3 && fg_target() > 0)));
@@ -55,7 +55,7 @@ static BOOL fg_two_ahead(void)
     static dispatch_once_t once;
     static BOOL asked;
     dispatch_once(&once, ^{
-        const char *ahead = getenv("WINMAC_FG_AHEAD"), *line = getenv("WINMAC_METALFX_FG_LINE");
+        const char *ahead = getenv("SVX_FG_AHEAD"), *line = getenv("SVX_METALFX_FG_LINE");
         asked = ahead && !strcmp(ahead, "1") && line && !strcmp(line, "1");
     });
     return asked && mtl4_cmd_active() && mtl4_fx_enabled();
@@ -88,7 +88,7 @@ static int fg_fill_count(double frame, double refresh, int waiting, double *left
 }
 static double fg_fill_left; // guarded by submit_lock
 
-// WINMAC_FG_TARGET keeps a beat. The count above aims at a picture for each refresh and makes one more whenever none waits:
+// SVX_FG_TARGET keeps a beat. The count above aims at a picture for each refresh and makes one more whenever none waits:
 // with a target of 40 that showed 52 a second on a cool MacBook Air and 40 on a warm one. Here a frame gets the pictures that
 // the time it really took is worth, what is over goes to the next, and each stays its even share of refreshes, 1 and 2 in
 // turn for 40 on a screen of 60. A long frame's pictures play at their own speed after it and not squeezed together.
@@ -277,7 +277,7 @@ static void fg_multi_begin(struct fg_multi *m, id<MTLTexture> src, BOOL split, N
 static void fg_multi_end(const struct fg_multi *m, NSUInteger in_w, NSUInteger in_h, const char *path)
 {
     if (++fg_interp_count == 1)
-        fprintf(stderr, "winmac_metal: Projected %dx Frame Generation active (%s, world=%lux%lu, mv/depth=%lux%lu, "
+        fprintf(stderr, "silvex_metal: Projected %dx Frame Generation active (%s, world=%lux%lu, mv/depth=%lux%lu, "
                 "mv_scale=%.2f,%.2f, fov=%.1f)\n", m->n + 1, path, (unsigned long)m->cur.width,
                 (unsigned long)m->cur.height, (unsigned long)in_w, (unsigned long)in_h, m->mv_sx, m->mv_sy, m->fov);
     fg_was_projected = YES;
@@ -334,7 +334,7 @@ static BOOL fg_multi_m3(const struct fg_multi *m, const struct present_args *a, 
                 if (error_word) atomic_fetch_add(error_word, 1);
                 static _Atomic u64 said;
                 if (atomic_fetch_add(&said, 1) < 4)
-                    fprintf(stderr, "winmac_metal: fg %dx command buffer failed: code %ld, %s\n", mult,
+                    fprintf(stderr, "silvex_metal: fg %dx command buffer failed: code %ld, %s\n", mult,
                             (long)done.error.code, done.error.localizedDescription.UTF8String ?: "?");
             } else if (gpu_word && done.GPUEndTime > done.GPUStartTime && done.GPUEndTime - done.GPUStartTime < 60.0) {
                 u64 ns = (u64)((done.GPUEndTime - done.GPUStartTime) * 1e9);

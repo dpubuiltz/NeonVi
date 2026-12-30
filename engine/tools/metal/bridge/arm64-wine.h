@@ -46,7 +46,7 @@ static int pass_has_inpass_barrier(const u64 *w, u64 words, u64 pos)
     return 0;
 }
 
-#define WINMAC_ARM64_SPLIT_RENDER_PASS() do { \
+#define SVX_ARM64_SPLIT_RENDER_PASS() do { \
     u64 nxt = at + len; \
     while (nxt < a->words && (w[nxt] & 0xffff) == K_BARRIER) { \
         u64 nl = (w[nxt] >> 16) & 0xffff; \

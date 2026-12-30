@@ -1,9 +1,9 @@
 #!/bin/sh
 # The steps after MetalFX's temporal scaler (tools/metal/bridge/mfx-calm.h) on the GPU, with made-up pictures:
 # - a spot that blinks is held, one that grows brighter step by step is not;
-# - strong blinking at a strong edge is held only with WINMAC_METALFX_CALM_EDGES;
-# - the slanted outline of what moves loses its steps (WINMAC_METALFX_RIM), one that stands still stays as it was;
-# - a wall that comes free behind a head trembles less (WINMAC_METALFX_UNCOVERED), and the head leaves no trail on it.
+# - strong blinking at a strong edge is held only with SVX_METALFX_CALM_EDGES;
+# - the slanted outline of what moves loses its steps (SVX_METALFX_RIM), one that stands still stays as it was;
+# - a wall that comes free behind a head trembles less (SVX_METALFX_UNCOVERED), and the head leaves no trail on it.
 set -eu
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/mfx-calm.XXXXXX")
@@ -200,4 +200,4 @@ int main(void)
 OBJC
 /usr/bin/clang -mmacosx-version-min=14.0 -O1 -fobjc-arc -Wall -Wno-unused-function -iquote "$ROOT/tools/metal/bridge" "$TMP/test.m" \
     -framework Foundation -framework Metal -o "$TMP/test"
-WINMAC_METALFX_RIM=1 WINMAC_METALFX_UNCOVERED=1 "$TMP/test"
+SVX_METALFX_RIM=1 SVX_METALFX_UNCOVERED=1 "$TMP/test"

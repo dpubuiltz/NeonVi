@@ -5,12 +5,12 @@ family 10 chips and families 7–9 are untested. Off by default everywhere.
 
 ## What changes
 
-`WINMAC_FRAME_BUDGET=observe` adds present interval percentiles, counts of
+`SVX_FRAME_BUDGET=observe` adds present interval percentiles, counts of
 frames over 40 ms and temporal dispatch counts to the five-second Metal
 reports. Times are for rendered frames. A generated frame does not count
 as another rendered frame.
 
-`WINMAC_FRAME_BUDGET=adaptive` also enables an experimental two-size
+`SVX_FRAME_BUDGET=adaptive` also enables an experimental two-size
 controller on the supported build with balanced scaling at 1920×1080.
 It starts at 1120×624. Two consecutive reports over 33.33 ms of GPU time
 per frame and below 29.9 rendered fps request 960×544. Returning to
@@ -36,14 +36,14 @@ bridge installed, run the same series with FG set to 0 or 1. Keep FG
 constant within a series.
 
 ```sh
-tools/macos/winmac.sh --version
+tools/macos/silvex.sh --version
 FG=1
 for trial in a1 b1 b2 a2
 do
     case "$trial" in a*) mode=observe ;; b*) mode=adaptive ;; esac
     tools/macos/bench-native.sh "$EXE" "budget-$FG-$trial" 130 \
-        WINMAC_LOG=info RAYS=1 WINMAC_FSR4=1 WINMAC_METALFX_FG="$FG" \
-        WINMAC_PREWARM=0 WINMAC_FRAME_BUDGET="$mode"
+        SVX_LOG=info RAYS=1 SVX_FSR4=1 SVX_METALFX_FG="$FG" \
+        SVX_PREWARM=0 SVX_FRAME_BUDGET="$mode"
     sleep 25
 done
 python3 tools/macos/score-window.py 60 130 bench-logs/budget-"$FG"-[ab][12].log
@@ -86,7 +86,7 @@ checked with a forced resize and the recovery logic with a unit test.
 
 A size change is one long frame: the title gives every render target
 back and lays all of them out again. Measured on M5 Pro only, with
-`WINMAC_FRAME_BUDGET_TOGGLE=300` (a forced change every 300 temporal
+`SVX_FRAME_BUDGET_TOGGLE=300` (a forced change every 300 temporal
 dispatches), hardware rays, FSR 4, frame generation off, 1920×1080:
 
 | Launch, in order | Long frames at the changes, ms | GPU errors |
@@ -96,18 +96,18 @@ dispatches), hardware rays, FSR 4, frame generation off, 1920×1080:
 | Before 2 | 813, 770, 812, 801, 877, 789 | 0 |
 | After 2 | 321, 243, 286, 252, 299, 253 | 0 |
 
-"Before" sets `WINMAC_FRAME_BUDGET_OVERLAPS=0 WINMAC_METAL_UNMAP_BATCH=0`.
+"Before" sets `SVX_FRAME_BUDGET_OVERLAPS=0 SVX_METAL_UNMAP_BATCH=0`.
 Metal calls take under 100 ms of a change either way. The time went to
 two things, both now on by default in adaptive mode:
 
 - The title compares the page lists of every pair of its 645 target
   entries to find the ones that share memory: about 320 ms. An index of
   the pages gives the same answers; the layout call now takes about
-  100 ms. `WINMAC_FRAME_BUDGET_OVERLAPS=0` keeps the title's loop. The
+  100 ms. `SVX_FRAME_BUDGET_OVERLAPS=0` keeps the title's loop. The
   patch is placed only where the loop's 231 bytes are the supported
   build's.
 - The old targets' memory came back one 64 KiB view at a time, about
-  1,030 releases: about 340 ms. `WINMAC_METAL_UNMAP_BATCH` joins them
+  1,030 releases: about 340 ms. `SVX_METAL_UNMAP_BATCH` joins them
   and is on with adaptive mode unless set to 0.
 
 About 70 ms of what is left is the title waiting for two frames of GPU
@@ -118,7 +118,7 @@ many forms (viewports, dispatch sizes, shader constants, texture views,
 the title's own size fields) and every form left wrong pixels, because
 passes that sample with normalized coordinates read the padding.
 
-`WINMAC_METALFX_PREWARM=0` also disables preparing the other MetalFX
+`SVX_METALFX_PREWARM=0` also disables preparing the other MetalFX
 scaler in the background. One additional scaler may be resident.
 
 ## Frame generation at half size

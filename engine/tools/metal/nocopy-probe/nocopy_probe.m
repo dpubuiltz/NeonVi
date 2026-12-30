@@ -13,7 +13,7 @@
 //          the command buffer completes, and how long after?
 //
 // Kernels are compiled at run time (no Xcode needed).
-// Build: tools/metal/nocopy-probe/run.sh   (x86_64, the form winmac.exe's dylib runs as)
+// Build: tools/metal/nocopy-probe/run.sh   (x86_64, the form silvex.exe's dylib runs as)
 // Run:   nocopy_probe [align] [remap] [poll]   (all three when none given)
 #import <Metal/Metal.h>
 #import <Foundation/Foundation.h>
@@ -414,7 +414,7 @@ static void probe_poll(void) {
 
 // ---------------------------------------------------------------- watch
 // Write watches: WinMac keeps private title pages read-only to see CPU
-// writes (WINMAC_FAULT_TRACKING), and Metal refuses NoCopy over read-only
+// writes (SVX_FAULT_TRACKING), and Metal refuses NoCopy over read-only
 // pages. Two ways round it, checked here.
 static sigjmp_buf fault_jmp;
 static volatile sig_atomic_t faulting;

@@ -1,5 +1,5 @@
 #!/bin/sh
-# esc-mouse.sh <work folder>: the bridge's own key handling. With WINMAC_ESC_MOUSE=1 plain Esc gives the pointer back,
+# esc-mouse.sh <work folder>: the bridge's own key handling. With SVX_ESC_MOUSE=1 plain Esc gives the pointer back,
 # without it only Option+Esc and F6 do, and other keys never. The key reaches the title in every case. No game; the pointer
 # is hidden for a moment. What it builds stays in the work folder.
 set -eu
@@ -57,9 +57,9 @@ int main(void)
     return passed_on == 3 ? 0 : 1;
 } }
 OBJC
-/usr/bin/clang -include "$tmp/out/winmac-family.h" -arch arm64 -mmacosx-version-min=15.0 -O1 -fobjc-arc -w -DWM_USB_AUDIO_TRIAL -framework IOKit \
+/usr/bin/clang -include "$tmp/out/silvex-family.h" -arch arm64 -mmacosx-version-min=15.0 -O1 -fobjc-arc -w -DWM_USB_AUDIO_TRIAL -framework IOKit \
     -iquote "$root/tools/metal/frame-replay" -iquote "$root/tools/metal/bridge" -I"$root/tools/metal/bridge" -I"$root" \
     "$root/tools/metal/bridge/dualsense.m" -x objective-c "$tmp/check.m" -framework CoreAudio -framework GameController \
     -framework CoreHaptics -framework Metal -framework MetalFX -framework QuartzCore -framework Foundation -framework AppKit -o "$tmp/check"
 "$tmp/check"
-WINMAC_ESC_MOUSE=1 "$tmp/check"
+SVX_ESC_MOUSE=1 "$tmp/check"

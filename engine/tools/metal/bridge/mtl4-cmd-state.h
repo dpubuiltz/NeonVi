@@ -3,10 +3,10 @@
 // cross-queue interop helpers, and MTL4CounterHeap GPU timestamp pool.
 //
 // Included by tools/macos/metal-bridge.sh before submit(). All macOS 26+ APIs
-// are guarded by WINMAC_HAVE_MTL4 and @available(macOS 26.0, *) so both
+// are guarded by SVX_HAVE_MTL4 and @available(macOS 26.0, *) so both
 // -arch x86_64 and -arch arm64 compile cleanly at -mmacosx-version-min=15.0.
 
-#if WINMAC_HAVE_MTL4
+#if SVX_HAVE_MTL4
 
 enum {
     MTL4_CMD_RING = 32,
@@ -57,13 +57,13 @@ static id<MTLBuffer> mtl4_rt_size_buf;
 static uint64_t mtl4_rt_size_off = 0;
 enum { MTL4_RT_SIZE_BUF_BYTES = 65536 };
 
-// --- Switches (all default-safe; WINMAC_METAL4_CMD defaults OFF) ---
+// --- Switches (all default-safe; SVX_METAL4_CMD defaults OFF) ---
 
 static int mtl4_cmd_enabled(void)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_METAL4_CMD");
+        const char *e = getenv("SVX_METAL4_CMD");
         on = (e && !strcmp(e, "1")) ? 1 : 0;
     }
     return on;
@@ -78,23 +78,23 @@ static int mtl4_tbdr_pipe_on(void)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_MTL4_TBDR_PIPE");
+        const char *e = getenv("SVX_MTL4_TBDR_PIPE");
         on = (e && !strcmp(e, "0")) ? 0 : 1;
     }
     return on;
 }
 
-// WINMAC_MTL4_EARLY_COMMIT=<ms> (off unless set): a submission that has been encoded for <ms> is committed in parts
+// SVX_MTL4_EARLY_COMMIT=<ms> (off unless set): a submission that has been encoded for <ms> is committed in parts
 // (mtl4-cmd-submit.h). For Macs where the GPU waits for the submit thread; one the GPU holds back gains nothing.
 static _Atomic u64 mtl4_early_parts;
 static u64 mtl4_early_commit_ns(void)
 {
     static long long ns = -1;
     if (ns < 0) {
-        const char *e = getenv("WINMAC_MTL4_EARLY_COMMIT");
+        const char *e = getenv("SVX_MTL4_EARLY_COMMIT");
         double ms = e ? atof(e) : 0;
         ns = ms > 0 && ms < 1000 ? (long long)(ms * 1e6) : 0;
-        if (ns) fprintf(stderr, "winmac_metal: submissions are committed in parts every %.2f ms of encoding (WINMAC_MTL4_EARLY_COMMIT)\n", ms);
+        if (ns) fprintf(stderr, "silvex_metal: submissions are committed in parts every %.2f ms of encoding (SVX_MTL4_EARLY_COMMIT)\n", ms);
     }
     return (u64)ns;
 }
@@ -102,7 +102,7 @@ static int mtl4_blit_coalesce_mode(void)
 {
     static int mode = -1;
     if (mode < 0) {
-        const char *e = getenv("WINMAC_MTL4_BLIT_COALESCE");
+        const char *e = getenv("SVX_MTL4_BLIT_COALESCE");
         if (!e || !e[0]) mode = 1;
         else {
             int v = atoi(e);
@@ -116,7 +116,7 @@ static int mtl4_halt_on_fault(void)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_MTL4_HALT_ON_FAULT");
+        const char *e = getenv("SVX_MTL4_HALT_ON_FAULT");
         on = (e && !strcmp(e, "0")) ? 0 : 1;
     }
     return on;
@@ -126,7 +126,7 @@ static int mtl4_wait_secs(void)
 {
     static int secs = -1;
     if (secs < 0) {
-        const char *e = getenv("WINMAC_MTL4_WAIT_SECS");
+        const char *e = getenv("SVX_MTL4_WAIT_SECS");
         int v = (e && e[0]) ? atoi(e) : 20;
         if (v < 6) v = 6;
         if (v > 60) v = 60;
@@ -139,19 +139,19 @@ static int mtl4_mesh_war_mode(void)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_MTL4_MESH_WAR");
+        const char *e = getenv("SVX_MTL4_MESH_WAR");
         on = (e && !strcmp(e, "0")) ? 0 : 1;
     }
     return on;
 }
 
-// WINMAC_MTL4_CLAMP_BARRIER=1: a barrier in the open compute encoder orders a batch of clamped arguments before the
+// SVX_MTL4_CLAMP_BARRIER=1: a barrier in the open compute encoder orders a batch of clamped arguments before the
 // indirect dispatches that run from them. Without it the encoder ends after every batch and another begins.
 static int mtl4_clamp_barrier_on(void)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_MTL4_CLAMP_BARRIER");
+        const char *e = getenv("SVX_MTL4_CLAMP_BARRIER");
         on = (e && strcmp(e, "1") == 0) ? 1 : 0;
     }
     return on;
@@ -161,7 +161,7 @@ static int mtl4_rt_split_n(void)
 {
     static int n = -1;
     if (n < 0) {
-        const char *e = getenv("WINMAC_MTL4_RT_SPLIT");
+        const char *e = getenv("SVX_MTL4_RT_SPLIT");
         if (!e || !e[0]) n = 0;
         else {
             int v = atoi(e);
@@ -326,7 +326,7 @@ static int mtl4_note_fault_gen(const char *where, u64 serial, uint32_t qgen, NSE
     int first = cur_gen > 1 && m4q_notes_on() && mtl4_first_replacement_fault(is_disp, cur_gen);
     if (logged < 16 || first) {
         say_memory("a Metal 4 GPU error");
-        fprintf(stderr, "winmac_metal: mtl4 %s serial %llu failed: domain=%s code=%ld iogpu=%ld (%s)\n",
+        fprintf(stderr, "silvex_metal: mtl4 %s serial %llu failed: domain=%s code=%ld iogpu=%ld (%s)\n",
                 where ?: "?", serial, err.domain.UTF8String ?: "?", code, iogpu,
                 err.localizedDescription.UTF8String ?: "?");
         // Presents count frames and the cuts within a submission pass 0: only "submit" names a submission.
@@ -364,7 +364,7 @@ static int mtl4_note_fault_gen(const char *where, u64 serial, uint32_t qgen, NSE
             return 0;
         }
         if (!atomic_exchange(&mtl4_gpu_halted, 1)) {
-            fprintf(stderr, "winmac_metal: mtl4 halting further submissions after %s (code=%ld iogpu=%ld)\n",
+            fprintf(stderr, "silvex_metal: mtl4 halting further submissions after %s (code=%ld iogpu=%ld)\n",
                     fatal ? "fatal GPU fault" : "repeated GPU timeouts", code, iogpu);
         }
         mtl4_wake_all_waiters();
@@ -387,7 +387,7 @@ static int mtl4_wait_sem(dispatch_semaphore_t sem, const char *where)
         waited += slice;
     }
     if (!atomic_exchange(&mtl4_gpu_halted, 1)) {
-        fprintf(stderr, "winmac_metal: mtl4 semaphore timeout (%ds) in %s; halting submissions\n",
+        fprintf(stderr, "silvex_metal: mtl4 semaphore timeout (%ds) in %s; halting submissions\n",
                 limit_s, where ?: "?");
     }
     mtl4_wake_all_waiters();
@@ -415,7 +415,7 @@ static uint64_t mtl4_tlab_push(
     if (!tmp) {
         static _Atomic int tlab_oom_logged = 0;
         if (!atomic_exchange(&tlab_oom_logged, 1))
-            fprintf(stderr, "winmac_metal: mtl4_tlab_push fallback allocation failed (%zu bytes)\n", alloc_len);
+            fprintf(stderr, "silvex_metal: mtl4_tlab_push fallback allocation failed (%zu bytes)\n", alloc_len);
         return 0;
     }
     memcpy(tmp.contents, bytes, len);
@@ -428,17 +428,17 @@ static uint64_t mtl4_tlab_push(
 }
 
 // --- Late command buffers (#452) ---
-// A command buffer that completes more than WINMAC_MTL4_SLOW_MS (default 500, 0 = off) after its commit is named
+// A command buffer that completes more than SVX_MTL4_SLOW_MS (default 500, 0 = off) after its commit is named
 // once on stderr with where its time went: before the GPU started it (queued or waiting for an event) or on the GPU.
 static void mtl4_slow_note(const char *where, u64 commit_ns, double ks, double ke, double gs, double ge)
 {
     static int lim = -1;
-    if (lim < 0) { const char *e = getenv("WINMAC_MTL4_SLOW_MS"); lim = (e && e[0]) ? atoi(e) : 500; }
+    if (lim < 0) { const char *e = getenv("SVX_MTL4_SLOW_MS"); lim = (e && e[0]) ? atoi(e) : 500; }
     if (lim <= 0) return;
     u64 t = now_ns();
     if (t < commit_ns || (t - commit_ns) / 1000000ull < (u64)lim) return;
     double c = (double)commit_ns / 1e9;
-    fprintf(stderr, "winmac_metal: late command buffer (%s): committed at %.3f s, done %.0f ms after commit; kernel start +%.0f end +%.0f, gpu start +%.0f end +%.0f ms; xev %llu/%llu inflight %d\n",
+    fprintf(stderr, "silvex_metal: late command buffer (%s): committed at %.3f s, done %.0f ms after commit; kernel start +%.0f end +%.0f, gpu start +%.0f end +%.0f ms; xev %llu/%llu inflight %d\n",
             where, c, (double)(t - commit_ns) / 1e6,
             ks > 0 ? (ks - c) * 1e3 : -1.0, ke > 0 ? (ke - c) * 1e3 : -1.0,
             gs > 0 ? (gs - c) * 1e3 : -1.0, ge > 0 ? (ge - c) * 1e3 : -1.0,
@@ -488,13 +488,13 @@ static NTSTATUS wait_mtl4(struct wait_args *a)
         [event waitUntilSignaledValue:a->serial timeoutMS:a->timeout_ms];
         static int early = -1;
         if (early < 0) {
-            const char *e = getenv("WINMAC_METAL_COMPLETION_EARLY");
+            const char *e = getenv("SVX_METAL_COMPLETION_EARLY");
             early = !(e && strcmp(e, "0") == 0);
         }
         if (completion_word && early && event.signaledValue >= a->serial) {
             u64 sig = event.signaledValue, seen = atomic_load(completion_word);
             while (seen < sig && !atomic_compare_exchange_weak(completion_word, &seen, sig)) {}
-        } else if (completion_word && getenv("WINMAC_METAL_COMPLETION_SPIN") == NULL) {
+        } else if (completion_word && getenv("SVX_METAL_COMPLETION_SPIN") == NULL) {
             u64 limit = t0 + a->timeout_ms * 1000000ull;
             while (atomic_load(completion_word) < a->serial && now_ns() < limit) usleep(30);
         }
@@ -749,7 +749,7 @@ static MTL4PrimitiveAccelerationStructureDescriptor *rt_bottom4(
             if (!(usage & 0x200) && (gone || vshort || ishort)) {
                 u64 k = atomic_fetch_add(&rt_emptied, 1);
                 if (k < 20 || k % 1000 == 0)
-                    fprintf(stderr, "winmac_metal: a structure build's geometry is built with no triangle (%llu so far): %s (%llu triangles)\n",
+                    fprintf(stderr, "silvex_metal: a structure build's geometry is built with no triangle (%llu so far): %s (%llu triangles)\n",
                             k + 1, gone ? "its title memory is no longer mapped"
                             : vshort ? "its vertex buffer is shorter than the build reads"
                             : "its index buffer is shorter than the build reads", triangles);
@@ -809,7 +809,7 @@ static MTL4IndirectInstanceAccelerationStructureDescriptor *rt_top4(
     return d;
 }
 
-// --- MTL4CounterHeap pool (feeds WINMAC_METAL_GPU_TIMES=1..4) ---
+// --- MTL4CounterHeap pool (feeds SVX_METAL_GPU_TIMES=1..4) ---
 
 static os_unfair_lock gt4_pool_lock = OS_UNFAIR_LOCK_INIT;
 static __strong id gt4_pool[GT4_POOL_MAX];
@@ -891,7 +891,7 @@ static id mtl4_make_arg_table(NSUInteger bufs, NSUInteger texs, NSUInteger samps
     NSError *err = nil;
     id<MTL4ArgumentTable> at = [device newArgumentTableWithDescriptor:d error:&err];
     if (!at) {
-        fprintf(stderr, "winmac_metal: mtl4 argument table creation failed: %s\n",
+        fprintf(stderr, "silvex_metal: mtl4 argument table creation failed: %s\n",
                 err.localizedDescription.UTF8String ?: "?");
     }
     return at;
@@ -905,12 +905,12 @@ static void mtl4_cmd_init(void)
     if (@available(macOS 26.0, *)) {
         if (![device respondsToSelector:@selector(newMTL4CommandQueue)]
             || ![device supportsFamily:(MTLGPUFamily)5002]) {
-            fprintf(stderr, "winmac_metal: WINMAC_METAL4_CMD=1 requested but Metal 4 is unavailable on this GPU/OS; using Metal 3\n");
+            fprintf(stderr, "silvex_metal: SVX_METAL4_CMD=1 requested but Metal 4 is unavailable on this GPU/OS; using Metal 3\n");
             return;
         }
         id<MTL4CommandQueue> q4 = [device newMTL4CommandQueue];
         if (!q4) {
-            fprintf(stderr, "winmac_metal: newMTL4CommandQueue failed; using Metal 3\n");
+            fprintf(stderr, "silvex_metal: newMTL4CommandQueue failed; using Metal 3\n");
             return;
         }
         if (residency && !detach_on()) [q4 addResidencySet:residency];
@@ -919,7 +919,7 @@ static void mtl4_cmd_init(void)
         id<MTLFence> f4 = [device newFence];
         id<MTLFence> rf4 = [device newFence];
         if (!xev || !f4 || !rf4) {
-            fprintf(stderr, "winmac_metal: mtl4 sync object creation failed; using Metal 3\n");
+            fprintf(stderr, "silvex_metal: mtl4 sync object creation failed; using Metal 3\n");
             return;
         }
 
@@ -937,7 +937,7 @@ static void mtl4_cmd_init(void)
             mtl4_cb[i] = [device newCommandBuffer];
             mtl4_sem[i] = dispatch_semaphore_create(1);
             if (!mtl4_alloc[i] || !mtl4_cb[i] || !mtl4_sem[i]) {
-                fprintf(stderr, "winmac_metal: mtl4 ring init failed at slot %d; using Metal 3\n", i);
+                fprintf(stderr, "silvex_metal: mtl4 ring init failed at slot %d; using Metal 3\n", i);
                 return;
             }
         }
@@ -972,11 +972,11 @@ static void mtl4_cmd_init(void)
         m4q_start();
         mtl4_fx_init();
         mtl4_cmd_is_active = 1;
-        fprintf(stderr, "winmac_metal: Metal 4 command path active (WINMAC_METAL4_CMD=1, ring=%d, tbdr=%d, coalesce=%d, gpu_times=%d, fx4=%d, recovery=%d, trail=%d)\n",
+        fprintf(stderr, "silvex_metal: Metal 4 command path active (SVX_METAL4_CMD=1, ring=%d, tbdr=%d, coalesce=%d, gpu_times=%d, fx4=%d, recovery=%d, trail=%d)\n",
                 MTL4_CMD_RING, mtl4_tbdr_pipe_on(), mtl4_blit_coalesce_mode(), gt_env_level(), mtl4_fx_enabled(),
                 m4q_revive_on(), m4q_notes_on());
     } else {
-        fprintf(stderr, "winmac_metal: WINMAC_METAL4_CMD=1 requires macOS 26+; using Metal 3\n");
+        fprintf(stderr, "silvex_metal: SVX_METAL4_CMD=1 requires macOS 26+; using Metal 3\n");
     }
 }
 

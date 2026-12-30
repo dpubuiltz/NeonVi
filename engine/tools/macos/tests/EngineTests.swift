@@ -15,9 +15,9 @@ struct EngineTests {
         precondition(EngineProgress.failure(log: "fine") == nil)
 
         let fm = FileManager.default
-        let temp = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("winmac-engine-\(UUID().uuidString)")
+        let temp = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("silvex-engine-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: temp) }
-        let root = temp.appendingPathComponent("WinMac")
+        let root = temp.appendingPathComponent("Silvex")
         let script = root.appendingPathComponent("tools/macos/repro-native.sh")
         try fm.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("#!/bin/sh\n".utf8).write(to: script)
@@ -62,8 +62,8 @@ struct EngineTests {
         _ = try program("arm/x.exe", machine: 0xaa64)
         precondition(problem("arm")?.contains("ARM64") == true, "\(problem("arm") ?? "found")")
         precondition(problem("game/data.rpf")?.contains(".exe") == true)
-        _ = try program("WinMac/inside/x.exe")
-        precondition(problem("WinMac/inside")?.contains("outside the WinMac folder") == true)
+        _ = try program("Silvex/inside/x.exe")
+        precondition(problem("Silvex/inside")?.contains("outside the Silvex folder") == true)
         print("Engine progress and game finder tests passed")
     }
 }

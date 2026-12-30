@@ -14,10 +14,10 @@ from the community server, and checks their signature before it plays one.
 ```
 
 The run uses a private copy of your saves folder; the originals are never written. The game closes by itself. The report
-is `~/Library/Application Support/WinMac/Benchmarks/<scene id>/runs/<date>-<name>/result.json`.
+is `~/Library/Application Support/Silvex/Benchmarks/<scene id>/runs/<date>-<name>/result.json`.
 
 - The options for size, lighting and render quality are the ones `benchmark.py --help` lists. `--from-env` takes every
-  `WINMAC_*` switch and `RAYS` from the environment as it is instead, and adds only what the benchmark needs.
+  `SVX_*` switch and `RAYS` from the environment as it is instead, and adds only what the benchmark needs.
 - A scene file needs `<file>.sig` beside it. `--unsigned` plays one of your own without a signature.
 - Compare only results with the same scene **and** version. Two equal runs differ by about 1.5 fps, so run A, B, A, B.
 - The run gets no score when the game was paused, the route was missed or the GPU reported an error.

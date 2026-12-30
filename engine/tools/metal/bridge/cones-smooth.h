@@ -1,5 +1,5 @@
 // WinMac by sahib453 and the WinMac contributors, https://github.com/sahib453/WinMac. GPL-3.0-or-later, credit required: see NOTICE.
-// WINMAC_CONES_SMOOTH (K_SMOOTH_CONES): the title's contact darkening (its "screen-space bent cones") looks in two directions
+// SVX_CONES_SMOOTH (K_SMOOTH_CONES): the title's contact darkening (its "screen-space bent cones") looks in two directions
 // a pixel, other ones each frame, and leaves the noise to its averaging over frames. The road a moving car has just left,
 // or the ground at a walking person's feet, has no frames before it, so the noise shows there as dark specks. Right after
 // that pass its picture is smoothed over neighbours on the same surface, 7 x 7 pixels in two rounds of 3 x 3.
@@ -54,7 +54,7 @@ static id<MTLComputePipelineState> cones_pipeline(void)
         id<MTLLibrary> lib = [device newLibraryWithSource:CONES_SOURCE options:nil error:&e];
         id<MTLFunction> f = [lib newFunctionWithName:@"smooth_cones"];
         if (f) pipeline = [device newComputePipelineStateWithFunction:f error:&e];
-        if (!pipeline) fprintf(stderr, "winmac_metal: cones smooth: %s\n", e.localizedDescription.UTF8String ?: "not made");
+        if (!pipeline) fprintf(stderr, "silvex_metal: cones smooth: %s\n", e.localizedDescription.UTF8String ?: "not made");
     });
     return pipeline;
 }
@@ -72,7 +72,7 @@ static id<MTLTexture> cones_between(id<MTLTexture> as)
     if (kept) defer_unresident(kept);
     make_resident(made);
     kept = made;
-    fprintf(stderr, "winmac_metal: cones smooth: %lux%lu, format %lu\n", (unsigned long)as.width, (unsigned long)as.height, (unsigned long)as.pixelFormat);
+    fprintf(stderr, "silvex_metal: cones smooth: %lux%lu, format %lu\n", (unsigned long)as.width, (unsigned long)as.height, (unsigned long)as.pixelFormat);
     return kept;
 }
 
@@ -82,7 +82,7 @@ static int cones_now(u64 swap)
 {
     if (!swap) return 1;
     int on = (now_ns() / 8000000000ull) % 2 == 0;
-    if (atomic_exchange(&cones_swap, on) != on) fprintf(stderr, "winmac_metal: cones smooth %s\n", on ? "on" : "off");
+    if (atomic_exchange(&cones_swap, on) != on) fprintf(stderr, "silvex_metal: cones smooth %s\n", on ? "on" : "off");
     return on;
 }
 

@@ -1,6 +1,6 @@
 #pragma once
 
-// `WINMAC_METAL_AMBIENT_SMOOTH=1` (off unless set; Metal 4 path): the shade of the estimated light is worked out in a pass of
+// `SVX_METAL_AMBIENT_SMOOTH=1` (off unless set; Metal 4 path): the shade of the estimated light is worked out in a pass of
 // its own and smoothed over 5x5 points of the same surface before it is used. The noise that turns its 12 samples is
 // otherwise blended away over the frames only, and behind a car or anything else that moves there are none to blend with.
 static id<MTLComputePipelineState> ambient_small, ambient_open, smooth_raise, smooth_cached_raise;
@@ -12,7 +12,7 @@ static u64 ambient_small_w, ambient_small_h, ambient_small_fmt, ambient_small_us
 static void ambient_smooth_make(MTLCompileOptions *co)
 {
     NSError *e = nil;
-    const char *smooth = getenv("WINMAC_METAL_AMBIENT_SMOOTH");
+    const char *smooth = getenv("SVX_METAL_AMBIENT_SMOOTH");
     if (!smooth || strcmp(smooth, "1")) return;
     NSDictionary *before = co.preprocessorMacros;
     for (int c = 0; c < 2; c++) {
@@ -31,6 +31,6 @@ static void ambient_smooth_make(MTLCompileOptions *co)
     }
     co.preprocessorMacros = before;
     if (!ambient_small || !ambient_open || !smooth_raise || !smooth_cached_raise) ambient_open = nil;
-    fprintf(stderr, "winmac_metal: the estimated light's shade is smoothed (WINMAC_METAL_AMBIENT_SMOOTH=1)%s%s\n",
+    fprintf(stderr, "silvex_metal: the estimated light's shade is smoothed (SVX_METAL_AMBIENT_SMOOTH=1)%s%s\n",
             ambient_open ? "" : ": failed, ", ambient_open ? "" : e.localizedDescription.UTF8String ?: "?");
 }

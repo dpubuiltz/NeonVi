@@ -3,12 +3,12 @@
 # crates such as libmimalloc-sys) via llvm-mingw's `arm64ec-w64-mingw32-clang`.
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-if [ -n "${WINMAC_LLVM_MINGW:-}" ] && [ -x "$WINMAC_LLVM_MINGW/bin/arm64ec-w64-mingw32-clang" ]; then
-    BIN="$WINMAC_LLVM_MINGW/bin"
+if [ -n "${SVX_LLVM_MINGW:-}" ] && [ -x "$SVX_LLVM_MINGW/bin/arm64ec-w64-mingw32-clang" ]; then
+    BIN="$SVX_LLVM_MINGW/bin"
 elif [ -x "$ROOT/target/llvm-mingw/bin/arm64ec-w64-mingw32-clang" ]; then
     BIN="$ROOT/target/llvm-mingw/bin"
-elif [ -x "$HOME/Library/Caches/winmac-macos-arm64/target/llvm-mingw/bin/arm64ec-w64-mingw32-clang" ]; then
-    BIN="$HOME/Library/Caches/winmac-macos-arm64/target/llvm-mingw/bin"
+elif [ -x "$HOME/Library/Caches/silvex-macos-arm64/target/llvm-mingw/bin/arm64ec-w64-mingw32-clang" ]; then
+    BIN="$HOME/Library/Caches/silvex-macos-arm64/target/llvm-mingw/bin"
 else
     BIN=""
 fi

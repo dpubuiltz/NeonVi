@@ -1,10 +1,10 @@
 #!/bin/sh
-# WINMAC_MTL4_PRESENT_WHEN_DONE (tools/metal/bridge/mtl4-fx.h): presents run once their frame's event has come, one after
+# SVX_MTL4_PRESENT_WHEN_DONE (tools/metal/bridge/mtl4-fx.h): presents run once their frame's event has come, one after
 # the other in the order asked for, and after the time limit all the same. A real shared event signalled from the CPU; no
 # GPU work.
 set -eu
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/winmac-present-in-turn.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/silvex-present-in-turn.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 {
     cat <<'OBJC'
@@ -21,7 +21,7 @@ static double now(void) { return (double)clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
 int main(void)
 {
     @autoreleasepool {
-        assert(present_when_done() == (getenv("WINMAC_MTL4_PRESENT_WHEN_DONE") != NULL));
+        assert(present_when_done() == (getenv("SVX_MTL4_PRESENT_WHEN_DONE") != NULL));
         id<MTLDevice> device = MTLCreateSystemDefaultDevice();
         if (!device) { puts("present-in-turn: no Metal device; skipping"); return 0; }
         id<MTLSharedEvent> ev = [device newSharedEvent];
@@ -56,4 +56,4 @@ OBJC
 /usr/bin/clang -arch arm64 -mmacosx-version-min=15.0 -O2 -fobjc-arc -Wall -Werror -x objective-c "$TMP/test.m" \
     -framework Foundation -framework Metal -o "$TMP/test"
 "$TMP/test"
-WINMAC_MTL4_PRESENT_WHEN_DONE=1 "$TMP/test"
+SVX_MTL4_PRESENT_WHEN_DONE=1 "$TMP/test"

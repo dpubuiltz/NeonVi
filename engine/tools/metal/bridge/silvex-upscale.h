@@ -511,7 +511,7 @@ static BOOL up_ready(void)
                 up_pso[i] = f ? [device newComputePipelineStateWithFunction:f error:&e] : nil;
                 all = up_pso[i] != nil;
             }
-            if (!all) fprintf(stderr, "winmac_metal: SILVEX_UPSCALER: MetalFX stays, the others cannot be made: %s\n", e.localizedDescription.UTF8String ?: "?");
+            if (!all) fprintf(stderr, "silvex_metal: SILVEX_UPSCALER: MetalFX stays, the others cannot be made: %s\n", e.localizedDescription.UTF8String ?: "?");
             atomic_store(&up_state, all ? 2 : 3);
         });
     return atomic_load(&up_state) == 2;
@@ -571,7 +571,7 @@ static void up_say(int method, BOOL cas, const struct up_frame *f)
     if (now == said || (said < 0 && !now)) return;
     said = now;
     static const char *names[] = { "MetalFX", "FSR 3.1", "FSR 1", "bicubic", "bilinear" };
-    fprintf(stderr, "winmac_metal: upscaler: %s%s, %ux%u to %ux%u; made frames: the engine's own\n", names[method], cas ? " with CAS" : "", f->in_w, f->in_h, f->out_w, f->out_h);
+    fprintf(stderr, "silvex_metal: upscaler: %s%s, %ux%u to %ux%u; made frames: the engine's own\n", names[method], cas ? " with CAS" : "", f->in_w, f->in_h, f->out_w, f->out_h);
 }
 
 static BOOL up_fsr3_wants(const struct up_frame *f)

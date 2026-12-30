@@ -6,7 +6,7 @@ let root = Bundle.main.bundleURL.deletingLastPathComponent()
 let fm = FileManager.default
 let logs = root.appendingPathComponent("bench-logs")
 let shaderAdvice = """
-WinMac translates shaders from the game’s shader pack before play, pre-warming Metal IR and standalone compute pipelines. The first scan can take a few minutes; later starts skip it when the pack and settings match.
+Silvex translates shaders from the game’s shader pack before play, pre-warming Metal IR and standalone compute pipelines. The first scan can take a few minutes; later starts skip it when the pack and settings match.
 
 To avoid in-game pipeline stutters altogether, use Settings → Speed and memory → Prepare all (or select All pipelines before launch) to prebuild the full Metal pipeline archive outside the game.
 """
@@ -89,7 +89,7 @@ final class Session: ObservableObject {
 
     @Published var savesFolder = SavesFolder.current()
     private var launchEnvironment: [String: String] { settings.process(root: root).environment ?? [:] }
-    /// False when WINMAC_SAVES_FOLDER=0, WINMAC_DATA_DIR or data_dir in winmac.toml keep saves elsewhere.
+    /// False when SVX_SAVES_FOLDER=0, SVX_DATA_DIR or data_dir in silvex.toml keep saves elsewhere.
     var savesShared: Bool { SavesFolder.used(by: launchEnvironment, root: root) }
     var savesDefault: Bool {
         savesFolder.resolvingSymlinksInPath() == SavesFolder.defaultFolder(environment: launchEnvironment).resolvingSymlinksInPath()
@@ -124,11 +124,11 @@ final class Session: ObservableObject {
 
     var checks: [(String, Bool)] {
         let list = [
-            ("WinMac source folder", "setup.sh"),
+            ("Silvex source folder", "setup.sh"),
             ("Launch scripts", "tools/macos/repro-native.sh"),
             ("CrossOver Wine", "target/wine-cx/bin/wine"),
             ("Game Porting Toolkit components", "target/wine-cx/lib/external/D3DMetal.framework"),
-            ("Native Metal bridge", "target/metal/x86_64-windows/winmac_metal.dll")
+            ("Native Metal bridge", "target/metal/x86_64-windows/silvex_metal.dll")
         ]
         return list.map { ($0.0, fm.fileExists(atPath: root.appendingPathComponent($0.1).path)) }
     }
@@ -266,7 +266,7 @@ final class Session: ObservableObject {
             temporary = !setup && !settings.keepLog
             let dir = temporary ? fm.temporaryDirectory : logs
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-            let file = dir.appendingPathComponent("winmac-\(UUID().uuidString).log")
+            let file = dir.appendingPathComponent("silvex-\(UUID().uuidString).log")
             try Data().write(to: file, options: .withoutOverwriting)
             log = file
             let writer = try FileHandle(forWritingTo: file)
@@ -298,7 +298,7 @@ final class Session: ObservableObject {
                         return
                     }
                     self.status = proc.terminationStatus == 0 ? (setup ? "Setup complete" : "Session ended") : "Exit code \(proc.terminationStatus)"
-                    if proc.terminationStatus != 0 { self.error = "WinMac stopped. See Log for details.\n\n" + String(self.output.suffix(450)) }
+                    if proc.terminationStatus != 0 { self.error = "Silvex stopped. See Log for details.\n\n" + String(self.output.suffix(450)) }
                 }
             }
             try p.run()

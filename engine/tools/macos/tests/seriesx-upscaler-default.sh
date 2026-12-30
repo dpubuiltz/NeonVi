@@ -6,20 +6,20 @@ cd "$(dirname "$0")/../../.."
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 cp tools/macos/play-main-mac.sh "$dir/"
-cat > "$dir/winmac.sh" <<'STUB'
+cat > "$dir/silvex.sh" <<'STUB'
 #!/bin/sh
-echo "${WINMAC_UPSCALER-unset}"
+echo "${SVX_UPSCALER-unset}"
 STUB
-chmod +x "$dir/winmac.sh"
+chmod +x "$dir/silvex.sh"
 launch() {
     console=$1; shift
-    env -i PATH="$PATH" WINMAC_GPU=metal RAYS=0 "$@" sh "$dir/play-main-mac.sh" test.exe --console "$console"
+    env -i PATH="$PATH" SVX_GPU=metal RAYS=0 "$@" sh "$dir/play-main-mac.sh" test.exe --console "$console"
 }
 test "$(launch series-s)" = unset
-test "$(launch series-s WINMAC_OUTPUT=1920x1080)" = unset
-test "$(launch series-s WINMAC_OUTPUT=1728x1080)" = metalfx
+test "$(launch series-s SVX_OUTPUT=1920x1080)" = unset
+test "$(launch series-s SVX_OUTPUT=1728x1080)" = metalfx
 test "$(launch series-x)" = metalfx
-test "$(launch series-x WINMAC_OUTPUT=2560x1440)" = metalfx
-test "$(launch series-x WINMAC_UPSCALER=own)" = own
-test "$(launch series-x WINMAC_FIDELITYFX_METALFX=0)" = unset
+test "$(launch series-x SVX_OUTPUT=2560x1440)" = metalfx
+test "$(launch series-x SVX_UPSCALER=own)" = own
+test "$(launch series-x SVX_FIDELITYFX_METALFX=0)" = unset
 echo "seriesx-upscaler-default: ok"

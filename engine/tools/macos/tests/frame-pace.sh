@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-work=$(mktemp -d "${TMPDIR:-/tmp}/winmac-pace.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/silvex-pace.XXXXXX")
 trap 'rm -f "$work"/check "$work"/tick.log "$work"/report.json; rmdir "$work"' EXIT
 clang -arch x86_64 -O2 -fobjc-arc -framework Metal -framework Foundation -framework QuartzCore \
     -iquote "$root/tools/metal/bridge" -x objective-c - -o "$work/check" <<'OBJC'
@@ -16,7 +16,7 @@ static double gap_last_end;
 static _Atomic u64 gap_busy_ns, gap_idle_ns, gap_big_ns, gap_big_n, gap_cbs, gap_late_ns;
 static double tl_now(void) { return CACurrentMediaTime(); }
 static u64 now_ns(void) { return (u64)(tl_now()*1e9); }
-static int ct_on(void) { return getenv("WINMAC_METAL_CPU_TIMES") != NULL; }
+static int ct_on(void) { return getenv("SVX_METAL_CPU_TIMES") != NULL; }
 #include "frame-pace.h"
 @interface TestDrawable : NSObject
 @property double presentedTime;
@@ -59,10 +59,10 @@ int main(void) {
     }
 }
 OBJC
-unset WINMAC_METAL_CPU_TIMES
-WINMAC_PACE_32=0 "$work/check"
-WINMAC_METAL_CPU_TIMES=1 WINMAC_PACE_32=1 "$work/check" 2>"$work/tick.log" || { cat "$work/tick.log"; exit 1; }
-WINMAC_PACE_32=1 "$work/check" 2>"$work/tick.log" || { cat "$work/tick.log"; exit 1; }
+unset SVX_METAL_CPU_TIMES
+SVX_PACE_32=0 "$work/check"
+SVX_METAL_CPU_TIMES=1 SVX_PACE_32=1 "$work/check" 2>"$work/tick.log" || { cat "$work/tick.log"; exit 1; }
+SVX_PACE_32=1 "$work/check" 2>"$work/tick.log" || { cat "$work/tick.log"; exit 1; }
 python3 - "$root/tools/macos/frame-pace.py" "$work/tick.log" <<'PY'
 import runpy
 import sys

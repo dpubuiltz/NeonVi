@@ -8,7 +8,7 @@
 
 export const LIMITS = { name: 60, author: 40, note: 600, switches: 120, value: 64 };
 
-const KEY = /^(RAYS|RAYS_PLUS|WINEMSYNC|WINMAC_[A-Z0-9_]{1,48})$/;
+const KEY = /^(RAYS|RAYS_PLUS|WINEMSYNC|(?:SVX|SILVEX)_[A-Z0-9_]{1,48})$/;
 const VALUE = /^[A-Za-z0-9._%:,+-]*$/;
 const CHIP = /^M([1-9][0-9]?)( Pro| Max| Ultra)?$/;
 const MACOS = /^[1-9][0-9](\.[0-9]{1,2}){0,2}$/;
@@ -21,8 +21,8 @@ const MODELS = new Set(["MacBook Air", "MacBook Pro", "Mac mini", "iMac", "Mac S
 // Paths, the player's own game folder and switches that only describe this machine's install: never shared.
 const PRIVATE_KEY = /_(DIR|PATH|FILE|ROOT|LOG|URL|EXE)$/;
 const MACHINE_KEYS = new Set([
-  "WINMAC_TITLE_PROFILE", "WINMAC_GAME_DIR", "WINMAC_WINE_ARM64", "WINMAC_ARM64_TRANSLATOR",
-  "WINMAC_METAL_HITCH_MS", "RAYS_PLUS",
+  "SVX_TITLE_PROFILE", "SVX_GAME_DIR", "SVX_WINE_ARM64", "SVX_ARM64_TRANSLATOR",
+  "SVX_METAL_HITCH_MS", "RAYS_PLUS",
 ]);
 
 // What must never be published, whatever field it is in: links, long hex strings (hashes) and four-part
@@ -182,14 +182,14 @@ const RAYS = { 1: "hardware rays", compute: "compute rays", hybrid: "hybrid rays
  * test/titles.json holds both to it.
  */
 export function configTitle(switches) {
-  const output = switches.WINMAC_OUTPUT || "1920x1080";
-  const mode = switches.WINMAC_UPSCALER_MODE || "balanced";
+  const output = switches.SVX_OUTPUT || "1920x1080";
+  const mode = switches.SVX_UPSCALER_MODE || "balanced";
   const parts = [
     SIZES[output] ?? output.replace("x", " × "),
     mode === "quality" ? "Quality" : mode === "balanced" || mode === "58%" ? "Balanced" : mode,
     RAYS[switches.RAYS] ?? "no rays",
   ];
-  if (switches.WINMAC_CONSOLE === "series-x") parts.push("Series X");
+  if (switches.SVX_CONSOLE === "series-x") parts.push("Series X");
   return parts.join(", ");
 }
 

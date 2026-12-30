@@ -132,7 +132,7 @@ kernel void up_detail(constant Up &c [[buffer(0)]], texture2d<float> src [[textu
     constant half *k = DETAIL[((int(big > 0.01f) + int(big > 0.03f) + int(big > 0.08f))*3 + int(one > 0.35f) + int(one > 0.65f))*8 + int(turn / M_PI_F * 8.0f + 0.5f) % 8];
     half more = 0.0h;
     for (int i = 0; i < 12; i++) more += k[i] * (w[i] + w[24-i] - 2.0h*w[12]);
-    // What `WINMAC_METALFX_RIM` drew smooth, or found in moving light, stays so (mfx-calm.h).
+    // What `SVX_METALFX_RIM` drew smooth, or found in moving light, stays so (mfx-calm.h).
     float much = c.sharp;
     if (c.flags & MARKS) { float2 m = marks.sample(ls, (float2(g) + 0.5f) / c.out).xy; much *= 1.0f - saturate(max(m.x, 2.0f*m.y)); }
     half room = 0.25h * (hi - lo);

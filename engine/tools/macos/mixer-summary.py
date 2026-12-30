@@ -1,4 +1,4 @@
-"""Summarize WINMAC_AUDIO_DIAG mixer intervals from one run on stdin."""
+"""Summarize SILVEX_AUDIO_DIAG mixer intervals from one run on stdin."""
 
 import re
 import sys
@@ -22,6 +22,6 @@ for line in sys.stdin.buffer:
     longest = max(longest, float(values["gap_max_ms"]))
 
 if not samples:
-    sys.exit("No complete mixer intervals found. Record with WINMAC_AUDIO_DIAG=1.")
+    sys.exit("No complete mixer intervals found. Record with SILVEX_AUDIO_DIAG=1.")
 print(f"Mixer below 187 Hz in {slow}/{samples} intervals")
 print(f"Minimum rate {lowest:.1f} Hz, longest mixer gap {longest:.2f} ms")

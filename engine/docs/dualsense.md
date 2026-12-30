@@ -27,10 +27,10 @@ speaker playback and audio-based haptics are future work.
 2. In WinMac.app, open **Controls**. Just below **Control layout**, choose **Configure…**
    next to **DualSense**. Turn **Native input** on. Keep **Native feedback**
    enabled under **Advanced**. On supported builds, **Button prompts** defaults to **Follow input**
-   so prompts switch between PlayStation, keyboard and Xbox as you play. Explicit choices
-   take priority. Xbox layout always keeps Xbox icons.
+   so prompts switch between PlayStation, keyboard and A B X Y as you play. Explicit choices
+   take priority. Classic layout always keeps console icons.
    While a native DualSense is connected it owns slot 0. Slots 1–3 stay empty to prevent
-   duplicate input, so a second Xbox pad will disappear. For multiple gamepads, turn off
+   duplicate input, so a second console pad will disappear. For multiple gamepads, turn off
    **Native input** and use Wine. Disconnecting the DualSense also returns input to Wine.
 3. For driving, enable **Adaptive triggers for driving**. The R2 stop defaults to 20% strength
    at about 70% travel. **Brake resistance** adds an L2 stop for recognized braking effects.

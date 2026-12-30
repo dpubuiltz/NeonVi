@@ -15,11 +15,11 @@ restarted:
   to it, because only a stream on the default device followed it.
 
 With this patch every playback stream follows the default output (the title
-only ever plays to the default endpoint; WINMAC_AUDIO_FOLLOW_DEFAULT=0 still
+only ever plays to the default endpoint; SILVEX_AUDIO_FOLLOW_DEFAULT=0 still
 pins streams as before), a following stream starts its unit again whenever
 the default output changes, and a request for a playback device that is gone
 is answered from the default output (mix format, format checks, the stream).
-Each restart writes "winmac_coreaudio: the default output changed to <id>:
+Each restart writes "silvex_coreaudio: the default output changed to <id>:
 stream <p> started again (<status>)" on stderr.
 
 Tested on an M5 Max with AirPods Pro: started on the speakers, AirPods
@@ -77,7 +77,7 @@ diff --git a/dlls/winecoreaudio.drv/coreaudio.c b/dlls/winecoreaudio.drv/coreaud
 +    AudioUnitUninitialize(stream->unit);
 +    sc = AudioUnitInitialize(stream->unit);
 +    if (sc == noErr) sc = AudioOutputUnitStart(stream->unit);
-+    fprintf(stderr, "winmac_coreaudio: the default output changed to %u: stream %p started again (%d)\n",
++    fprintf(stderr, "silvex_coreaudio: the default output changed to %u: stream %p started again (%d)\n",
 +            (unsigned int)default_output_dev_id(), stream, (int)sc);
 +    return noErr;
  }

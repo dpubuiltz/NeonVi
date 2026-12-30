@@ -5,7 +5,7 @@
 set -eu
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/winmac-fg-guard-split.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/silvex-fg-guard-split.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
 # 1. Static wiring checks (Metal 3 + Metal 4).

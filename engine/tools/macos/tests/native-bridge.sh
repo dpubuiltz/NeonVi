@@ -8,14 +8,14 @@ trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/tools/macos"
 cp tools/macos/native-bridge.sh "$root/tools/macos/"
 cat > "$root/tools/macos/metal-bridge.sh" <<'STUB'
-echo "$* fsr4=${WINMAC_BUILD_FSR4:-0} root=${WINMAC_FSR4_ROOT:-}" >> built
+echo "$* fsr4=${SVX_BUILD_FSR4:-0} root=${SVX_FSR4_ROOT:-}" >> built
 [ "${FAIL:-0}" = 0 ] || exit 1
-echo new > "$1/arm64-unix/winmac_metal.dylib"
+echo new > "$1/arm64-unix/silvex_metal.dylib"
 STUB
 seed() { # bridge, unix folder, which is older
     rm -rf "$root/target" "$root/built"
     mkdir -p "$root/target/$1/$2" "$root/target/$1/arm64-unix"
-    so="$root/target/$1/$2/winmac_metal.so" dylib="$root/target/$1/arm64-unix/winmac_metal.dylib"
+    so="$root/target/$1/$2/silvex_metal.so" dylib="$root/target/$1/arm64-unix/silvex_metal.dylib"
     echo new > "$so"; echo old > "$dylib"
     if [[ $3 == dylib ]]; then touch -t 202612010000 "$dylib"; else touch -t 202612010000 "$so"; fi
 }

@@ -7,7 +7,7 @@ export MSC_LIB="${MSC_LIB:-$res/libmetalirconverter.dylib}"
 test -r "$MSC_LIB" || { echo "Set MSC_LIB to libmetalirconverter.dylib" >&2; exit 1; }
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-WINMAC_F16_HOST=0 WINMAC_F16_TEST_DIR="$out" cargo test --locked -p winmac-shader --lib native_rne_flags_hashes_and_modes
+SVX_F16_HOST=0 SVX_F16_TEST_DIR="$out" cargo test --locked -p silvex-shader --lib native_rne_flags_hashes_and_modes
 xcrun clang -arch x86_64 -fobjc-arc -O2 -framework Metal -framework Foundation \
     tools/metal/msc-probes/f16_rne.m -o "$out/probe"
 cd "$out"

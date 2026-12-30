@@ -1,4 +1,4 @@
-// The brightness of the title's HUD in HDR10 (`WINMAC_HDR_HUD=<nits>`, off unless set).
+// The brightness of the title's HUD in HDR10 (`SVX_HDR_HUD=<nits>`, off unless set).
 //
 // The picture presented already holds the HUD: the title draws the scene in light (RG11B10Float), its HUD into a cleared
 // RGBA8 layer, and the layer over the scene in one draw (fg-scene.h finds the same passes for frame generation, on Apple
@@ -22,7 +22,7 @@ static void hdr_hud_next(id<MTLTexture> src, BOOL pq)
     hdr_hud_layer = nil;
     static u64 presents;
     if (pq && hdr_hud_factor() < 1 && ++presents == 1800)
-        fprintf(stderr, "winmac_metal: HDR HUD: found in %llu of 1800 frames\n", hdr_hud_found);
+        fprintf(stderr, "silvex_metal: HDR HUD: found in %llu of 1800 frames\n", hdr_hud_found);
 }
 
 // Each render pass in order, before it is encoded; `o` its words, its commands from `at`. The HUD layer when this pass puts it
@@ -80,7 +80,7 @@ static id<MTLRenderPipelineState> hdr_hud_pipeline(MTLPixelFormat format)
     made[i] = library ? [device newRenderPipelineStateWithDescriptor:d error:&e] : nil;
     if (!made[i]) {
         failed = YES;
-        fprintf(stderr, "winmac_metal: HDR HUD: no pipeline, its brightness stays: %s\n", e.localizedDescription.UTF8String ?: "?");
+        fprintf(stderr, "silvex_metal: HDR HUD: no pipeline, its brightness stays: %s\n", e.localizedDescription.UTF8String ?: "?");
     }
     return made[i];
 }

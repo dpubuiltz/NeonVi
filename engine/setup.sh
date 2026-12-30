@@ -52,12 +52,12 @@ rustup target add x86_64-pc-windows-gnullvm > /dev/null
 # Wine's build breaks on paths with spaces, so the large build folders live
 # under a space-free link in the cache folder. There is one link for every
 # checkout, so it names whichever checkout ran setup last: the build goes
-# through it, and tools/macos/winmac.sh and
+# through it, and tools/macos/silvex.sh and
 # test-wine.sh take this checkout's own target/wine-cx first.
-ALIAS="$HOME/Library/Caches/winmac-macos"
+ALIAS="$HOME/Library/Caches/silvex-macos"
 mkdir -p "$ALIAS" "$ROOT/target"
 # This folder builds from source from here on. A ready-built engine would be started in its place, so it is set aside.
-export WINMAC_PREBUILT=0
+export SVX_PREBUILT=0
 if [[ -f $ROOT/target/engine/engine.json ]]; then
   aside="$ROOT/target/ready-built-$(date +%Y%m%d-%H%M%S)"
   say "setting the ready-built engine aside in target/${aside:t}"
@@ -73,7 +73,7 @@ tools/macos/build-deps.sh "$ALIAS/target/deps-x86"
 
 # 5. CrossOver Wine with the patches in tools/macos/patches and SDL2 for
 # controllers. Older installs get their server, ntdll and HID bus rebuilt.
-if [[ -x $WINE_DIR/bin/wine && "$(cat "$WINE_DIR/.winmac-patches" 2> /dev/null)" == "$(tools/macos/build-crossover-wine.sh --stamp)" ]]; then
+if [[ -x $WINE_DIR/bin/wine && "$(cat "$WINE_DIR/.silvex-patches" 2> /dev/null)" == "$(tools/macos/build-crossover-wine.sh --stamp)" ]]; then
   say "Wine already built"
 elif [[ -x $WINE_DIR/bin/wine ]]; then
   say "rebuilding Wine's server, ntdll and HID bus (a few minutes)"
@@ -134,28 +134,28 @@ else
 fi
 
 # 7. WinMac itself.
-say "building WinMac"
-[[ -f winmac.toml ]] || cp winmac.example.toml winmac.toml
-# winmac.sh owns the single release build: it sets WINMAC_HELPER_DXC when
+say "building Silvex"
+[[ -f silvex.toml ]] || cp silvex.example.toml silvex.toml
+# silvex.sh owns the single release build: it sets SVX_HELPER_DXC when
 # D3DMetal's DXC is there, and a separate build here without it would make
-# winmac-gpu's build.rs see the variable appear and rebuild and relink
-# winmac a second time. --version starts WinMac under Wine without reading
-# winmac.toml, whose example game_dir does not exist yet, so a fresh setup
+# silvex-gpu's build.rs see the variable appear and rebuild and relink
+# silvex a second time. --version starts WinMac under Wine without reading
+# silvex.toml, whose example game_dir does not exist yet, so a fresh setup
 # does not fail here. Stderr stays visible, and captured stdout is printed on
 # failure so diagnostics from either Cargo or a custom Wine wrapper are kept.
-version_out=$(tools/macos/winmac.sh --version) || {
+version_out=$(tools/macos/silvex.sh --version) || {
   [[ -n "$version_out" ]] && print -r -- "$version_out" >&2
-  die "WinMac failed to build or start under Wine. Run tools/macos/winmac.sh --version to see why"
+  die "Silvex failed to build or start under Wine. Run tools/macos/silvex.sh --version to see why"
 }
 # Native ARM64 CLI for zero-Wine offline shader warming and pipeline prebuilding.
-cargo build --quiet --release -p winmac || echo "Native ARM64 prebuilder build failed; offline prebuild will fall back to Wine." >&2
+cargo build --quiet --release -p silvex || echo "Native ARM64 prebuilder build failed; offline prebuild will fall back to Wine." >&2
 
 # 8. The native Metal bridge includes the controller implementation.
 # Track both halves of the bridge and exclude the separate test fixtures.
 bridge_needs_build() {
-  local dll=$1/x86_64-windows/winmac_metal.dll
-  local so=$1/x86_64-unix/winmac_metal.so
-  local arm64=$1/arm64-unix/winmac_metal.dylib
+  local dll=$1/x86_64-windows/silvex_metal.dll
+  local so=$1/x86_64-unix/silvex_metal.so
+  local arm64=$1/arm64-unix/silvex_metal.dylib
   local dir=$1
   shift
   local input
@@ -177,12 +177,12 @@ for bridge in target/metal target/metal-speaker-trial; do
     sh tools/macos/metal-bridge.sh "$bridge" "$mingw_cc" || die "$bridge failed to build"
   elif ! sh tools/macos/metal-bridge.sh "$bridge" "$mingw_cc" --speaker-trial; then
     # Keep the launcher from picking up a partially rebuilt optional bridge.
-    rm -f "$bridge/x86_64-windows/winmac_metal.dll"
+    rm -f "$bridge/x86_64-windows/silvex_metal.dll"
     print -u2 "The optional DualSense speaker bridge failed to build. Continuing without controller audio."
   fi
 done
 # The optional FSR 4 bridge (tools/macos/fsr4/install.sh), where it is installed: built again with the same rule.
-fsr_bridge=target/metal-fsr4/x86_64-windows/winmac_metal.dll
+fsr_bridge=target/metal-fsr4/x86_64-windows/silvex_metal.dll
 if [[ -f $fsr_bridge ]] && bridge_needs_build target/metal-fsr4 tools/macos/fsr4/build.sh \
     tools/macos/fsr4/simd_kernels.py tools/metal/fsr4/*; then
   say "building the FSR 4 Metal bridge"
@@ -190,10 +190,10 @@ if [[ -f $fsr_bridge ]] && bridge_needs_build target/metal-fsr4 tools/macos/fsr4
 fi
 
 # Leave the running app intact when the player starts setup from its Setup page.
-if [[ ${WINMAC_SKIP_LAUNCHER_BUILD:-0} != 1 ]]; then
+if [[ ${SVX_SKIP_LAUNCHER_BUILD:-0} != 1 ]]; then
   say "building the macOS launcher"
   if bash "./Build Launcher.command"; then
-    print "Open WinMac.app in this folder and choose your own game executable."
+    print "Open Silvex.app in this folder and choose your own game executable."
   else
     print -u2 "The launcher build failed. Retry with Build Launcher.command or use the command line below."
   fi
@@ -202,9 +202,9 @@ fi
 print
 print -P "%F{green}Setup finished.%f"
 print "For command-line play:"
-print "Put your own copy of the game in a folder outside this repository, set game_dir in winmac.toml,"
+print "Put your own copy of the game in a folder outside this repository, set game_dir in silvex.toml,"
 print "check it with"
-print "  tools/macos/winmac.sh config"
+print "  tools/macos/silvex.sh config"
 print "and start it on the native Metal backend with:"
 print "  tools/macos/repro-native.sh \"/path/to/<the game's executable>.exe\""
 print "The first start translates every shader (10 minutes or more, slow, some things missing such as water)."

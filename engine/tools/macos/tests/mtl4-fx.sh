@@ -2,7 +2,7 @@
 # Verifies inline Metal 4 FX (MTL4FXTemporalScaler, MTL4FXSpatialScaler,
 # MTL4FXFrameInterpolator, present_mtl4_body):
 # 1. Builds the full dual-arch bridge (x86_64 .so + arm64 .dylib).
-# 2. Verifies -DWINMAC_HAVE_MTL4=0 compiles cleanly at macOS 15.0 on both arches.
+# 2. Verifies -DSVX_HAVE_MTL4=0 compiles cleanly at macOS 15.0 on both arches.
 # 3. On macOS 26+ Apple Silicon, runs live GPU tests for:
 #    - K_TEMPORAL_UPSCALE mode 0 -> inline MTL4FXTemporalScaler + FG snapshot
 #    - K_TEMPORAL_UPSCALE mode 1 -> inline MTL4FXSpatialScaler
@@ -21,16 +21,16 @@ fi
 
 # 1. Full dual-arch bridge build.
 sh "$ROOT/tools/macos/metal-bridge.sh" "$TMP/out" "$MINGW_CC"
-test -f "$TMP/out/x86_64-unix/winmac_metal.so"
-test -f "$TMP/out/arm64-unix/winmac_metal.dylib"
-nm -gU "$TMP/out/x86_64-unix/winmac_metal.so" | grep -q ___wine_unix_call_funcs
-nm -gU "$TMP/out/arm64-unix/winmac_metal.dylib" | grep -q ___wine_unix_call_funcs
+test -f "$TMP/out/x86_64-unix/silvex_metal.so"
+test -f "$TMP/out/arm64-unix/silvex_metal.dylib"
+nm -gU "$TMP/out/x86_64-unix/silvex_metal.so" | grep -q ___wine_unix_call_funcs
+nm -gU "$TMP/out/arm64-unix/silvex_metal.dylib" | grep -q ___wine_unix_call_funcs
 
-# 2. Verify -DWINMAC_HAVE_MTL4=0 compiles cleanly on both x86_64 and arm64 at macOS 15.0.
+# 2. Verify -DSVX_HAVE_MTL4=0 compiles cleanly on both x86_64 and arm64 at macOS 15.0.
 sed -n '/^#import <AppKit\/AppKit.h>/,/^OBJC$/p' "$ROOT/tools/macos/metal-bridge.sh" | sed '$d' > "$TMP/bridge.m"
 for arch in x86_64 arm64; do
-    /usr/bin/clang -include "$TMP/out/winmac-family.h" -arch "$arch" \
-        -mmacosx-version-min=15.0 -DWINMAC_HAVE_MTL4=0 -O2 -fobjc-arc -Wall -Wno-unused-function \
+    /usr/bin/clang -include "$TMP/out/silvex-family.h" -arch "$arch" \
+        -mmacosx-version-min=15.0 -DSVX_HAVE_MTL4=0 -O2 -fobjc-arc -Wall -Wno-unused-function \
         -Werror=unguarded-availability-new \
         -iquote "$ROOT/tools/metal/frame-replay" -iquote "$ROOT/tools/metal/bridge" \
         -I"$ROOT" -c -x objective-c "$TMP/bridge.m" -o "$TMP/bridge-$arch.o"
@@ -457,9 +457,9 @@ OBJC
 /usr/bin/clang -arch arm64 -O2 -fobjc-arc -I"$ROOT" -framework Foundation -framework Metal -framework MetalFX \
     -x objective-c "$TMP/fx_smoke.m" -o "$TMP/fx_smoke"
 
-WINMAC_METAL4_CMD=1 WINMAC_METAL_GPU_TIMES=1 WINMAC_METALFX_FG=1 WINMAC_METAL_NO_CACHE=1 \
-    WINMAC_METALFX_TEMPORAL_CLAMP=0 \
-    "$TMP/fx_smoke" "$TMP/out/arm64-unix/winmac_metal.dylib" > "$TMP/fx.log" 2>&1 || {
+SVX_METAL4_CMD=1 SVX_METAL_GPU_TIMES=1 SVX_METALFX_FG=1 SVX_METAL_NO_CACHE=1 \
+    SVX_METALFX_TEMPORAL_CLAMP=0 \
+    "$TMP/fx_smoke" "$TMP/out/arm64-unix/silvex_metal.dylib" > "$TMP/fx.log" 2>&1 || {
     cat "$TMP/fx.log"
     exit 1
 }
@@ -473,22 +473,22 @@ if grep -qE 'mtl4 .* failed|MTL4CommandQueueError' "$TMP/fx.log"; then
 fi
 
 # The other upscalers, switched while running, inside the same command buffers.
-MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" SILVEX_LIVE="$TMP/live.txt" WINMAC_METAL4_CMD=1 WINMAC_METAL_GPU_TIMES=1 WINMAC_METALFX_FG=1 WINMAC_METAL_NO_CACHE=1 \
-    "$TMP/fx_smoke" "$TMP/out/arm64-unix/winmac_metal.dylib" --live "$TMP/live.txt" > "$TMP/live.log" 2>&1 || { cat "$TMP/live.log"; exit 1; }
+MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" SILVEX_LIVE="$TMP/live.txt" SVX_METAL4_CMD=1 SVX_METAL_GPU_TIMES=1 SVX_METALFX_FG=1 SVX_METAL_NO_CACHE=1 \
+    "$TMP/fx_smoke" "$TMP/out/arm64-unix/silvex_metal.dylib" --live "$TMP/live.txt" > "$TMP/live.log" 2>&1 || { cat "$TMP/live.log"; exit 1; }
 for way in 'FSR 3.1,' 'FSR 1,' 'MetalFX,' 'bicubic with CAS,' 'bilinear,' 'FSR 3.1 with CAS,' 'MetalFX with CAS,'; do
     grep -q "upscaler: $way 64x64 to 128x128" "$TMP/live.log" || { echo "mtl4-fx.sh: never upscaled with $way" >&2; cat "$TMP/live.log"; exit 1; }
 done
 if grep -qE 'mtl4 .* failed|MTL4CommandQueueError|cannot be made' "$TMP/live.log"; then cat "$TMP/live.log"; exit 1; fi
 
-# 4. Live GPU tests for WINMAC_METALFX_TEMPORAL_CLAMP=1 across Metal 4 inline, Metal 4->M3 fallback, and Metal 3.
+# 4. Live GPU tests for SVX_METALFX_TEMPORAL_CLAMP=1 across Metal 4 inline, Metal 4->M3 fallback, and Metal 3.
 for mode in m4-inline m4-fallback m3; do
     case "$mode" in
         m4-inline)   m4=1; fx4=1 ;;
         m4-fallback) m4=1; fx4=0 ;;
         m3)          m4=0; fx4=0 ;;
     esac
-    WINMAC_METAL4_CMD=$m4 WINMAC_MTL4_FX=$fx4 WINMAC_METALFX_TEMPORAL_CLAMP=1 WINMAC_METAL_NO_CACHE=1 \
-        "$TMP/fx_smoke" "$TMP/out/arm64-unix/winmac_metal.dylib" --clamp-test > "$TMP/clamp-$mode.log" 2>&1 || {
+    SVX_METAL4_CMD=$m4 SVX_MTL4_FX=$fx4 SVX_METALFX_TEMPORAL_CLAMP=1 SVX_METAL_NO_CACHE=1 \
+        "$TMP/fx_smoke" "$TMP/out/arm64-unix/silvex_metal.dylib" --clamp-test > "$TMP/clamp-$mode.log" 2>&1 || {
         echo "temporal clamp test failed ($mode):" >&2
         cat "$TMP/clamp-$mode.log"
         exit 1
@@ -500,4 +500,4 @@ for mode in m4-inline m4-fallback m3; do
     fi
 done
 
-echo "mtl4-fx.sh: dual-arch build, WINMAC_HAVE_MTL4=0 check, live MetalFX 4 GPU test, and temporal clamp tests passed"
+echo "mtl4-fx.sh: dual-arch build, SVX_HAVE_MTL4=0 check, live MetalFX 4 GPU test, and temporal clamp tests passed"

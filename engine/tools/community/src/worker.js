@@ -13,7 +13,7 @@
 //   DELETE /v1/admin/scenes/:id        hides every version of it
 //   GET    /v1/admin/reported          configs with reports, hidden ones included
 //
-// Players are anonymous: the launcher sends a random install id (X-WinMac-Install). Only its SHA-256 is stored,
+// Players are anonymous: the launcher sends a random install id (X-Silvex-Install). Only its SHA-256 is stored,
 // and addresses only as an HMAC with the IP_SALT secret, to limit uploads and repeated prefers from one network.
 
 import { validateConfig, validateScene, checkText, blockedTerms, switchLine, configTitle, INSTALL_ID } from "./validate.js";
@@ -53,7 +53,7 @@ function newId() {
 }
 
 async function caller(request, env) {
-  const raw = request.headers.get("x-winmac-install") ?? "";
+  const raw = request.headers.get("x-silvex-install") ?? "";
   const install = INSTALL_ID.test(raw) ? await sha256(raw.toLowerCase()) : null;
   const ip = await hmac(env.IP_SALT ?? "dev-salt", request.headers.get("cf-connecting-ip") ?? "local");
   return { install, ip };
@@ -290,7 +290,7 @@ export default {
         headers: {
           "access-control-allow-origin": "*",
           "access-control-allow-methods": "GET, POST, PUT, DELETE",
-          "access-control-allow-headers": "content-type, x-winmac-install",
+          "access-control-allow-headers": "content-type, x-silvex-install",
         },
       });
     }

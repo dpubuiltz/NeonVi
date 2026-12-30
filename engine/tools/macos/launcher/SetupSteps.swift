@@ -56,7 +56,7 @@ struct SetupSteps: View {
             } else {
                 Text(runtimeMissing ? "Native ARM64 Wine is missing" : current == 4 ? "Everything is ready" : engineReady ? "One thing is left" : "Set up your Mac").font(.title2.bold())
                 Text(current == 4 ? "You can change any part below."
-                     : "You can stop at any point. WinMac goes on where you were.").foregroundStyle(.secondary)
+                     : "You can stop at any point. Silvex goes on where you were.").foregroundStyle(.secondary)
                 step(0, "Check this Mac", done: engineReady || macReady, note: macNote) { macStep }
                 step(1, "Get Apple’s Game Porting Toolkit", done: hasToolkit, note: engineReady ? "Its files are in the engine" : toolkit?.lastPathComponent ?? "You download it from Apple") { toolkitStep }
                 step(2, "Install the engine", done: engineReady, note: engineNote) { engineStep }
@@ -127,12 +127,12 @@ struct SetupSteps: View {
     @ViewBuilder private var macStep: some View {
         if let mac {
             line("\(MacHardware.chipName) with \(MacHardware.ramGB) GB of memory", MacHardware.ramGB >= 16)
-            if MacHardware.ramGB < 16 { Text("WinMac is made for Macs with 16 GB or more, so the game may not run well here.").font(.callout).foregroundStyle(.secondary) }
+            if MacHardware.ramGB < 16 { Text("Silvex is made for Macs with 16 GB or more, so the game may not run well here.").font(.callout).foregroundStyle(.secondary) }
             line(Settings.frameGeneration ? "macOS \(MacHardware.macOS)" : "macOS \(MacHardware.macOS). Frame generation needs macOS 26", true)
             if let free = mac.freeGB { line("\(free) GB of free space. The engine needs 4 GB, and shaders need more as you play", free >= 4) }
             line(mac.rosetta ? "Rosetta 2 is installed" : "Rosetta 2 is missing. It is a free part of macOS that runs Intel programs", mac.rosetta)
             if !mac.rosetta {
-                Text("Paste this in Terminal. macOS shows its licence and asks for your password. WinMac goes on when it is there.")
+                Text("Paste this in Terminal. macOS shows its licence and asks for your password. Silvex goes on when it is there.")
                     .font(.callout).foregroundStyle(.secondary).wraps()
                 CopyLine("softwareupdate --install-rosetta")
             }
@@ -143,7 +143,7 @@ struct SetupSteps: View {
 
     @ViewBuilder private var toolkitStep: some View {
         Text("Only Apple may hand it out, so this is the one part you download yourself. A free Apple Account is enough.").wraps()
-        Text("1. Sign in on Apple’s page and download the newest **Game Porting Toolkit**.\n2. Leave the .dmg closed, in your Downloads folder.\n3. WinMac finds it there and goes on by itself.")
+        Text("1. Sign in on Apple’s page and download the newest **Game Porting Toolkit**.\n2. Leave the .dmg closed, in your Downloads folder.\n3. Silvex finds it there and goes on by itself.")
             .lineSpacing(4).wraps()
         HStack(spacing: 12) {
             Link(destination: URL(string: "https://developer.apple.com/games/game-porting-toolkit/")!) { Text("Open Apple’s page") }.buttonStyle(Primary())
@@ -164,15 +164,15 @@ struct SetupSteps: View {
             Text(progress.text + (progress.percent.map { ", \($0)%" } ?? "")).fontWeight(.medium)
             ProgressView(value: progress.fraction).frame(maxWidth: 460).accessibilityLabel("Engine install")
             HStack {
-                Text("Step \(max(1, progress.step)) of \(progress.of). Keep WinMac open.").font(.callout).foregroundStyle(.secondary)
+                Text("Step \(max(1, progress.step)) of \(progress.of). Keep Silvex open.").font(.callout).foregroundStyle(.secondary)
                 Button("View the log") { open(.log) }.buttonStyle(.link)
             }
         } else if s.settingUp {
-            Text("The engine is being built on this Mac. The first time takes about an hour. Keep WinMac open.").wraps()
+            Text("The engine is being built on this Mac. The first time takes about an hour. Keep Silvex open.").wraps()
             Button("View the log") { open(.log) }
         } else {
-            Text(s.engineOutdated ? "This version of WinMac needs its own engine. Your settings and saves stay."
-                 : "The engine comes ready-built: Wine, WinMac and the Metal parts. No Homebrew or Xcode tools are needed.").wraps()
+            Text(s.engineOutdated ? "This version of Silvex needs its own engine. Your settings and saves stay."
+                 : "The engine comes ready-built: Wine, Silvex and the Metal parts. No Homebrew or Xcode tools are needed.").wraps()
             if let failure = s.engineFailure { line(failure, false) }
             HStack(spacing: 14) {
                 Button(s.engineFailure == nil ? "Install the engine" : "Try again") { s.installEngine(dmg: toolkit, replace: s.engine != nil) }
@@ -185,7 +185,7 @@ struct SetupSteps: View {
     }
 
     @ViewBuilder private var gameStep: some View {
-        Text("Pick the folder that holds your own copy. WinMac finds the right program in it and checks that it can run. It never uploads, moves or changes your files.").wraps()
+        Text("Pick the folder that holds your own copy. Silvex finds the right program in it and checks that it can run. It never uploads, moves or changes your files.").wraps()
         VStack(spacing: 10) {
             Text("Drop the game folder here").foregroundStyle(.secondary)
             Button("Choose the folder…") {

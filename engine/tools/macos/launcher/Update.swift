@@ -16,11 +16,11 @@ struct Release: Decodable {
     /// mirror-update.sh installs it from its SSH-signed tag.
     var mirror: String? = nil
 
-    var archive: String { "WinMac-\(tag_name)-macOS-arm64.zip" }
+    var archive: String { "Silvex-\(tag_name)-macOS-arm64.zip" }
     var digest: String? { assets.first { $0.name == archive }?.digest }
 
     /// The ready-built engine of this release (tools/macos/package-engine.sh), uploaded after the release is made.
-    var engine: String { "WinMac-engine-\(tag_name).tar.xz" }
+    var engine: String { "Silvex-engine-\(tag_name).tar.xz" }
     /// A Mac with the ready-built engine could not play after an update whose engine is not there yet, and it has no
     /// tools to build one. A mirror holds sources only, so it never fits such a Mac.
     func fits(readyBuilt: Bool) -> Bool {
@@ -151,8 +151,8 @@ final class Updater: ObservableObject {
                 let newer = release.newer(than: version)
                 available = newer && release.fits(readyBuilt: readyBuilt) ? release : nil
                 if manual && available == nil {
-                    notice = newer ? "WinMac \(release.tag_name) is out, but its ready-built engine is not there yet. Try again later."
-                        : "WinMac v\(version) is up to date."
+                    notice = newer ? "Silvex \(release.tag_name) is out, but its ready-built engine is not there yet. Try again later."
+                        : "Silvex v\(version) is up to date."
                 }
             } catch {
                 // GitHub did not answer: ask the mirrors, in order, for a newer signed release tag. They need Git and a
@@ -166,7 +166,7 @@ final class Updater: ObservableObject {
                     let release = Release.newest(lsRemote: output, mirror: mirror)
                     available = release.flatMap { $0.newer(than: version) ? $0 : nil }
                     if manual && available == nil {
-                        notice = "WinMac v\(version) is up to date. GitHub didn’t answer, so a mirror was checked."
+                        notice = "Silvex v\(version) is up to date. GitHub didn’t answer, so a mirror was checked."
                     }
                     return
                 }
@@ -189,7 +189,7 @@ final class Updater: ObservableObject {
                     _ = try await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
                     NSApp.terminate(nil)
                 } catch {
-                    notice = "Update installed. Quit and reopen WinMac.app to finish."
+                    notice = "Update installed. Quit and reopen Silvex.app to finish."
                 }
             } catch {
                 notice = "Update failed. \(error.localizedDescription)"

@@ -1,4 +1,4 @@
-// WINMAC_METAL_PRESENT_FILTER=nearest (default here; the launcher asks for metalfx or linear) | linear | metalfx | edge: how the
+// SVX_METAL_PRESENT_FILTER=nearest (default here; the launcher asks for metalfx or linear) | linear | metalfx | edge: how the
 // title's output plane is scaled to the drawable. edge is described below.
 // metalfx is Apple's spatial scaler (MTLFXSpatialScaler), used only when the drawable is bigger than the plane (it cannot
 // shrink, and at the same size nearest is exact); otherwise the present stays nearest. The plane is copied into the scaler's
@@ -7,7 +7,7 @@
 // What the environment asks for; the settings menu changes `present_filter_mode` while the title runs (entry 18).
 static int present_filter_env(void)
 {
-    const char *e = getenv("WINMAC_METAL_PRESENT_FILTER");
+    const char *e = getenv("SVX_METAL_PRESENT_FILTER");
     return !e ? 0 : !strcmp(e, "linear") ? 1 : !strcmp(e, "metalfx") ? 2 : !strcmp(e, "edge") ? 3 : 0;
 }
 static int present_filter_mode = -1;
@@ -19,13 +19,13 @@ static int present_filter(void)
 {
     if (present_filter_mode < 0) {
         present_filter_mode = present_filter_env();
-        if (present_filter_mode) fprintf(stderr, "winmac_metal: present filter %s\n", present_filter_mode == 1 ? "linear" : present_filter_mode == 2 ? "metalfx" : "edge");
+        if (present_filter_mode) fprintf(stderr, "silvex_metal: present filter %s\n", present_filter_mode == 1 ? "linear" : present_filter_mode == 2 ? "metalfx" : "edge");
     }
     int live = atomic_load_explicit(&present_filter_live, memory_order_relaxed);
     return live && present_filter_cost(live) < present_filter_cost(present_filter_mode) ? live : present_filter_mode;
 }
 
-// WINMAC_METAL_PRESENT_FILTER=edge: the finished picture scaled to the window by one fragment program of our own instead
+// SVX_METAL_PRESENT_FILTER=edge: the finished picture scaled to the window by one fragment program of our own instead
 // of MetalFX's spatial scaler: twelve taps turned and stretched along the local edge (rewritten for Metal from
 // MIT-licensed work, see NOTICE), with a little sharpening held near the colours around the pixel. Where the twelve taps are within 3/255 of
 // each other there is no edge to follow and one bilinear tap is shown.
@@ -125,7 +125,7 @@ static id<MTLRenderPipelineState> edge_present_pipeline(MTLPixelFormat format)
     edge_pipeline = library ? [device newRenderPipelineStateWithDescriptor:d error:&e] : nil;
     edge_format = format;
     failed = !edge_pipeline;
-    fprintf(stderr, "winmac_metal: present filter edge %s\n",
+    fprintf(stderr, "silvex_metal: present filter edge %s\n",
             failed ? (e.localizedDescription.UTF8String ?: "unavailable") : "ready");
     return edge_pipeline;
 }
@@ -153,7 +153,7 @@ static id<MTLRenderPipelineState> edge_guard_pipeline(id<MTLRenderPipelineState>
     id<MTLRenderPipelineState> p = library && d.fragmentFunction ? [device newRenderPipelineStateWithDescriptor:d error:&e] : nil;
     if (!p) {
         failed = 1;
-        fprintf(stderr, "winmac_metal: present filter edge: %s: %s\n", name.UTF8String, e.localizedDescription.UTF8String ?: "unavailable");
+        fprintf(stderr, "silvex_metal: present filter edge: %s: %s\n", name.UTF8String, e.localizedDescription.UTF8String ?: "unavailable");
         return nil;
     }
     from[n] = guard;

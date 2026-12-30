@@ -98,17 +98,17 @@ final class Prewarm: NSObject, NSApplicationDelegate, NSWindowDelegate {
             range: NSRange(location: 0, length: rawText.length),
             withTemplate: ""
         )
-        if line.hasPrefix("WINMAC_STEPS ") {
-            if let n = Int(line.dropFirst("WINMAC_STEPS ".count).trimmingCharacters(in: .whitespaces)), n >= 1 {
+        if line.hasPrefix("SVX_STEPS ") {
+            if let n = Int(line.dropFirst("SVX_STEPS ".count).trimmingCharacters(in: .whitespaces)), n >= 1 {
                 totalSteps = n
             }
             return
         }
-        if line == "WINMAC_LAUNCH 1" {
+        if line == "SVX_LAUNCH 1" {
             willLaunch = true
             return
         }
-        if line == "WINMAC_STAGE shaders" {
+        if line == "SVX_STAGE shaders" {
             stageStart = Date()
             hasDeterminateProgress = false
             panel.title = "Silvex • Shader pack"
@@ -125,7 +125,7 @@ final class Prewarm: NSObject, NSApplicationDelegate, NSWindowDelegate {
             panel.orderFrontRegardless()
             return
         }
-        if line == "WINMAC_STAGE pipelines" {
+        if line == "SVX_STAGE pipelines" {
             enterPipelinesStage(recent: totalSteps == 1)
             return
         }
@@ -137,10 +137,10 @@ final class Prewarm: NSObject, NSApplicationDelegate, NSWindowDelegate {
             enterPipelinesStage(recent: false)
             return
         }
-        if line.hasPrefix("WINMAC_END ") {
+        if line.hasPrefix("SVX_END ") {
             finished = true
             panel.level = .normal
-            let ok = line == "WINMAC_END 0"
+            let ok = line == "SVX_END 0"
             if ok {
                 if willLaunch {
                     stage.stringValue = "Ready — launching game…"
@@ -279,7 +279,7 @@ guard CommandLine.arguments.count == 3, let file = FileHandle(forReadingAtPath: 
       let parent = pid_t(CommandLine.arguments[2]), parent > 0 else { exit(2) }
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
-if let file = ProcessInfo.processInfo.environment["WINMAC_APP_ICON"], let icon = NSImage(contentsOfFile: file) {
+if let file = ProcessInfo.processInfo.environment["SVX_APP_ICON"], let icon = NSImage(contentsOfFile: file) {
     app.applicationIconImage = icon
 }
 let observer = Prewarm(file: file, parent: parent)

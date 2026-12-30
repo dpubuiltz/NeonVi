@@ -9,8 +9,8 @@ static BOOL exchangeDigest(const void *data, size_t length, const char *expected
 
 static id<MTLComputePipelineState> exchangePipeline(const void *original) API_AVAILABLE(macos(26.0))
 {
-    const char *path=getenv("WINMAC_EXCHANGE_DXIL");
-    const char *enabled=getenv("WINMAC_EXCHANGE_28");
+    const char *path=getenv("SVX_EXCHANGE_DXIL");
+    const char *enabled=getenv("SVX_EXCHANGE_28");
     if (!enabled || strcmp(enabled,"1") || !path || path[0]!='/') return nil;
     if (!exchangeDigest(original,281460,"57956b6b528faeb2377a294255c60425c54f01982daa0561fa0d73fd3026e241")) return nil;
     NSData *program=[NSData dataWithContentsOfFile:[NSString stringWithUTF8String:path]];

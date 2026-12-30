@@ -2,7 +2,7 @@
 # Check the Metal bridge's presentation rectangle without launching a game.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/winmac-viewport.XXXXXX")"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/silvex-viewport.XXXXXX")"
 trap 'rm -f "$tmp/check.m" "$tmp/check"; rmdir "$tmp"' EXIT
 
 {
@@ -27,7 +27,7 @@ static void check(NSUInteger width, NSUInteger height, BOOL fit, MTLViewport exp
 
 int main(void)
 {
-    const char *key = "WINMAC_METAL_ASPECT_16_9";
+    const char *key = "SVX_METAL_ASPECT_16_9";
     unsetenv(key);
     check(3024, 1898, picture_fit_enabled(), (MTLViewport){0, 98, 3024, 1701, 0, 1});
     setenv(key, "0", 1);

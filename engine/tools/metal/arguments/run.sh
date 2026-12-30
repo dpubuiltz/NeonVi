@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../../.."
 export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
 mkdir -p target/metal
 {
-    sed -n '/^fn append_constants(/,/^}/p' crates/winmac-gpu/src/list/metal.rs
+    sed -n '/^fn append_constants(/,/^}/p' crates/silvex-gpu/src/list/metal.rs
     cat <<'RUST'
 use std::hint::black_box;
 use std::time::Instant;

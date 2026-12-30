@@ -11,10 +11,10 @@ root="$work/check out"
 mkdir -p "$root/tools/macos"
 cp "$repo/tools/macos/saves-folder.sh" "$root/tools/macos/"
 export HOME="$work/home"
-support="$HOME/Library/Application Support/WinMac"
+support="$HOME/Library/Application Support/Silvex"
 run() { sh "$root/tools/macos/saves-folder.sh" "$@" 2>>"$work/log"; }
 
-data() { echo "$root/target/$1/drive_c/users/$2/AppData/Local/winmac/data"; }
+data() { echo "$root/target/$1/drive_c/users/$2/AppData/Local/silvex/data"; }
 rosetta=$(data wineprefix-play crossover)
 arm=$(data wineprefix-arm64-play-crossarch "$(id -un)")
 # save <data dir> <slot> <text> <touch time>
@@ -60,8 +60,8 @@ find "$folder/Backups" -path '*before-wineprefix-arm64-play-*/7952987A/saves/000
 
 # 4. A new prefix with older saves: the folder keeps its own; the prefix's copy is kept in Backups/.
 other="$root/other prefix"
-mkdir -p "$other/drive_c/users/crossover/AppData/Local/winmac/data"
-save "$other/drive_c/users/crossover/AppData/Local/winmac/data" slot1 old-elsewhere 202612010000
+mkdir -p "$other/drive_c/users/crossover/AppData/Local/silvex/data"
+save "$other/drive_c/users/crossover/AppData/Local/silvex/data" slot1 old-elsewhere 202612010000
 WINEPREFIX="$other" run prepare >/dev/null
 [ "$(cat "$folder/7952987A/saves/0009/slot1/0")" = fex-newest ] || fail "older saves replaced newer ones"
 find "$folder/Backups" -name 0 -exec grep -l old-elsewhere {} + | grep -q . || fail "older saves were not kept"
@@ -69,14 +69,14 @@ find "$folder/Backups" -name 0 -exec grep -l old-elsewhere {} + | grep -q . || f
 # 5. Identical saves (a cloned prefix) add no backup.
 before=$(find "$folder/Backups" -type f | wc -l)
 clone="$root/clone"
-mkdir -p "$clone/drive_c/users/crossover/AppData/Local/winmac"
-cp -Rp "$folder" "$clone/drive_c/users/crossover/AppData/Local/winmac/data"
-rm -rf "$clone/drive_c/users/crossover/AppData/Local/winmac/data/Backups"
+mkdir -p "$clone/drive_c/users/crossover/AppData/Local/silvex"
+cp -Rp "$folder" "$clone/drive_c/users/crossover/AppData/Local/silvex/data"
+rm -rf "$clone/drive_c/users/crossover/AppData/Local/silvex/data/Backups"
 WINEPREFIX="$clone" run prepare >/dev/null
 [ "$(find "$folder/Backups" -type f | wc -l)" = "$before" ] || fail "identical saves were backed up"
 
 # 6. set copies into another folder, keeps the old one and is remembered; reset goes back without losing anything.
-moved="$work/External Drive/WinMac Saves"
+moved="$work/External Drive/Silvex Saves"
 [ "$(run set "$moved")" = "$moved" ] || fail "set did not print the new folder"
 [ "$(run path)" = "$moved" ] || fail "the new folder was not remembered"
 [ "$(cat "$moved/7952987A/saves/0009/slot1/0")" = fex-newest ] || fail "saves not copied to the new folder"

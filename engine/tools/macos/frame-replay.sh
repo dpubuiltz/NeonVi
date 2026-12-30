@@ -45,11 +45,11 @@ if [ "${1:-}" = compare-exchange ] || [ "${1:-}" = compare-ballot ]; then
         echo "$mode HAIR_VSH2 MASK_FILE [iterations [new-output-directory]]" >&2
         exit 1
     fi
-    temporary=$(mktemp -d "${TMPDIR:-/tmp}/winmac-exchange.XXXXXX")
+    temporary=$(mktemp -d "${TMPDIR:-/tmp}/silvex-exchange.XXXXXX")
     trap 'rm -f "$temporary/convert" "$temporary"/*.metallib; rmdir "$temporary"' EXIT
     /bin/bash "$root/tools/macos/matmul-convert.sh" "$2" "$temporary" hair "${mode#compare-}"
     shift 2
-    WINMAC_REPLAY_METALLIB="$temporary/original.metallib" "$binary" "$mode" hair "$@"
+    SVX_REPLAY_METALLIB="$temporary/original.metallib" "$binary" "$mode" hair "$@"
     exit 0
 fi
 if [ "${1:-}" = compare-shadow ] || [ "${1:-}" = compare-masks ]; then
@@ -62,11 +62,11 @@ if [ "${1:-}" = compare-shadow ] || [ "${1:-}" = compare-masks ]; then
         compare-shadow-horizontal|compare-shadow-vertical|compare-masks-hair|compare-masks-nohair) ;;
         *) echo "Invalid shader variant" >&2; exit 1 ;;
     esac
-    temporary=$(mktemp -d "${TMPDIR:-/tmp}/winmac-shadow.XXXXXX")
+    temporary=$(mktemp -d "${TMPDIR:-/tmp}/silvex-shadow.XXXXXX")
     trap 'rm -f "$temporary/convert" "$temporary/original.metallib"; rmdir "$temporary"' EXIT
     /bin/bash "$root/tools/macos/matmul-convert.sh" "$2" "$temporary" "$3"
     shift 2
-    WINMAC_REPLAY_METALLIB="$temporary/original.metallib" "$binary" "$mode" "$@"
+    SVX_REPLAY_METALLIB="$temporary/original.metallib" "$binary" "$mode" "$@"
     exit 0
 fi
 if [ "${1:-}" = compare-dxil ] || [ "${1:-}" = compare-mixed ]; then
@@ -74,12 +74,12 @@ if [ "${1:-}" = compare-dxil ] || [ "${1:-}" = compare-mixed ]; then
         echo 'compare-dxil|compare-mixed VSH2_FILE ALIGNED_FILE [iterations [new-output-directory]]' >&2
         exit 1
     fi
-    if [ "$1" = compare-mixed ]; then export WINMAC_REPLAY_MIXED=1; else export WINMAC_REPLAY_MIXED=0; fi
-    temporary=$(mktemp -d "${TMPDIR:-/tmp}/winmac-matrix.XXXXXX")
+    if [ "$1" = compare-mixed ]; then export SVX_REPLAY_MIXED=1; else export SVX_REPLAY_MIXED=0; fi
+    temporary=$(mktemp -d "${TMPDIR:-/tmp}/silvex-matrix.XXXXXX")
     trap 'rm -f "$temporary/convert" "$temporary/original.metallib"; rmdir "$temporary"' EXIT
     /bin/bash "$root/tools/macos/matmul-convert.sh" "$2" "$temporary"
     shift 2
-    WINMAC_REPLAY_METALLIB="$temporary/original.metallib" "$binary" compare-dxil "$@"
+    SVX_REPLAY_METALLIB="$temporary/original.metallib" "$binary" compare-dxil "$@"
     exit 0
 fi
 exec "$binary" "$@"

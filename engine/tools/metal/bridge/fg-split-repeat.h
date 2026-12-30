@@ -32,7 +32,7 @@ static void fg_made_note(int how)
     if (++all < 600) return;
     if (said < 40) {
         ++said;
-        fprintf(stderr, "winmac_metal: FG last %u frames: %u made here (%u without the HUD), %u by MetalFX, %u the picture again, %u none\n",
+        fprintf(stderr, "silvex_metal: FG last %u frames: %u made here (%u without the HUD), %u by MetalFX, %u the picture again, %u none\n",
                 all, n[FG_MADE_HERE], fg_made_layered, n[FG_MADE_METALFX], n[FG_MADE_REPEATED], n[FG_MADE_NONE]);
     }
     memset(n, 0, sizeof n);

@@ -4,7 +4,7 @@ from pathlib import Path
 import importlib.util
 import unittest
 
-spec = importlib.util.spec_from_file_location("winmac_benchmark", Path(__file__).resolve().parent / "benchmark.py")
+spec = importlib.util.spec_from_file_location("silvex_benchmark", Path(__file__).resolve().parent / "benchmark.py")
 benchmark = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(benchmark)
 
@@ -22,20 +22,20 @@ def log(complete: bool = True, errors: int = 0, disturbance: bool = False, windo
     for i in range(windows):
         at = 2.5 + i * 5
         frame = 100 + i * 60
-        lines.append(f"{ts(at)}  INFO winmac_gpu::metal: metal frame summary frame={frame} fps=30.00 frame_ms=33.3 gpu_ms=12.5 upload_ms=1.2 present_ms=0.25 worst_ms=50 hitches={1 if i == 5 else 0} gpu_errors={errors}")
-        lines.append(f"{ts(at)}  INFO winmac_gpu::metal: metal cpu breakdown frame={frame} exec=2.0 p50_ms=31.0 p95_ms=40.0 p99_ms=48.0 max_ms=50.0 over_100ms=0")
+        lines.append(f"{ts(at)}  INFO silvex_gpu::metal: metal frame summary frame={frame} fps=30.00 frame_ms=33.3 gpu_ms=12.5 upload_ms=1.2 present_ms=0.25 worst_ms=50 hitches={1 if i == 5 else 0} gpu_errors={errors}")
+        lines.append(f"{ts(at)}  INFO silvex_gpu::metal: metal cpu breakdown frame={frame} exec=2.0 p50_ms=31.0 p95_ms=40.0 p99_ms=48.0 max_ms=50.0 over_100ms=0")
     lines = [
-        f"{ts(0)}  INFO winmac_loader::scene::player: benchmark scene: verified 1 script handlers",
+        f"{ts(0)}  INFO silvex_loader::scene::player: benchmark scene: verified 1 script handlers",
         f"benchmark      on: scene example version 1, 150 s",
-        f"{ts(2.5)}  INFO winmac_hle::modules::gameinput_benchmark: benchmark begin 2500000",
-        f"{ts(2.5)}  INFO winmac_hle::modules::gameinput_benchmark: benchmark frame start 100",
+        f"{ts(2.5)}  INFO silvex_hle::modules::gameinput_benchmark: benchmark begin 2500000",
+        f"{ts(2.5)}  INFO silvex_hle::modules::gameinput_benchmark: benchmark frame start 100",
     ] + lines + [
-        f"{ts(150)}  INFO winmac_hle::modules::gameinput_benchmark: benchmark frame end {100 + 30 * 60}",
-        f"{ts(150)}  INFO winmac_hle::modules::gameinput_benchmark: benchmark measured 150000000",
-        f"{ts(152)}  INFO winmac_hle::modules::gameinput_benchmark: benchmark end {'complete' if complete else 'scene interrupted'}",
+        f"{ts(150)}  INFO silvex_hle::modules::gameinput_benchmark: benchmark frame end {100 + 30 * 60}",
+        f"{ts(150)}  INFO silvex_hle::modules::gameinput_benchmark: benchmark measured 150000000",
+        f"{ts(152)}  INFO silvex_hle::modules::gameinput_benchmark: benchmark end {'complete' if complete else 'scene interrupted'}",
     ]
     if disturbance:
-        lines.insert(5, f"{ts(50)}  WARN winmac_loader::scene: benchmark scene: route disturbance t=50.0 distance_m=12.5")
+        lines.insert(5, f"{ts(50)}  WARN silvex_loader::scene: benchmark scene: route disturbance t=50.0 distance_m=12.5")
     return "\n".join(lines)
 
 
@@ -70,7 +70,7 @@ class BenchmarkTests(unittest.TestCase):
     def test_a_refused_or_broken_scene_says_why(self):
         text = log().replace("benchmark      on: scene example version 1, 150 s", "benchmark      not applied: clock must be HH:MM")
         self.assertIn("The scene was refused: clock must be HH:MM", benchmark.inspect_log(text, SETTINGS)[0]["reasons"])
-        text = log(complete=False) + f"\n{ts(20)} ERROR winmac_loader::scene: benchmark scene: interrupted: the player jumped at 3.0 s"
+        text = log(complete=False) + f"\n{ts(20)} ERROR silvex_loader::scene: benchmark scene: interrupted: the player jumped at 3.0 s"
         self.assertIn("the player jumped at 3.0 s", benchmark.inspect_log(text, SETTINGS)[0]["reasons"])
 
     def env(self, *argv: str, **base: str) -> dict:
@@ -78,26 +78,26 @@ class BenchmarkTests(unittest.TestCase):
         return benchmark.build_env(args, Path("/tmp/data"), Path("/tmp/scene.json"), base, benchmark.parse_env_overrides(args.env))
 
     def test_options_describe_the_run_and_env_wins(self):
-        env = self.env("--output", "1280x720", "--env", "WINMAC_FAST_MATH=0", "--env", "RAYS=0", WINMAC_SET="16gb", PATH="/bin")
-        self.assertEqual((env["WINMAC_OUTPUT"], env["RAYS"], env["WINMAC_FAST_MATH"]), ("1280x720", "0", "0"))
-        self.assertNotIn("WINMAC_SET", env)
-        self.assertEqual(env["WINMAC_METALFX_FG"], "0")
-        self.assertTrue(env["WINMAC_SCENE"].endswith("scene.json") and env["WINMAC_SCENE"].startswith("Z:"))
+        env = self.env("--output", "1280x720", "--env", "SVX_FAST_MATH=0", "--env", "RAYS=0", SVX_SET="16gb", PATH="/bin")
+        self.assertEqual((env["SVX_OUTPUT"], env["RAYS"], env["SVX_FAST_MATH"]), ("1280x720", "0", "0"))
+        self.assertNotIn("SVX_SET", env)
+        self.assertEqual(env["SVX_METALFX_FG"], "0")
+        self.assertTrue(env["SVX_SCENE"].endswith("scene.json") and env["SVX_SCENE"].startswith("Z:"))
         with self.assertRaises(ValueError):
             benchmark.parse_env_overrides(["not-an-assignment"])
         with self.assertRaises(ValueError):
             benchmark.parse_env_overrides(["1BAD=value"])
 
     def test_from_env_keeps_the_apps_settings_and_reports_them(self):
-        given = {"RAYS": "1", "WINMAC_SET": "16gb", "WINMAC_OUTPUT": "2304x1440", "WINMAC_CONSOLE": "series-x", "WINMAC_FSR4": "412",
-                 "WINMAC_GAME_DIR": "Z:\\games", "WINMAC_KEYMAP": "xbox", "HOME": "/Users/someone", "WINMAC_SHADERS_DIR": "/x"}
+        given = {"RAYS": "1", "SVX_SET": "16gb", "SVX_OUTPUT": "2304x1440", "SVX_CONSOLE": "series-x", "SVX_FSR4": "412",
+                 "SVX_GAME_DIR": "Z:\\games", "SVX_KEYMAP": "xbox", "HOME": "/Users/someone", "SVX_SHADERS_DIR": "/x"}
         env = self.env("--from-env", **given)
-        for key in ("RAYS", "WINMAC_SET", "WINMAC_OUTPUT", "WINMAC_FSR4", "WINMAC_GAME_DIR"):
+        for key in ("RAYS", "SVX_SET", "SVX_OUTPUT", "SVX_FSR4", "SVX_GAME_DIR"):
             self.assertEqual(env[key], given[key])
-        self.assertNotIn("WINMAC_METALFX_FG", env)
-        self.assertEqual((env["WINMAC_FRAME_RATE"], env["WINMAC_KEYMAP"], env["WINMAC_BENCHMARK"]), ("120", "pc", "1"))
-        self.assertEqual(benchmark.switches(env), {"RAYS": "1", "WINMAC_SET": "16gb", "WINMAC_OUTPUT": "2304x1440",
-                                                   "WINMAC_CONSOLE": "series-x", "WINMAC_FSR4": "412"})
+        self.assertNotIn("SVX_METALFX_FG", env)
+        self.assertEqual((env["SVX_FRAME_RATE"], env["SVX_KEYMAP"], env["SVX_BENCHMARK"]), ("120", "pc", "1"))
+        self.assertEqual(benchmark.switches(env), {"RAYS": "1", "SVX_SET": "16gb", "SVX_OUTPUT": "2304x1440",
+                                                   "SVX_CONSOLE": "series-x", "SVX_FSR4": "412"})
         used = benchmark.effective_settings(env, 60, "15:00")
         self.assertEqual((used["console"], used["upscaler"], used["framegen"], used["render"]), ("series-x", "fsr4", True, "balanced"))
 
@@ -114,14 +114,14 @@ class BenchmarkTests(unittest.TestCase):
             subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(d / "key")], check=True)
             sign = Path(__file__).resolve().parents[1] / "community" / "sign-scene.sh"
             subprocess.run(["sh", str(sign), str(scene), str(d / "key")], check=True, stdout=subprocess.DEVNULL)
-            with self.assertRaisesRegex(ValueError, "not from WinMac"):
+            with self.assertRaisesRegex(ValueError, "not from Silvex"):
                 benchmark.read_scene(scene, {}, False)
             signers = d / "signers"
-            signers.write_text('release namespaces="winmac-scene" ' + " ".join((d / "key.pub").read_text().split()[:2]))
-            env = {"WINMAC_SCENE_SIGNERS": str(signers)}
+            signers.write_text('release namespaces="silvex-scene" ' + " ".join((d / "key.pub").read_text().split()[:2]))
+            env = {"SVX_SCENE_SIGNERS": str(signers)}
             self.assertEqual(benchmark.read_scene(scene, env, False)["version"], 2)
             scene.write_text(scene.read_text().replace("60", "61"))
-            with self.assertRaisesRegex(ValueError, "not from WinMac"):
+            with self.assertRaisesRegex(ValueError, "not from Silvex"):
                 benchmark.read_scene(scene, env, False)
             for bad in ("", "[]", '{"id": "../a", "version": 1, "name": "A", "seconds": 60}', '{"id": "a", "version": 1, "name": "A", "seconds": 5}'):
                 scene.write_text(bad)
@@ -177,7 +177,7 @@ class BenchmarkTests(unittest.TestCase):
         self.assertFalse(result["valid"])
 
     def test_a_run_may_have_any_name(self):
-        """WinMac.app suggests the title of the settings, which has spaces and commas."""
+        """Silvex.app suggests the title of the settings, which has spaces and commas."""
         self.assertEqual(benchmark.folder_name("1080p, Balanced, hardware rays"), "1080p-Balanced-hardware-rays")
         self.assertEqual(benchmark.folder_name("../../etc"), "etc")
         self.assertEqual(benchmark.folder_name("été / ночь"), "t")

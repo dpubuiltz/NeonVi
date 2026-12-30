@@ -8,21 +8,21 @@ struct Option: Identifiable {
     let hint: String
     var defaultLabel: String {
         switch id {
-        case "WINMAC_CONSOLE": "Series S (default)"
-        case "WINMAC_METAL_ASPECT_16_9": "Fit 16:9 (default)"
-        case "WINMAC_UPSCALER_MODE": "Balanced (58%)"
-        case "WINMAC_FIDELITYFX_METALFX": "FSR 4 Lite (default)"
-        case "WINMAC_OUTPUT": "Game default"
+        case "SVX_CONSOLE": "Series S (default)"
+        case "SVX_METAL_ASPECT_16_9": "Fit 16:9 (default)"
+        case "SVX_UPSCALER_MODE": "Balanced (58%)"
+        case "SVX_FIDELITYFX_METALFX": "FSR 4 Lite (default)"
+        case "SVX_OUTPUT": "Game default"
         case "RAYS": "Automatic"
-        case "WINMAC_PREWARM": "Automatic (default)"
-        case "WINMAC_KEYMAP": "PC (default)"
-        case "WINMAC_KEYS": "On (default)"
-        case "WINMAC_WINE_RUNTIME": "Rosetta 2 (default)"
+        case "SVX_PREWARM": "Automatic (default)"
+        case "SVX_KEYMAP": "PC (default)"
+        case "SVX_KEYS": "On (default)"
+        case "SVX_WINE_RUNTIME": "Rosetta 2 (default)"
         default: "Default"
         }
     }
     init(_ key: String, _ name: String, _ values: String = "1:On|0:Off", _ hint: String = "") {
-        id = ["RAYS", "RAYS_PLUS"].contains(key) ? key : "WINMAC_" + key
+        id = ["RAYS", "RAYS_PLUS"].contains(key) ? key : "SVX_" + key
         self.name = name
         self.hint = hint
         choices = values.components(separatedBy: "|").map {
@@ -42,7 +42,7 @@ let quick = [
 let renderQuality = Option("UPSCALER_MODE", "Render quality",
     "quality:Quality|" + (44...66).reversed().filter { $0 != 58 }.map { "\($0)%" }.joined(separator: "|"),
     "Balanced (58%) is the default. Quality uses the game’s original render size. Below 58% runs faster and looks softer. At 2304 × 1440, 44% renders about as much as Balanced does at 1728 × 1080.")
-// The "fsr4-" values are the launcher's own: the game gets the temporal path with WINMAC_FSR4 and WINMAC_FSR4_MODE
+// The "fsr4-" values are the launcher's own: the game gets the temporal path with SVX_FSR4 and SVX_FSR4_MODE
 // (tools/macos/fsr4). Unset is FSR 4 Lite on every Apple Silicon Mac (M1 to M4 run it on the port's slower kernels).
 // Where the optional FSR 4 bridge is not installed, or FSR 4 cannot start, MetalFX temporal upscales.
 let upscaler = Option("FIDELITYFX_METALFX", "Upscaler",
@@ -76,7 +76,7 @@ let world = [
     Option("TRAFFIC_DENSITY", "Traffic", percentages(0)),
     Option("DRAW_SCALE", "Draw distance", percentages(20))
 ]
-// The screen-effect rows (crates/winmac-shader/src/emit/postfx.rs): each effect stays unless set to Off.
+// The screen-effect rows (crates/silvex-shader/src/emit/postfx.rs): each effect stays unless set to Off.
 // Only the programs that make an effect are translated again, on the next start after a change.
 let screenEffects = [
     Option("DEPTH_OF_FIELD", "Depth of field", "1:On|0:Off",
@@ -87,23 +87,23 @@ let screenEffects = [
     Option("HEAT_HAZE", "Heat haze", "1:On|0:Off", "Off removes heat shimmer. The sky and haze stay.")
 ]
 let inputOptions = [
-    Option("KEYMAP", "Control layout", "pc:PC|xbox:Xbox (pre-PR #21)|legacy:Legacy",
-           "Xbox restores the original controls and icons. Change layouts before launching."),
+    Option("KEYMAP", "Control layout", "pc:PC|xbox:Classic (pre-PR #21)|legacy:Legacy",
+           "Classic restores the original controls and icons. Change layouts before launching."),
     Option("KEYS", "Press Enter on startup", ":Off", "By default, presses Enter after 20, 30 and 40 seconds."),
-    Option("PROMPTS", "Button prompts", "auto:Follow input|keyboard:Keyboard|xbox:Xbox|playstation:PlayStation|nintendo:Nintendo",
-           "Native DualSense input follows the last device used by default. Xbox layout keeps Xbox icons. Custom icons require a supported game build."),
-    Option("HOST_PADS", "Game controllers", "1:On|0:Off", "Pair a DualSense, Xbox or other SDL-compatible controller with macOS before play."),
+    Option("PROMPTS", "Button prompts", "auto:Follow input|keyboard:Keyboard|xbox:A B X Y|playstation:PlayStation|nintendo:Nintendo",
+           "Native DualSense input follows the last device used by default. Classic layout keeps console icons. Custom icons require a supported game build."),
+    Option("HOST_PADS", "Game controllers", "1:On|0:Off", "Pair a DualSense or other SDL-compatible controller with macOS before play."),
     Option("ONE_PAD", "Combine keyboard and controllers", "1:On|0:Off", "On by default. Turn off to expose separate controllers."),
     Option("MOUSE_PAD", "Mouse look"),
     Option("MOUSE_SENS", "Mouse speed", "0.5|0.75|1|1.25|1.5|1.75|2|2.5|3"),
     Option("MOUSE_DEADZONE", "Mouse dead zone", "0|0.05|0.1|0.15|0.2|0.25|0.3"),
     Option("STEER_RAMP", "Gradual steering"),
     Option("STICK_DEADZONE", "Stick dead zone", "0|0.05|0.1|0.15|0.2|0.25|0.3"),
-    Option("PAD_RUMBLE", "Wine controller vibration", "1:On|0:Off", "Xbox and other Wine controllers. For native feedback, choose Configure next to DualSense.")
+    Option("PAD_RUMBLE", "Wine controller vibration", "1:On|0:Off", "Other Wine controllers. For native feedback, choose Configure next to DualSense.")
 ]
 let wineRuntime = Option("WINE_RUNTIME", "Wine runtime",
     "arm64-crossarch:Native ARM64 (CrossArch)|arm64-fex:Native ARM64 (FEX)",
-    "Rosetta 2 is the default. Native ARM64 removes Rosetta overhead on macOS 27+ (install under System → Native ARM64 Wine).")
+    "Rosetta 2 is the default. Native ARM64 removes Rosetta overhead on macOS 27+ (install under Setup → Native ARM64 Wine).")
 let memoryOptions = [
     wineRuntime,
     Option("SET", "Performance & memory preset", "16gb:16 GB Mac|m4max-seriesx:M4 Max Series X RT", "Use 16 GB Mac on 16 GB Macs, or M4 Max Series X RT for Series X hardware ray tracing on Apple family 9 (measured on M4 Max 36 GB)."),
@@ -121,13 +121,13 @@ let allOptions = commonOptions + compute + hybrid
 
 // Keep the controller page independent of Wine's input and rumble settings.
 enum PadOptions {
-    static let prefix = "WINMAC_DUALSENSE"
+    static let prefix = "SVX_DUALSENSE"
     static let rgb = prefix + "_LIGHT"
     static let steps = (0...10).map(String.init).joined(separator: "|")
     static let route = [
         Option("DUALSENSE", "Native input", "1:On|0:Off", "Use your DualSense over USB or Bluetooth with Metal."),
         Option("DUALSENSE_FEEDBACK", "Native feedback", "1:On|0:Input only", "Required for the DualSense page in F10."),
-        Option("PROMPTS", "Button prompts", "auto:Follow input|keyboard:Keyboard|xbox:Xbox|playstation:PlayStation|nintendo:Nintendo", "Independent of routing. The controller diagram stays unchanged.")
+        Option("PROMPTS", "Button prompts", "auto:Follow input|keyboard:Keyboard|xbox:A B X Y|playstation:PlayStation|nintendo:Nintendo", "Independent of routing. The controller diagram stays unchanged.")
     ]
     static let vibration = [
         Option("DUALSENSE_GRIP", "Grip vibration", steps),
@@ -193,24 +193,24 @@ enum PadOptions {
 extension Settings {
     var padBasics: [Option] {
         PadOptions.basics.filter {
-            $0.id != "WINMAC_DUALSENSE_SPEAKER_LEVEL" || padActive($0.id)
+            $0.id != "SVX_DUALSENSE_SPEAKER_LEVEL" || padActive($0.id)
         }
     }
 
     mutating func migratePad() {
-        for key in Array(extra.keys) where PadOptions.keys.contains(key) || ["WINMAC_HOST_PADS", "WINMAC_ONE_PAD"].contains(key) {
+        for key in Array(extra.keys) where PadOptions.keys.contains(key) || ["SVX_HOST_PADS", "SVX_ONE_PAD"].contains(key) {
             let old = extra.removeValue(forKey: key)
             if values[key] == nil { values[key] = old }
         }
-        if let prompt = values["WINMAC_PROMPTS"] {
+        if let prompt = values["SVX_PROMPTS"] {
             let key = prompt.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             let aliases = ["switch": "nintendo", "0": "keyboard", "ps4": "playstation", "ps5": "playstation"]
-            values["WINMAC_PROMPTS"] = aliases[key] ?? key
+            values["SVX_PROMPTS"] = aliases[key] ?? key
         }
     }
 
     mutating func resetPad(to seed: Settings = Settings()) {
-        extra["WINMAC_DUALSENSE_SWIPES"] = seed.extra["WINMAC_DUALSENSE_SWIPES"]
+        extra["SVX_DUALSENSE_SWIPES"] = seed.extra["SVX_DUALSENSE_SWIPES"]
         for key in PadOptions.keys {
             extra[key] = nil
             values[key] = seed.values[key]
@@ -225,9 +225,9 @@ extension Settings {
     // a profile or disabling either advanced option must never re-enable it.
     mutating func selectPad(_ key: String, _ value: String?) {
         values[key] = value
-        if key == "WINMAC_DUALSENSE_CONTROLLER_SPEAKER", value == "1" {
-            values["WINMAC_DUALSENSE_AUDIO"] = "1"
-            values["WINMAC_DUALSENSE_SPEAKER"] = "1"
+        if key == "SVX_DUALSENSE_CONTROLLER_SPEAKER", value == "1" {
+            values["SVX_DUALSENSE_AUDIO"] = "1"
+            values["SVX_DUALSENSE_SPEAKER"] = "1"
         }
     }
 
@@ -235,14 +235,14 @@ extension Settings {
         // A saved color can always be cleared. The speaker switch enables its
         // own audio prerequisites, so only the general feedback gates apply.
         if key == PadOptions.rgb && values[key] != nil { return nil }
-        if key == "WINMAC_DUALSENSE_CONTROLLER_SPEAKER" {
-            return padRequirement("WINMAC_DUALSENSE_AUDIO", parent: parent)
+        if key == "SVX_DUALSENSE_CONTROLLER_SPEAKER" {
+            return padRequirement("SVX_DUALSENSE_AUDIO", parent: parent)
         }
         return padRequirement(key, parent: parent)
     }
 
     var speakerHint: String {
-        let key = "WINMAC_DUALSENSE_CONTROLLER_SPEAKER"
+        let key = "SVX_DUALSENSE_CONTROLLER_SPEAKER"
         guard padValue(key) != "0" else { return "Speaker off. Navigation plays through your Mac." }
         guard padActive(key) else {
             if padValue(key) == "1" {
@@ -250,11 +250,11 @@ extension Settings {
             }
             return PadOptions.byKey[key]!.hint
         }
-        let mode = padValue("WINMAC_DUALSENSE_AUDIO_MODE") ?? padAudioDefault()
+        let mode = padValue("SVX_DUALSENSE_AUDIO_MODE") ?? padAudioDefault()
         if mode != "2" { return "Select USB playback under Advanced → USB haptics or in F10 to hear sound." }
-        if padValue("WINMAC_DUALSENSE_GAIN") == "0" { return "Set USB strength above zero in Advanced or F10 to hear sound." }
-        if padValue("WINMAC_DUALSENSE_SPEAKER_LEVEL") == "0" { return "Raise Speaker volume above zero to hear sound." }
-        let tip = padValue("WINMAC_DUALSENSE_USB_VOLUME") == "1"
+        if padValue("SVX_DUALSENSE_GAIN") == "0" { return "Set USB strength above zero in Advanced or F10 to hear sound." }
+        if padValue("SVX_DUALSENSE_SPEAKER_LEVEL") == "0" { return "Raise Speaker volume above zero to hear sound." }
+        let tip = padValue("SVX_DUALSENSE_USB_VOLUME") == "1"
             ? "Temporary USB volume is on. Leave the headphone jack empty."
             : "If the controller volume is at minimum, see Advanced → Temporary USB volume."
         return "USB only. Check F10 → DualSense → Test speaker after launch. " + tip
@@ -268,11 +268,11 @@ extension Settings {
     private func padRequirement(_ key: String, parent: [String: String]) -> String? {
         let prefix = PadOptions.prefix
         func on(_ suffix: String) -> Bool { padValue(prefix + suffix, parent: parent) == "1" }
-        if key == "WINMAC_PROMPTS" {
-            return xboxLayout ? "In Controls, set Control layout to PC or Legacy to change button prompts." : nil
+        if key == "SVX_PROMPTS" {
+            return classicLayout ? "In Controls, set Control layout to PC or Legacy to change button prompts." : nil
         }
         if key == prefix { return nil }
-        if padValue("WINMAC_HOST_PADS", parent: parent) == "0" {
+        if padValue("SVX_HOST_PADS", parent: parent) == "0" {
             return "In Controls, turn on Game controllers."
         }
         guard on("") else { return "Turn on Native input under Basic." }
@@ -281,8 +281,8 @@ extension Settings {
             return "Turn on Native feedback under Advanced → Input and prompts."
         }
         switch key {
-        case "WINMAC_DUALSENSE_EARLY_BRAKE", "WINMAC_DUALSENSE_ADAPTIVE", "WINMAC_DUALSENSE_BRAKE",
-             "WINMAC_DUALSENSE_EFFECTS", "WINMAC_DUALSENSE_RESISTANCE", "WINMAC_DUALSENSE_SPEED_LIMITER":
+        case "SVX_DUALSENSE_EARLY_BRAKE", "SVX_DUALSENSE_ADAPTIVE", "SVX_DUALSENSE_BRAKE",
+             "SVX_DUALSENSE_EFFECTS", "SVX_DUALSENSE_RESISTANCE", "SVX_DUALSENSE_SPEED_LIMITER":
             guard on("_NOTCH") else { return "Turn on Adaptive triggers for driving under Basic." }
             if key == prefix + "_EARLY_BRAKE" {
                 if !on("_BRAKE") && !on("_EFFECTS") { return "Turn on Brake resistance and Game effects above." }
@@ -292,12 +292,12 @@ extension Settings {
             if key == prefix + "_ADAPTIVE" && !on("_EFFECTS") {
                 return "Turn on Game effects under Advanced → Driving and game effects."
             }
-        case "WINMAC_DUALSENSE_USB_DETAIL", "WINMAC_DUALSENSE_USB_VOLUME", "WINMAC_DUALSENSE_SPEAKER":
+        case "SVX_DUALSENSE_USB_DETAIL", "SVX_DUALSENSE_USB_VOLUME", "SVX_DUALSENSE_SPEAKER":
             if !on("_AUDIO") { return "Turn on USB audio observer above." }
-        case "WINMAC_DUALSENSE_AUDIO_MODE", "WINMAC_DUALSENSE_GAIN":
+        case "SVX_DUALSENSE_AUDIO_MODE", "SVX_DUALSENSE_GAIN":
             if !on("_AUDIO") { return "Turn on USB audio observer under Advanced → Gestures, USB and diagnostics." }
-        case "WINMAC_DUALSENSE_CONTROLLER_SPEAKER", "WINMAC_DUALSENSE_SCANNER",
-             "WINMAC_DUALSENSE_SPEAKER_LEVEL":
+        case "SVX_DUALSENSE_CONTROLLER_SPEAKER", "SVX_DUALSENSE_SCANNER",
+             "SVX_DUALSENSE_SPEAKER_LEVEL":
             if !on("_AUDIO") || !on("_SPEAKER") {
                 let master = padValue(prefix + "_CONTROLLER_SPEAKER", parent: parent)
                 if master == "0" || (master == nil && !on("_SPEAKER")) {
@@ -317,34 +317,34 @@ extension Settings {
     }
 
     func padAudioDefault(parent: [String: String] = PadOptions.inherited) -> String {
-        padValue("WINMAC_DUALSENSE_AUDIO", parent: parent) == "1" ? "2" : "0"
+        padValue("SVX_DUALSENSE_AUDIO", parent: parent) == "1" ? "2" : "0"
     }
 
     func padDefault(_ option: Option, parent: [String: String] = PadOptions.inherited) -> String {
-        let effects = padValue("WINMAC_DUALSENSE_EFFECTS", parent: parent) == "1"
+        let effects = padValue("SVX_DUALSENSE_EFFECTS", parent: parent) == "1"
         func fallback() -> String {
             switch option.id {
-            case "WINMAC_PROMPTS":
-                let layout = padValue("WINMAC_KEYMAP", parent: parent)
+            case "SVX_PROMPTS":
+                let layout = padValue("SVX_KEYMAP", parent: parent)
                 if layout == "xbox" { return "xbox" }
                 if padValue(PadOptions.prefix, parent: parent) == "1",
-                   padValue("WINMAC_HOST_PADS", parent: parent) != "0" { return "auto" }
+                   padValue("SVX_HOST_PADS", parent: parent) != "0" { return "auto" }
                 return layout == "legacy" ? "xbox" : "keyboard"
-            case "WINMAC_DUALSENSE_FEEDBACK": return "1"
-            case "WINMAC_DUALSENSE_GRIP", "WINMAC_DUALSENSE_TRIGGER", "WINMAC_DUALSENSE_GAIN": return "10"
-            case "WINMAC_DUALSENSE_RESISTANCE": return "20"
-            case "WINMAC_DUALSENSE_ADAPTIVE": return effects ? "5" : "0"
-            case "WINMAC_DUALSENSE_USB_DETAIL": return "2"
-            case "WINMAC_DUALSENSE_CONTROLLER_SPEAKER", "WINMAC_DUALSENSE_SCANNER":
-                return padValue("WINMAC_DUALSENSE_SPEAKER", parent: parent) == "1" ? "1" : "0"
-            case "WINMAC_DUALSENSE_SPEAKER_LEVEL": return "3"
-            case "WINMAC_DUALSENSE_AUDIO_MODE": return padAudioDefault(parent: parent)
-            case "WINMAC_DUALSENSE_LIGHT_MODE":
+            case "SVX_DUALSENSE_FEEDBACK": return "1"
+            case "SVX_DUALSENSE_GRIP", "SVX_DUALSENSE_TRIGGER", "SVX_DUALSENSE_GAIN": return "10"
+            case "SVX_DUALSENSE_RESISTANCE": return "20"
+            case "SVX_DUALSENSE_ADAPTIVE": return effects ? "5" : "0"
+            case "SVX_DUALSENSE_USB_DETAIL": return "2"
+            case "SVX_DUALSENSE_CONTROLLER_SPEAKER", "SVX_DUALSENSE_SCANNER":
+                return padValue("SVX_DUALSENSE_SPEAKER", parent: parent) == "1" ? "1" : "0"
+            case "SVX_DUALSENSE_SPEAKER_LEVEL": return "3"
+            case "SVX_DUALSENSE_AUDIO_MODE": return padAudioDefault(parent: parent)
+            case "SVX_DUALSENSE_LIGHT_MODE":
                 if padValue(PadOptions.rgb, parent: parent) != nil { return "2" }
                 return effects ? "1" : "0"
-            case "WINMAC_DUALSENSE_TOUCHPAD":
-                let map = padValue("WINMAC_DUALSENSE_MAP", parent: parent) == "1"
-                let swipe = padValue("WINMAC_DUALSENSE_SWIPES", parent: parent) == "1"
+            case "SVX_DUALSENSE_TOUCHPAD":
+                let map = padValue("SVX_DUALSENSE_MAP", parent: parent) == "1"
+                let swipe = padValue("SVX_DUALSENSE_SWIPES", parent: parent) == "1"
                 return String((map ? 1 : 0) + (swipe ? 2 : 0))
             default: return "0"
             }
@@ -358,7 +358,7 @@ extension Settings {
         for (key, value) in values where PadOptions.keys.contains(key) && !PadOptions.valid(key, value) {
             return key == PadOptions.rgb ? "Enter six hexadecimal digits for the DualSense light bar." : "Invalid \(key). Choose a value or reset DualSense."
         }
-        if padActive(PadOptions.rgb), padValue("WINMAC_DUALSENSE_LIGHT_MODE") == "2",
+        if padActive(PadOptions.rgb), padValue("SVX_DUALSENSE_LIGHT_MODE") == "2",
            !PadOptions.valid(PadOptions.rgb, padValue(PadOptions.rgb) ?? "") {
             return "Custom light needs a six-digit RGB color."
         }
@@ -376,20 +376,20 @@ struct Settings: Codable {
 
     // The switch could previously be saved as a custom Advanced override.
     mutating func migrateAspectRatio() {
-        let key = "WINMAC_METAL_ASPECT_16_9"
+        let key = "SVX_METAL_ASPECT_16_9"
         if let old = extra.removeValue(forKey: key), values[key] == nil, old == "0" {
             values[key] = old
         }
     }
 
     static func validCustomKey(_ name: String) -> Bool {
-        name.hasPrefix("WINMAC_") && name.utf8.count > 7 && name.utf8.dropFirst(7).allSatisfy {
+        name.hasPrefix("SVX_") && name.utf8.count > 4 && name.utf8.dropFirst(4).allSatisfy {
             (65...90).contains($0) || (48...57).contains($0) || $0 == 95
         }
     }
 
     func supportsOutput(_ size: String) -> Bool {
-        values["WINMAC_CONSOLE"] == "series-x" || !["2560x1440", "3840x2160"].contains(size)
+        values["SVX_CONSOLE"] == "series-x" || !["2560x1440", "3840x2160"].contains(size)
     }
 
     var hardwareRays: Bool { values["RAYS"] == "1" }
@@ -451,14 +451,17 @@ struct Settings: Codable {
         }
     }
 
-    func runtimeHint(arm64Installed: Bool, crossArch: Bool) -> String {
+    func runtimeHint(arm64Installed: Bool, crossArch: Bool, outdated: Bool = false) -> String {
+        if arm64Installed && outdated {
+            return "Native ARM64 Wine is out of date. Update it under Setup → Native ARM64 Wine to fix audio stutter."
+        }
         if arm64Installed && crossArch {
             return "Rosetta 2 is the default. Native ARM64 is installed with Apple CrossArchitecture.framework and FEX-darwin."
         }
         if arm64Installed {
-            return "Rosetta 2 is the default. Native ARM64 is installed with FEX-darwin. To enable CrossArchitecture, add GPTK 4.0 beta 4+ or CrossOver Preview on System → Native ARM64 Wine."
+            return "Rosetta 2 is the default. Native ARM64 is installed with FEX-darwin. To enable CrossArchitecture, add GPTK 4.0 beta 4+ or CrossOver Preview on Setup → Native ARM64 Wine."
         }
-        return "Rosetta 2 runs the game by default. To use Native ARM64 Wine on macOS 27+, install it on System → Native ARM64 Wine."
+        return "Rosetta 2 runs the game by default. To use Native ARM64 Wine on macOS 27+, install it on Setup → Native ARM64 Wine."
     }
 
     /// Whether the GPU runs FSR 4 on the port's tensor kernels (Apple GPU family 10, M5). M1 to M4 run its slower
@@ -473,7 +476,7 @@ struct Settings: Codable {
         upscaler.choices.filter { $0.0 != "fsr4-lite" }
     }
 
-    /// The FSR 4 model asked for (a `WINMAC_FSR4_MODE`), or nil for another upscaler. Unset is FSR 4 Lite.
+    /// The FSR 4 model asked for (a `SVX_FSR4_MODE`), or nil for another upscaler. Unset is FSR 4 Lite.
     var fsrMode: String? {
         let choice = values[upscaler.id] ?? "fsr4-lite"
         return choice.hasPrefix("fsr4-") ? String(choice.dropFirst(5)) : nil
@@ -484,7 +487,7 @@ struct Settings: Codable {
         case "0": "Usually fastest overall. Even fill lighting without ray tracing."
         case "1": "Usually the fastest ray tracing on supported Macs. Uses Metal ray queries."
         case "compute": "Slower ray tracing without hardware ray queries. Try 1280 × 720 for better performance."
-        case "hybrid": "Experimental. Needs your own shader folder (custom variable WINMAC_SHADERS_DIR); without one it runs as Hardware rays."
+        case "hybrid": "Experimental. Needs your own shader folder (custom variable SVX_SHADERS_DIR); without one it runs as Hardware rays."
         default: "Normally uses fill lighting. Choose No rays for speed or Hardware rays for fast ray tracing."
         }
     }
@@ -492,20 +495,20 @@ struct Settings: Codable {
     // Let rays.sh discover the full pack even when a saved override or a parent
     // shell specifies a partial list, an external folder or disabled tracing.
     var ignoredOverrides: [String] {
-        hardwareRays ? ["WINMAC_SHADER_REPLACE", "WINMAC_SHADER_REPLACE_DIR", "WINMAC_METAL_RT",
-                        "WINMAC_RAY_SKIP", "WINMAC_AMBIENT", "WINMAC_ALPHA_LIGHT"] : []
+        hardwareRays ? ["SVX_SHADER_REPLACE", "SVX_SHADER_REPLACE_DIR", "SVX_METAL_RT",
+                        "SVX_RAY_SKIP", "SVX_AMBIENT", "SVX_ALPHA_LIGHT"] : []
     }
 
     /// MetalFX frame generation needs macOS 26. A variable so that the launcher test covers both cases on any Mac.
     static var frameGeneration = ProcessInfo.processInfo.isOperatingSystemAtLeast(
         .init(majorVersion: 26, minorVersion: 0, patchVersion: 0))
 
-    var xboxLayout: Bool { values["WINMAC_KEYMAP"] == "xbox" }
+    var classicLayout: Bool { values["SVX_KEYMAP"] == "xbox" }
 
     var active: [Option] {
         var options = commonOptions
-        if xboxLayout {
-            options.removeAll { ["WINMAC_PROMPTS", "WINMAC_ONE_PAD"].contains($0.id) }
+        if classicLayout {
+            options.removeAll { ["SVX_PROMPTS", "SVX_ONE_PAD"].contains($0.id) }
         }
         switch values["RAYS"] {
         case "compute": options += compute
@@ -515,9 +518,9 @@ struct Settings: Codable {
         if !Self.arm64Supported { options.removeAll { $0.id == wineRuntime.id } }
         if !Self.frameGeneration
             || (fsrMode == nil && values[upscaler.id] ?? "temporal" != "temporal") {
-            options.removeAll { $0.id.hasPrefix("WINMAC_METALFX_FG") }
+            options.removeAll { $0.id.hasPrefix("SVX_METALFX_FG") }
         }
-        if values["WINMAC_METALFX_FG"] == "0" { options.removeAll { $0.id == "WINMAC_METALFX_FG_CLEAN" } }
+        if values["SVX_METALFX_FG"] == "0" { options.removeAll { $0.id == "SVX_METALFX_FG_CLEAN" } }
         return options
     }
 
@@ -527,37 +530,37 @@ struct Settings: Codable {
             keys.contains(key) || (PadOptions.keys.contains(key) && PadOptions.valid(key, value) && padActive(key))
         }
         result.removeValue(forKey: wineRuntime.id)
-        if !profile.isEmpty { result["WINMAC_TITLE_PROFILE"] = profile }
-        if !folder.isEmpty { result["WINMAC_GAME_DIR"] = "Z:" + folder.replacingOccurrences(of: "/", with: "\\") }
-        if keepLog { result["WINMAC_METAL_HITCH_MS"] = "100" }
+        if !profile.isEmpty { result["SVX_TITLE_PROFILE"] = profile }
+        if !folder.isEmpty { result["SVX_GAME_DIR"] = "Z:" + folder.replacingOccurrences(of: "/", with: "\\") }
+        if keepLog { result["SVX_METAL_HITCH_MS"] = "100" }
         for (key, value) in extra where key == "WINEMSYNC" || Self.validCustomKey(key) {
             if !PadOptions.keys.contains(key) { result[key] = value }
         }
         if let translator = arm64Translator {
-            result["WINMAC_WINE_ARM64"] = "1"
-            result["WINMAC_ARM64_TRANSLATOR"] = translator
-        } else if padActive("WINMAC_DUALSENSE_SPEAKER"), padValue("WINMAC_DUALSENSE_SPEAKER") == "1" {
+            result["SVX_WINE_ARM64"] = "1"
+            result["SVX_ARM64_TRANSLATOR"] = translator
+        } else if padActive("SVX_DUALSENSE_SPEAKER"), padValue("SVX_DUALSENSE_SPEAKER") == "1" {
             result["BRIDGE_DIR"] = "metal-speaker-trial"
         }
         // FSR 4 takes MetalFX temporal's place on the same inputs, and frame generation works from them as before.
         if let mode = fsrMode {
             result[upscaler.id] = "temporal"
-            result["WINMAC_FSR4"] = "412"
-            result["WINMAC_FSR4_MODE"] = mode
+            result["SVX_FSR4"] = "412"
+            result["SVX_FSR4_MODE"] = mode
         }
-        if xboxLayout {
-            result["WINMAC_PROMPTS"] = "xbox"
-            result["WINMAC_ONE_PAD"] = "0"
+        if classicLayout {
+            result["SVX_PROMPTS"] = "xbox"
+            result["SVX_ONE_PAD"] = "0"
         }
-        result["WINMAC_GPU"] = "metal"
+        result["SVX_GPU"] = "metal"
         if hardwareRays {
             result["RAYS_PLUS"] = "1"
             for key in ignoredOverrides { result.removeValue(forKey: key) }
         }
         // Hybrid needs a shader folder of the player's own. Without one the game would not start, so a saved
         // Hybrid choice runs as hardware rays.
-        if values["RAYS"] == "hybrid", (result["WINMAC_SHADERS_DIR"] ?? "").isEmpty,
-           (result["WINMAC_SHADER_REPLACE_DIR"] ?? "").isEmpty {
+        if values["RAYS"] == "hybrid", (result["SVX_SHADERS_DIR"] ?? "").isEmpty,
+           (result["SVX_SHADER_REPLACE_DIR"] ?? "").isEmpty {
             result["RAYS"] = "1"
             result.removeValue(forKey: "RAYS_PLUS")
         }
@@ -579,21 +582,21 @@ struct Settings: Codable {
         let base = root.resolvingSymlinksInPath().path.lowercased()
         for file in [exe, folder, profile] where !file.isEmpty {
             let path = URL(fileURLWithPath: file).resolvingSymlinksInPath().path.lowercased()
-            if path == base || path.hasPrefix(base + "/") { return "Keep game files and profiles outside the WinMac folder." }
+            if path == base || path.hasPrefix(base + "/") { return "Keep game files and profiles outside the Silvex folder." }
             var dir: ObjCBool = false
             if !fm.fileExists(atPath: file, isDirectory: &dir) || !fm.isReadableFile(atPath: file) || dir.boolValue != (file == folder) {
                 return "Choose a readable path for \(file)."
             }
         }
         if environment["BRIDGE_DIR"] == "metal-speaker-trial" {
-            for file in ["x86_64-unix/winmac_metal.so", "x86_64-windows/winmac_metal.dll"] {
+            for file in ["x86_64-unix/silvex_metal.so", "x86_64-windows/silvex_metal.dll"] {
                 if !fm.isReadableFile(atPath: root.appendingPathComponent("target/metal-speaker-trial/" + file).path) {
                     return "Wired speaker support is missing. Run Setup from System or turn off USB speaker trial in Controls → DualSense → Advanced."
                 }
             }
         }
         if !fm.isExecutableFile(atPath: root.appendingPathComponent(arguments[0]).path) {
-            return "Keep WinMac.app in the main WinMac folder next to setup.sh."
+            return "Keep Silvex.app in the main Silvex folder next to setup.sh."
         }
         if exe.isEmpty || !exe.lowercased().hasSuffix(".exe") { return "Choose your game’s .exe file." }
         if folder.isEmpty { return "Choose your game folder." }
@@ -664,9 +667,9 @@ struct Settings: Codable {
         for key in ignoredOverrides { base.removeValue(forKey: key) }
         var launch = base.merging(environment) { _, new in new }
         if let mode = prewarmMode {
-            launch["WINMAC_PREWARM"] = mode
+            launch["SVX_PREWARM"] = mode
         } else if prepareRecent {
-            launch["WINMAC_PREWARM"] = "recent"
+            launch["SVX_PREWARM"] = "recent"
         }
         p.environment = launch
         return p
@@ -682,7 +685,7 @@ struct Settings: Codable {
     /// Where tools/macos/fsr4/install.sh downloads the FSR 4 runtime: WinMac's own folder, since the port's own
     /// app keeps another version in `fsr4-native-macos` beside it.
     static let fsrDownload = URL(fileURLWithPath: NSHomeDirectory())
-        .appendingPathComponent("Library/Application Support/WinMac/fsr4-native-macos-v4.7")
+        .appendingPathComponent("Library/Application Support/Silvex/fsr4-native-macos-v4.7")
 
     /// The runtime folder the FSR 4 bridge was built against: install.sh notes it beside the bridge. An install
     /// from before that used the port's folder.
@@ -702,8 +705,8 @@ struct Settings: Codable {
         let unix = arm64 ? "aarch64-unix" : "x86_64-unix"
         // A bridge older than its sources is refused by repro-native.sh, so it does not count as installed.
         func modified(_ url: URL) -> Date? { (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date }
-        guard let dll = modified(root.appendingPathComponent("\(dir)/\(win)/winmac_metal.dll")),
-              let so = modified(root.appendingPathComponent("\(dir)/\(unix)/winmac_metal.so")),
+        guard let dll = modified(root.appendingPathComponent("\(dir)/\(win)/silvex_metal.dll")),
+              let so = modified(root.appendingPathComponent("\(dir)/\(unix)/silvex_metal.so")),
               fm.fileExists(atPath: runtime.appendingPathComponent("build/fsr412_native_1080").path) else { return false }
         let built = min(dll, so)
         for source in ["tools/macos/metal-bridge.sh", "tools/macos/fsr4/build.sh",
@@ -729,7 +732,7 @@ struct Settings: Codable {
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
         p.arguments = [root.appendingPathComponent("tools/macos/fsr4/install.sh").path]
         var env = baseEnvironment
-        env.removeValue(forKey: "WINMAC_FSR4_ROOT")
+        env.removeValue(forKey: "SVX_FSR4_ROOT")
         p.environment = env
         return p
     }
@@ -740,15 +743,15 @@ struct Settings: Codable {
         p.executableURL = URL(fileURLWithPath: "/bin/zsh")
         p.arguments = [root.appendingPathComponent("setup.sh").path]
         var env = baseEnvironment
-        env["WINMAC_SKIP_LAUNCHER_BUILD"] = "1"
+        env["SVX_SKIP_LAUNCHER_BUILD"] = "1"
         if let dmg { env["GPTK_DMG"] = dmg.path }
         p.environment = env
         return p
     }
 
-    /// Shared space-free alias used by tools/macos/setup-arm64.sh and winmac.sh.
+    /// Shared space-free alias used by tools/macos/setup-arm64.sh and silvex.sh.
     static let arm64Cache = URL(fileURLWithPath: NSHomeDirectory())
-        .appendingPathComponent("Library/Caches/winmac-macos-arm64")
+        .appendingPathComponent("Library/Caches/silvex-macos-arm64")
 
     /// Standalone universal Apple Metal Shader Converter required by native arm64 Wine.
     static let arm64MscLib = URL(fileURLWithPath: "/usr/local/lib/libmetalirconverter.dylib")
@@ -783,14 +786,22 @@ struct Settings: Codable {
         return nil
     }
 
+    /// Match setup-arm64.sh's check for the audio fix. A missing driver tells us nothing.
+    static func arm64WineOutdated(root: URL, cache: URL = arm64Cache) -> Bool {
+        guard let dir = arm64WineDir(root: root, cache: cache),
+              let driver = try? Data(contentsOf: dir.appendingPathComponent("lib/wine/aarch64-unix/winecoreaudio.so"),
+                                     options: .mappedIfSafe) else { return false }
+        return driver.range(of: Data("SVX_AUDIO_LEVEL".utf8)) == nil
+    }
+
     /// Whether the optional Native ARM64 Wine runtime and its ARM64 Metal bridge are ready.
     static func arm64Installed(root: URL, cache: URL = arm64Cache, msc: URL = arm64MscLib) -> Bool {
         let fm = FileManager.default
         let hasMsc = fm.fileExists(atPath: msc.path)
             || (msc == arm64MscLib && crossOverPreviewMscPaths.contains { fm.fileExists(atPath: $0.path) })
         guard arm64WineDir(root: root, cache: cache) != nil, hasMsc else { return false }
-        let dll = root.appendingPathComponent("target/metal-arm64/aarch64-windows/winmac_metal.dll")
-        let so = root.appendingPathComponent("target/metal-arm64/aarch64-unix/winmac_metal.so")
+        let dll = root.appendingPathComponent("target/metal-arm64/aarch64-windows/silvex_metal.dll")
+        let so = root.appendingPathComponent("target/metal-arm64/aarch64-unix/silvex_metal.so")
         func modified(_ url: URL) -> Date? { (try? fm.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date }
         if let built = modified(dll),
            let changed = modified(root.appendingPathComponent("tools/macos/metal-bridge.sh")),

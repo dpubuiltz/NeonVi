@@ -11,14 +11,14 @@ struct LauncherTests {
         for choice in [""] + upscaler.choices.map(\.0) {
             var s = Settings()
             if !choice.isEmpty { s.values[upscaler.id] = choice }
-            s.selectPad("WINMAC_DUALSENSE", "1")
+            s.selectPad("SVX_DUALSENSE", "1")
             let baseline = s.environment
             for enabled in ["1", "0"] {
-                s.selectPad("WINMAC_DUALSENSE_CONTROLLER_SPEAKER", enabled)
+                s.selectPad("SVX_DUALSENSE_CONTROLLER_SPEAKER", enabled)
                 let env = s.environment
                 precondition(env["BRIDGE_DIR"] == "metal-speaker-trial")
-                precondition(env["WINMAC_DUALSENSE_CONTROLLER_SPEAKER"] == enabled)
-                for key in [upscaler.id, "WINMAC_FSR4", "WINMAC_FSR4_MODE", "WINMAC_METALFX_FG"] {
+                precondition(env["SVX_DUALSENSE_CONTROLLER_SPEAKER"] == enabled)
+                for key in [upscaler.id, "SVX_FSR4", "SVX_FSR4_MODE", "SVX_METALFX_FG"] {
                     precondition(env[key] == baseline[key], "\(choice) changed \(key)")
                 }
                 precondition(env[upscaler.id]?.hasPrefix("fsr4-") != true)
@@ -30,13 +30,13 @@ struct LauncherTests {
     static func controllerHints() {
         var pad = Settings()
         let prefix = PadOptions.prefix
-        let prompts = PadOptions.byKey["WINMAC_PROMPTS"]!
+        let prompts = PadOptions.byKey["SVX_PROMPTS"]!
         precondition(pad.padDefault(prompts, parent: [:]) == "Default · Keyboard")
         pad.selectPad(prefix, "1")
         precondition(pad.padDefault(prompts, parent: [:]) == "Default · Follow input")
         precondition(pad.padDefault(prompts, parent: [prompts.id: "keyboard"]) == "Inherited · Keyboard")
-        precondition(pad.padDefault(prompts, parent: ["WINMAC_HOST_PADS": "0"]) == "Default · Keyboard")
-        precondition(pad.padDefault(prompts, parent: ["WINMAC_KEYMAP": "xbox"]) == "Default · Xbox")
+        precondition(pad.padDefault(prompts, parent: ["SVX_HOST_PADS": "0"]) == "Default · Keyboard")
+        precondition(pad.padDefault(prompts, parent: ["SVX_KEYMAP": "xbox"]) == "Default · A B X Y")
         precondition(pad.values[prompts.id] == nil)
         pad.selectPad(prompts.id, "keyboard")
         pad.selectPad(prefix, "0")
@@ -47,18 +47,18 @@ struct LauncherTests {
         func reason(_ suffix: String) -> String? {
             pad.padDisabledReason(prefix + suffix, parent: [:])
         }
-        for key in PadOptions.keys where key != prefix && key != "WINMAC_PROMPTS" {
+        for key in PadOptions.keys where key != prefix && key != "SVX_PROMPTS" {
             precondition(pad.padDisabledReason(key, parent: [:])?.contains("Native input under Basic") == true, key)
         }
-        pad.values["WINMAC_KEYMAP"] = "xbox"
-        precondition(pad.padDisabledReason("WINMAC_PROMPTS", parent: [:])?.contains("PC or Legacy") == true)
-        pad.values["WINMAC_KEYMAP"] = "pc"
-        precondition(pad.padDisabledReason("WINMAC_PROMPTS", parent: [:]) == nil)
+        pad.values["SVX_KEYMAP"] = "xbox"
+        precondition(pad.padDisabledReason("SVX_PROMPTS", parent: [:])?.contains("PC or Legacy") == true)
+        pad.values["SVX_KEYMAP"] = "pc"
+        precondition(pad.padDisabledReason("SVX_PROMPTS", parent: [:]) == nil)
         pad.values[prefix] = "1"
-        precondition(pad.padDisabledReason(prefix + "_GRIP", parent: ["WINMAC_HOST_PADS": "0"])?.contains("Game controllers") == true)
+        precondition(pad.padDisabledReason(prefix + "_GRIP", parent: ["SVX_HOST_PADS": "0"])?.contains("Game controllers") == true)
         pad.values[prefix + "_FEEDBACK"] = "0"
         precondition(reason("_FEEDBACK") == nil)
-        for key in PadOptions.keys.subtracting([prefix, prefix + "_FEEDBACK", "WINMAC_PROMPTS"]) {
+        for key in PadOptions.keys.subtracting([prefix, prefix + "_FEEDBACK", "SVX_PROMPTS"]) {
             precondition(pad.padDisabledReason(key, parent: [:])?.contains("Native feedback") == true, key)
         }
         pad.values[PadOptions.rgb] = "ABCDEF"
@@ -110,8 +110,8 @@ struct LauncherTests {
         precondition((try? LaunchProfile(path: "relative.json")) == nil)
         try Data("{}".utf8).write(to: scoped)
         precondition((try? LaunchProfile(path: scoped.path)) == nil)
-        precondition(!Settings.validCustomKey("WINMAC_") && !Settings.validCustomKey("WINMAC_A\n"))
-        precondition(!Settings.validCustomKey("WINMAC_a") && !Settings.validCustomKey("WINMAC_É"))
+        precondition(!Settings.validCustomKey("SVX_") && !Settings.validCustomKey("SVX_A\n"))
+        precondition(!Settings.validCustomKey("SVX_a") && !Settings.validCustomKey("SVX_É"))
         precondition(PadOptions.byKey.count == PadOptions.all.count)
         let basic = [prefix, prefix + "_GRIP", prefix + "_NOTCH", prefix + "_CONTROLLER_SPEAKER"]
         precondition(base.padBasics.map(\.id) == basic)
@@ -131,14 +131,14 @@ struct LauncherTests {
         for (old, expected) in [("switch", "nintendo"), (" Switch ", "nintendo"), ("0", "keyboard"),
                                 ("ps5", "playstation"), ("xbox", "xbox")] {
             var legacy = Settings()
-            legacy.extra["WINMAC_PROMPTS"] = old
+            legacy.extra["SVX_PROMPTS"] = old
             legacy.migratePad()
-            precondition(legacy.padProblem == nil && legacy.extra["WINMAC_PROMPTS"] == nil)
-            precondition(legacy.environment["WINMAC_PROMPTS"] == expected)
+            precondition(legacy.padProblem == nil && legacy.extra["SVX_PROMPTS"] == nil)
+            precondition(legacy.environment["SVX_PROMPTS"] == expected)
         }
-        pad.extra = ["WINMAC_HOST_PADS": "1", "WINMAC_ONE_PAD": "1", "WINMAC_KEPT_MIPS_MB": "512",
-                     prefix: "1", prefix + "_GRIP": "6", prefix + "_FEEDBACK": "1", "WINMAC_PROMPTS": "auto"]
-        pad.values["WINMAC_PAD_RUMBLE"] = "0"
+        pad.extra = ["SVX_HOST_PADS": "1", "SVX_ONE_PAD": "1", "SVX_KEPT_MIPS_MB": "512",
+                     prefix: "1", prefix + "_GRIP": "6", prefix + "_FEEDBACK": "1", "SVX_PROMPTS": "auto"]
+        pad.values["SVX_PAD_RUMBLE"] = "0"
         pad.values[prefix + "_GRIP"] = "7"
         pad.migratePad()
         precondition(pad.values[prefix + "_GRIP"] == "7" && pad.extra[prefix] == nil)
@@ -286,9 +286,9 @@ struct LauncherTests {
         precondition(disabled.environment[prefix + "_GRIP"] == nil)
         disabled.values[prefix] = "0"
         precondition(disabled.environment[prefix + "_FEEDBACK"] == nil)
-        precondition(disabled.environment["WINMAC_PAD_RUMBLE"] == "0")
+        precondition(disabled.environment["SVX_PAD_RUMBLE"] == "0")
         disabled = pad
-        disabled.values["WINMAC_HOST_PADS"] = "0"
+        disabled.values["SVX_HOST_PADS"] = "0"
         precondition(disabled.environment[prefix + "_GRIP"] == nil)
         disabled.values[prefix + "_RESISTANCE"] = "21"
         precondition(disabled.padProblem != nil)
@@ -300,36 +300,36 @@ struct LauncherTests {
         // The Controls dialog must leave layout selection and Wine routing alone.
         for layout in [nil, "pc", "xbox", "legacy"] as [String?] {
             var controls = base
-            controls.values["WINMAC_KEYMAP"] = layout
-            controls.values["WINMAC_PAD_RUMBLE"] = "1"
+            controls.values["SVX_KEYMAP"] = layout
+            controls.values["SVX_PAD_RUMBLE"] = "1"
             controls.selectPad(prefix, "1")
             controls.selectPad(prefix + "_GRIP", "8")
             var restored = profile.restore(try JSONEncoder().encode(controls))
             precondition(restored.environment[prefix + "_GRIP"] == "8")
-            precondition(restored.values["WINMAC_KEYMAP"] == layout)
+            precondition(restored.values["SVX_KEYMAP"] == layout)
             restored.resetPad(to: profile.seed)
             precondition(restored.environment[prefix + "_GRIP"] == "7")
-            precondition(restored.values["WINMAC_KEYMAP"] == layout)
-            precondition(restored.environment["WINMAC_PAD_RUMBLE"] == "1")
+            precondition(restored.values["SVX_KEYMAP"] == layout)
+            precondition(restored.environment["SVX_PAD_RUMBLE"] == "1")
         }
         var saved = profile.restore(nil)
         saved.values[prefix + "_GRIP"] = "2"
-        saved.values["WINMAC_DRAW_SCALE"] = "0.7"
+        saved.values["SVX_DRAW_SCALE"] = "0.7"
         let stored = try JSONEncoder().encode(saved)
         saved = profile.restore(stored)
         precondition(saved.environment[prefix + "_GRIP"] == "2")
         saved.resetPad(to: profile.seed)
         precondition(saved.environment[prefix + "_GRIP"] == "7")
-        precondition(saved.environment["WINMAC_DRAW_SCALE"] == "0.7")
+        precondition(saved.environment["SVX_DRAW_SCALE"] == "0.7")
         precondition(profile.reset(saved).environment == pad.environment)
         saved.resetPad()
-        precondition(saved.environment[prefix] == nil && saved.environment["WINMAC_KEPT_MIPS_MB"] == "512")
-        precondition(saved.environment["WINMAC_PAD_RUMBLE"] == "0" && saved.exe == pad.exe)
+        precondition(saved.environment[prefix] == nil && saved.environment["SVX_KEPT_MIPS_MB"] == "512")
+        precondition(saved.environment["SVX_PAD_RUMBLE"] == "0" && saved.exe == pad.exe)
         let original = try Data(contentsOf: stub)
         defer { try? original.write(to: stub) }
         try """
         #!/bin/bash
-        printf '%s\\n' "$WINMAC_DUALSENSE" "$WINMAC_DUALSENSE_EARLY_BRAKE" "$WINMAC_DUALSENSE_RESISTANCE" "$WINMAC_DUALSENSE_SPEED_LIMITER" "$WINMAC_DUALSENSE_AUDIO_MODE" "$WINMAC_DUALSENSE_LIGHT" "$WINMAC_PROMPTS" "$WINMAC_PAD_RUMBLE" "$WINMAC_KEPT_MIPS_MB" "$WINMAC_KEYS" "$WM_LAUNCHER_PRESET"
+        printf '%s\\n' "$SVX_DUALSENSE" "$SVX_DUALSENSE_EARLY_BRAKE" "$SVX_DUALSENSE_RESISTANCE" "$SVX_DUALSENSE_SPEED_LIMITER" "$SVX_DUALSENSE_AUDIO_MODE" "$SVX_DUALSENSE_LIGHT" "$SVX_PROMPTS" "$SVX_PAD_RUMBLE" "$SVX_KEPT_MIPS_MB" "$SVX_KEYS" "$WM_LAUNCHER_PRESET"
         """.write(to: stub, atomically: false, encoding: .utf8)
         let actual = try run(pad.process(root: repo))
         precondition(actual == "1\n1\n20\n1\n2\n11aaFF\nauto\n0\n512\n\n\n", actual)
@@ -362,8 +362,8 @@ struct LauncherTests {
     }
 
     static func main() throws {
-        precondition(Settings.validCustomKey("WINMAC_OVERRIDE_2"))
-        precondition(!Settings.validCustomKey("WINMAC_BAD; echo"))
+        precondition(Settings.validCustomKey("SVX_OVERRIDE_2"))
+        precondition(!Settings.validCustomKey("SVX_BAD; echo"))
         precondition(!Settings.validCustomKey("PATH"))
         let fm = FileManager.default
         let temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -374,33 +374,33 @@ struct LauncherTests {
         for file in ["repro-native.sh", "play-main-mac.sh", "rays-compute.sh", "rays.sh"] {
             try fm.copyItem(at: URL(fileURLWithPath: "tools/macos/" + file), to: scripts.appendingPathComponent(file))
         }
-        let stub = scripts.appendingPathComponent("winmac.sh")
+        let stub = scripts.appendingPathComponent("silvex.sh")
         try """
         #!/bin/bash
-        printf '%s\\n' "$@" "$WINMAC_GAME_DIR" "$WINMAC_KEYS" "$WINMAC_BVH_BRANCH" "$WINMAC_METAL_HITCH_MS"
+        printf '%s\\n' "$@" "$SVX_GAME_DIR" "$SVX_KEYS" "$SVX_BVH_BRANCH" "$SVX_METAL_HITCH_MS"
         """.write(to: stub, atomically: true, encoding: .utf8)
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
         let exe = temp.appendingPathComponent("Player's Game.exe")
         try peHeader().write(to: exe)
         var settings = Settings(exe: exe.path, folder: temp.path)
-        precondition(settings.environment["WINMAC_PREWARM"] == nil)
-        settings.values["WINMAC_PREWARM"] = "only"
-        precondition(settings.process(root: repo).environment?["WINMAC_PREWARM"] == "only")
+        precondition(settings.environment["SVX_PREWARM"] == nil)
+        settings.values["SVX_PREWARM"] = "only"
+        precondition(settings.process(root: repo).environment?["SVX_PREWARM"] == "only")
         let recent = settings.process(root: repo, prepareRecent: true)
-        precondition(recent.environment?["WINMAC_PREWARM"] == "recent")
+        precondition(recent.environment?["SVX_PREWARM"] == "recent")
         let pipelines = settings.process(root: repo, prewarmMode: "pipelines")
-        precondition(pipelines.environment?["WINMAC_PREWARM"] == "pipelines")
-        precondition(settings.process(root: repo).environment?["WINMAC_PREWARM"] == "only")
-        settings.values["WINMAC_PREWARM"] = "full"
-        precondition(settings.process(root: repo).environment?["WINMAC_PREWARM"] == "full")
-        settings.values["WINMAC_PREWARM"] = nil
-        let aspect = "WINMAC_METAL_ASPECT_16_9"
+        precondition(pipelines.environment?["SVX_PREWARM"] == "pipelines")
+        precondition(settings.process(root: repo).environment?["SVX_PREWARM"] == "only")
+        settings.values["SVX_PREWARM"] = "full"
+        precondition(settings.process(root: repo).environment?["SVX_PREWARM"] == "full")
+        settings.values["SVX_PREWARM"] = nil
+        let aspect = "SVX_METAL_ASPECT_16_9"
         precondition(settings.environment[aspect] == nil)
         settings.extra[aspect] = "0"
         settings.migrateAspectRatio()
         precondition(settings.extra[aspect] == nil && settings.values[aspect] == "0")
         precondition(settings.process(root: repo).environment?[aspect] == "0")
-        precondition(settings.command.contains("WINMAC_METAL_ASPECT_16_9='0'"))
+        precondition(settings.command.contains("SVX_METAL_ASPECT_16_9='0'"))
         settings.values[aspect] = nil
         settings.extra[aspect] = "1"
         settings.migrateAspectRatio()
@@ -457,11 +457,11 @@ struct LauncherTests {
         settings.folder = repo.path
         precondition(settings.problem(root: repo) != nil)
         settings.folder = temp.path
-        settings.values = ["WINMAC_KEYS": "", "RAYS": "compute", "WINMAC_CONSOLE": "series-x",
-                           "WINMAC_BVH_BRANCH": "4", "WINMAC_FIDELITYFX_METALFX": "spatial", "WINMAC_METALFX_FG": "1"]
+        settings.values = ["SVX_KEYS": "", "RAYS": "compute", "SVX_CONSOLE": "series-x",
+                           "SVX_BVH_BRANCH": "4", "SVX_FIDELITYFX_METALFX": "spatial", "SVX_METALFX_FG": "1"]
         settings.keepLog = true
         settings = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(settings))
-        precondition(settings.environment["WINMAC_METALFX_FG"] == nil)
+        precondition(settings.environment["SVX_METALFX_FG"] == nil)
         func run(_ p: Process) throws -> String {
             let pipe = Pipe()
             p.standardOutput = pipe
@@ -472,26 +472,26 @@ struct LauncherTests {
             return String(decoding: output, as: UTF8.self)
         }
         var controls = settings
-        controls.values["WINMAC_PROMPTS"] = "playstation"
-        controls.values["WINMAC_ONE_PAD"] = "1"
-        controls.values["WINMAC_KEYMAP"] = "xbox"
-        let xbox = controls.process(root: repo).environment!
-        precondition(xbox["WINMAC_KEYMAP"] == "xbox")
-        precondition(xbox["WINMAC_PROMPTS"] == "xbox" && xbox["WINMAC_ONE_PAD"] == "0")
-        controls.values["WINMAC_KEYMAP"] = "pc"
-        precondition(controls.environment["WINMAC_PROMPTS"] == "playstation")
-        precondition(controls.environment["WINMAC_ONE_PAD"] == "1")
+        controls.values["SVX_PROMPTS"] = "playstation"
+        controls.values["SVX_ONE_PAD"] = "1"
+        controls.values["SVX_KEYMAP"] = "xbox"
+        let classic = controls.process(root: repo).environment!
+        precondition(classic["SVX_KEYMAP"] == "xbox")
+        precondition(classic["SVX_PROMPTS"] == "xbox" && classic["SVX_ONE_PAD"] == "0")
+        controls.values["SVX_KEYMAP"] = "pc"
+        precondition(controls.environment["SVX_PROMPTS"] == "playstation")
+        precondition(controls.environment["SVX_ONE_PAD"] == "1")
         let setup = repo.appendingPathComponent("setup.sh")
         try """
-        [[ -f ./tools/macos/winmac.sh ]] || exit 1
-        printf '%s\\n' "$GPTK_DMG" "$WINMAC_SKIP_LAUNCHER_BUILD"
+        [[ -f ./tools/macos/silvex.sh ]] || exit 1
+        printf '%s\\n' "$GPTK_DMG" "$SVX_SKIP_LAUNCHER_BUILD"
         """.write(to: setup, atomically: true, encoding: .utf8)
         let image = temp.appendingPathComponent("Player's Toolkit.dmg")
         let install = try run(Settings.setupProcess(root: repo, dmg: image))
         precondition(install == "\(image.path)\n1\n", install)
         let actual = try run(settings.process(root: repo))
         let wine = "Z:" + exe.path.replacingOccurrences(of: "/", with: "\\")
-        precondition(actual == "run\n--execute\n\(wine)\n--console\nseries-x\n\(settings.environment["WINMAC_GAME_DIR"]!)\n\n4\n100\n", actual)
+        precondition(actual == "run\n--execute\n\(wine)\n--console\nseries-x\n\(settings.environment["SVX_GAME_DIR"]!)\n\n4\n100\n", actual)
         let copy = Process()
         copy.currentDirectoryURL = repo
         copy.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -502,13 +502,13 @@ struct LauncherTests {
         // Old preferences may still select the retired launcher backend.
         var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings)) as! [String: Any]
         legacy["metal"] = false
-        legacy["extra"] = ["WINMAC_GPU": "d3dmetal"]
+        legacy["extra"] = ["SVX_GPU": "d3dmetal"]
         let restored = try JSONDecoder().decode(Settings.self, from: JSONSerialization.data(withJSONObject: legacy))
         precondition(restored.arguments == ["tools/macos/repro-native.sh", exe.path])
-        precondition(restored.process(root: repo).environment?["WINMAC_GPU"] == "metal")
-        precondition(restored.command.contains("WINMAC_GPU='metal'"))
+        precondition(restored.process(root: repo).environment?["SVX_GPU"] == "metal")
+        precondition(restored.command.contains("SVX_GPU='metal'"))
         precondition(restored.environment["RAYS"] == "compute" && restored.keepLog)
-        // Exercise shader discovery with a folder given (WINMAC_SHADERS_DIR) and a stub game.
+        // Exercise shader discovery with a folder given (SVX_SHADERS_DIR) and a stub game.
         let pack = temp.appendingPathComponent("my-shaders", isDirectory: true)
         try fm.createDirectory(at: pack.appendingPathComponent("rt"), withIntermediateDirectories: true)
         let given = ["0873f80dd84a3c5c", "f22a76fcb967ee59", "34fb51b8a0312e82"]
@@ -519,19 +519,19 @@ struct LauncherTests {
         try "void main() {}".write(to: pack.appendingPathComponent("\(given[2]).compute.hlsl"), atomically: false, encoding: .utf8)
         try """
         #!/bin/bash
-        printf '%s\\n' "$RAYS" "$RAYS_PLUS" "$WINMAC_METAL_RT" "$WINMAC_RAY_SKIP" "$WINMAC_SHADER_REPLACE"
+        printf '%s\\n' "$RAYS" "$RAYS_PLUS" "$SVX_METAL_RT" "$SVX_RAY_SKIP" "$SVX_SHADER_REPLACE"
         """.write(to: stub, atomically: false, encoding: .utf8)
         settings.values["RAYS"] = "1"
         settings.values["RAYS_PLUS"] = "0"
-        settings.extra = ["WINMAC_SHADER_REPLACE": "off", "WINMAC_SHADER_REPLACE_DIR": "/missing",
-                          "WINMAC_METAL_RT": "0", "WINMAC_RAY_SKIP": "shadow", "WINMAC_SHADERS_DIR": pack.path]
+        settings.extra = ["SVX_SHADER_REPLACE": "off", "SVX_SHADER_REPLACE_DIR": "/missing",
+                          "SVX_METAL_RT": "0", "SVX_RAY_SKIP": "shadow", "SVX_SHADERS_DIR": pack.path]
         let hardware = try run(settings.process(root: repo))
         let lines = hardware.components(separatedBy: "\n")
         precondition(Array(lines.prefix(4)) == ["1", "1", "only", "0"])
         precondition(Set(lines[4].components(separatedBy: ",")) == Set(given))
         // With no folder given, hardware rays take no replacement: the title's ray programs trace by translation.
         var bare = settings
-        bare.extra["WINMAC_SHADERS_DIR"] = nil
+        bare.extra["SVX_SHADERS_DIR"] = nil
         let alone = try run(bare.process(root: repo)).components(separatedBy: "\n")
         precondition(Array(alone.prefix(5)) == ["1", "1", "only", "0", ""])
         let hardwareCopy = Process()
@@ -543,7 +543,7 @@ struct LauncherTests {
         precondition(copiedHardware == hardware)
         settings.values["RAYS"] = "0"
         precondition(settings.environment["RAYS_PLUS"] == nil)
-        precondition(settings.environment["WINMAC_SHADER_REPLACE"] == "off")
+        precondition(settings.environment["SVX_SHADER_REPLACE"] == "off")
         settings.extra = [:]
         let fill = try run(settings.process(root: repo))
         precondition(fill == "0\n\n\nactivate,shadow\n\n")
@@ -553,32 +553,32 @@ struct LauncherTests {
         settings = Settings(exe: exe.path, folder: temp.path)
         try """
         #!/bin/bash
-        echo "$WINMAC_DRAIN_BEFORE"
+        echo "$SVX_DRAIN_BEFORE"
         """.write(to: stub, atomically: false, encoding: .utf8)
         for (setting, expected) in [(nil, "4fb41636:cut"), ("1", "4fb41636"), ("0", "4fb41636:cut")] {
-            settings.values["WINMAC_WAIT_FOR_CULL"] = setting
+            settings.values["SVX_WAIT_FOR_CULL"] = setting
             let drain = try run(settings.process(root: repo))
             precondition(drain == expected + "\n")
         }
-        settings.values["WINMAC_WAIT_FOR_CULL"] = "1"
+        settings.values["SVX_WAIT_FOR_CULL"] = "1"
         let custom = settings.process(root: repo)
-        custom.environment?["WINMAC_DRAIN_BEFORE"] = ""
+        custom.environment?["SVX_DRAIN_BEFORE"] = ""
         let disabled = try run(custom)
         precondition(disabled == "\n")
-        settings.values["WINMAC_WAIT_FOR_CULL"] = nil
+        settings.values["SVX_WAIT_FOR_CULL"] = nil
         try """
         #!/bin/bash
-        echo "$WINMAC_UPSCALER_MODE"
+        echo "$SVX_UPSCALER_MODE"
         """.write(to: stub, atomically: false, encoding: .utf8)
-        let effects = ["WINMAC_DEPTH_OF_FIELD", "WINMAC_DARK_EDGES", "WINMAC_VIGNETTE", "WINMAC_HEAT_HAZE"]
+        let effects = ["SVX_DEPTH_OF_FIELD", "SVX_DARK_EDGES", "SVX_VIGNETTE", "SVX_HEAT_HAZE"]
         precondition(screenEffects.map(\.id) == effects)
         var edited = settings
-        for key in effects + ["WINMAC_METAL_INIT_PROBE_RAYS"] {
+        for key in effects + ["SVX_METAL_INIT_PROBE_RAYS"] {
             precondition(edited.environment[key] == nil)
-            edited.values[key] = key == "WINMAC_METAL_INIT_PROBE_RAYS" ? "1" : "0"
+            edited.values[key] = key == "SVX_METAL_INIT_PROBE_RAYS" ? "1" : "0"
         }
         let restoredGraphics = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(edited))
-        precondition(restoredGraphics.environment["WINMAC_METAL_INIT_PROBE_RAYS"] == "1")
+        precondition(restoredGraphics.environment["SVX_METAL_INIT_PROBE_RAYS"] == "1")
         precondition(effects.allSatisfy { restoredGraphics.environment[$0] == "0" })
         let cases: [(String?, String)] = [(nil, "balanced"), ("", "balanced"), ("quality", "quality"), ("62%", "62%")]
         for (inherited, expected) in cases {
@@ -588,11 +588,11 @@ struct LauncherTests {
             precondition(mode == expected + "\n")
         }
         // A label keeps the colons after the first one (the 16:10 choice once showed as "10)").
-        let wide = quick.first { $0.id == "WINMAC_OUTPUT" }!.choices.first { $0.0 == "1728x1080" }!
-        precondition(wide.1 == "1728 × 1080 (16:10)")
+        let wide = quick.first { $0.id == "SVX_OUTPUT" }!.choices.first { $0.0 == "1728x1080" }!
+        precondition(wide.1 == "1728 × 1080 (16:10, fills a MacBook screen)")
         // Both 16:10 sizes run on Series S too; the 16:9 sizes above 1920 × 1080 are Series X sizes.
         var sx = Settings(); precondition(sx.supportsOutput("2304x1440") && sx.supportsOutput("1728x1080") && !sx.supportsOutput("2560x1440"))
-        sx.values["WINMAC_CONSOLE"] = "series-x"; precondition(sx.supportsOutput("2304x1440") && sx.supportsOutput("2560x1440"))
+        sx.values["SVX_CONSOLE"] = "series-x"; precondition(sx.supportsOutput("2304x1440") && sx.supportsOutput("2560x1440"))
         let percentages = renderQuality.choices.map(\.0).filter { $0.hasSuffix("%") }
         precondition(percentages == (44...66).reversed().filter { $0 != 58 }.map { "\($0)%" })
         for override in ["quality", "44%", "50%", "57%", "60%", "66%"] {
@@ -604,19 +604,19 @@ struct LauncherTests {
         // Frame generation stays the launcher's own setting.
         try """
         #!/bin/bash
-        printf '%s\\n' "$WINMAC_FIDELITYFX_METALFX" "$WINMAC_FSR4" "$WINMAC_FSR4_MODE" "$WINMAC_METALFX_FG"
+        printf '%s\\n' "$SVX_FIDELITYFX_METALFX" "$SVX_FSR4" "$SVX_FSR4_MODE" "$SVX_METALFX_FG"
         """.write(to: stub, atomically: false, encoding: .utf8)
         settings = Settings(exe: exe.path, folder: temp.path)
-        settings.values["WINMAC_METALFX_FG"] = "0"
+        settings.values["SVX_METALFX_FG"] = "0"
         Settings.fsrNative = true
         // Before macOS 26 there is no frame generation: its setting is neither shown nor passed on.
         Settings.frameGeneration = false
-        precondition(settings.active.allSatisfy { !$0.id.hasPrefix("WINMAC_METALFX_FG") })
-        precondition(settings.environment["WINMAC_METALFX_FG"] == nil)
+        precondition(settings.active.allSatisfy { !$0.id.hasPrefix("SVX_METALFX_FG") })
+        precondition(settings.environment["SVX_METALFX_FG"] == nil)
         let fsrOlder = try run(settings.process(root: repo))
         precondition(fsrOlder.hasPrefix("temporal\n412\nlite\n"))
         Settings.frameGeneration = true
-        precondition(settings.active.contains { $0.id == "WINMAC_METALFX_FG" })
+        precondition(settings.active.contains { $0.id == "SVX_METALFX_FG" })
         let fsrDefault = try run(settings.process(root: repo))
         precondition(fsrDefault == "temporal\n412\nlite\n0\n")
         settings.values[upscaler.id] = "fsr4-full-lossy"
@@ -626,12 +626,12 @@ struct LauncherTests {
         precondition(fsrLossy == "temporal\n412\nfull-lossy\n0\n")
         for choice in upscaler.choices.map(\.0) where choice.hasPrefix("fsr4-") {
             settings.values[upscaler.id] = choice
-            precondition(["lite", "lite-pixfix", "full", "full-exact", "full-lossy", "lite-rg", "full-rg"].contains(settings.environment["WINMAC_FSR4_MODE"]!))
+            precondition(["lite", "lite-pixfix", "full", "full-exact", "full-lossy", "lite-rg", "full-rg"].contains(settings.environment["SVX_FSR4_MODE"]!))
         }
         settings.values[upscaler.id] = "temporal"
-        precondition(settings.environment["WINMAC_FSR4"] == nil)
-        precondition(settings.environment["WINMAC_METALFX_FG"] == "0")
-        precondition(settings.active.contains { $0.id == "WINMAC_METALFX_FG" })
+        precondition(settings.environment["SVX_FSR4"] == nil)
+        precondition(settings.environment["SVX_METALFX_FG"] == "0")
+        precondition(settings.active.contains { $0.id == "SVX_METALFX_FG" })
         // Without the FSR 4 component the Upscaler menu names what runs.
         precondition(settings.upscalerDefault(fsrInstalled: true) == "FSR 4 Lite (default)")
         precondition(settings.upscalerDefault(fsrInstalled: false) == "MetalFX temporal (default)")
@@ -645,8 +645,8 @@ struct LauncherTests {
         precondition(!settings.upscalerChoices.contains { $0.0 == "fsr4-lite" })
         Settings.fsrNative = false
         settings.values[upscaler.id] = nil
-        precondition(settings.fsrMode == "lite" && settings.environment["WINMAC_FSR4"] == "412")
-        precondition(settings.environment[upscaler.id] == "temporal" && settings.environment["WINMAC_METALFX_FG"] == "0")
+        precondition(settings.fsrMode == "lite" && settings.environment["SVX_FSR4"] == "412")
+        precondition(settings.environment[upscaler.id] == "temporal" && settings.environment["SVX_METALFX_FG"] == "0")
         precondition(settings.upscalerDefault(fsrInstalled: true) == "FSR 4 Lite (default)")
         precondition(settings.upscalerDefault(fsrInstalled: false) == "MetalFX temporal (default)")
         precondition(!settings.upscalerChoices.contains { $0.0 == "fsr4-lite" })
@@ -658,13 +658,13 @@ struct LauncherTests {
         let fsrOlderMac = try run(settings.process(root: repo))
         precondition(fsrOlderMac == "temporal\n412\nlite\n0\n")
         settings.values[upscaler.id] = "temporal"
-        precondition(settings.fsrMode == nil && settings.environment["WINMAC_FSR4"] == nil)
+        precondition(settings.fsrMode == nil && settings.environment["SVX_FSR4"] == nil)
         Settings.fsrNative = true
         // The Setup page's optional FSR 4 step: installed means the bridge and the runtime folder, and the
         // install runs the checkout's own script from its folder (a path with a space and a quote here).
         let runtime = temp.appendingPathComponent("fsr runtime")
         precondition(!Settings.fsrInstalled(root: repo, runtime: runtime))
-        for part in ["x86_64-windows/winmac_metal.dll", "x86_64-unix/winmac_metal.so"] {
+        for part in ["x86_64-windows/silvex_metal.dll", "x86_64-unix/silvex_metal.so"] {
             let file = repo.appendingPathComponent("target/metal-fsr4/" + part)
             try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data().write(to: file)
@@ -704,39 +704,39 @@ struct LauncherTests {
         try fm.createDirectory(at: scripts.appendingPathComponent("fsr4"), withIntermediateDirectories: true)
         try """
         [ -f ./setup.sh ] || exit 1
-        printf '%s\\n' "$0" "${WINMAC_FSR4_ROOT-unset}"
+        printf '%s\\n' "$0" "${SVX_FSR4_ROOT-unset}"
         """.write(to: scripts.appendingPathComponent("fsr4/install.sh"), atomically: true, encoding: .utf8)
         let fsrInstall = try run(Settings.fsrProcess(root: repo))
         precondition(fsrInstall == "\(scripts.path)/fsr4/install.sh\nunset\n", fsrInstall)
         // Optional Native ARM64 Wine runtime (macOS 27+): hidden and ignored on older macOS,
         // Rosetta 2 stays the default on macOS 27+, and selecting CrossArch or FEX translates
-        // into WINMAC_WINE_ARM64 + WINMAC_ARM64_TRANSLATOR while preserving FSR 4 support.
+        // into SVX_WINE_ARM64 + SVX_ARM64_TRANSLATOR while preserving FSR 4 support.
         settings = Settings(exe: exe.path, folder: temp.path)
         Settings.arm64Supported = false
         settings.values[wineRuntime.id] = "arm64-crossarch"
         precondition(!settings.active.contains { $0.id == wineRuntime.id })
         precondition(!settings.wineArm64 && settings.arm64Translator == nil)
-        precondition(settings.environment["WINMAC_WINE_ARM64"] == nil)
+        precondition(settings.environment["SVX_WINE_ARM64"] == nil)
         precondition(settings.environment[wineRuntime.id] == nil)
 
         Settings.arm64Supported = true
         Settings.fsrNative = true
         precondition(settings.active.contains { $0.id == wineRuntime.id })
         precondition(settings.wineArm64 && settings.arm64Translator == "crossarch")
-        precondition(settings.environment["WINMAC_WINE_ARM64"] == "1")
-        precondition(settings.environment["WINMAC_ARM64_TRANSLATOR"] == "crossarch")
+        precondition(settings.environment["SVX_WINE_ARM64"] == "1")
+        precondition(settings.environment["SVX_ARM64_TRANSLATOR"] == "crossarch")
         precondition(settings.environment[wineRuntime.id] == nil)
-        precondition(settings.environment["WINMAC_FSR4"] == "412" && settings.environment["WINMAC_FSR4_MODE"] == "lite")
+        precondition(settings.environment["SVX_FSR4"] == "412" && settings.environment["SVX_FSR4_MODE"] == "lite")
         precondition(settings.environment[upscaler.id] == "temporal")
         precondition(settings.upscalerDefault(fsrInstalled: true) == "FSR 4 Lite (default)")
 
         settings.values[wineRuntime.id] = "arm64-fex"
         precondition(settings.arm64Translator == "fex")
-        precondition(settings.environment["WINMAC_WINE_ARM64"] == "1")
-        precondition(settings.environment["WINMAC_ARM64_TRANSLATOR"] == "fex")
+        precondition(settings.environment["SVX_WINE_ARM64"] == "1")
+        precondition(settings.environment["SVX_ARM64_TRANSLATOR"] == "fex")
 
         settings.values[wineRuntime.id] = nil
-        precondition(!settings.wineArm64 && settings.environment["WINMAC_WINE_ARM64"] == nil)
+        precondition(!settings.wineArm64 && settings.environment["SVX_WINE_ARM64"] == nil)
         precondition(settings.runtimeLabel("arm64-crossarch", "Native ARM64 (CrossArch)", arm64Installed: false, crossArch: false).hasSuffix("(not installed)"))
         precondition(settings.runtimeLabel("arm64-crossarch", "Native ARM64 (CrossArch)", arm64Installed: true, crossArch: false).hasSuffix("(not installed)"))
         precondition(settings.runtimeLabel("arm64-crossarch", "Native ARM64 (CrossArch)", arm64Installed: true, crossArch: true) == "Native ARM64 (CrossArch)")
@@ -760,7 +760,7 @@ struct LauncherTests {
             try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: f.path)
         }
         precondition(!Settings.arm64Installed(root: repo, cache: arm64Cache, msc: fakeMsc))
-        for part in ["aarch64-windows/winmac_metal.dll", "aarch64-unix/winmac_metal.so"] {
+        for part in ["aarch64-windows/silvex_metal.dll", "aarch64-unix/silvex_metal.so"] {
             let f = repo.appendingPathComponent("target/metal-arm64/" + part)
             try fm.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data().write(to: f)
@@ -777,9 +777,9 @@ struct LauncherTests {
         // A Wine from before the sound fix is told by its driver; with no driver to look at, nothing is said.
         let soundDriver = arm64Wine.appendingPathComponent("lib/wine/aarch64-unix/winecoreaudio.so")
         precondition(!Settings.arm64WineOutdated(root: repo, cache: arm64Cache))
-        try Data("\0WINMAC_AUDIO_CUSHION_MS\0".utf8).write(to: soundDriver)
+        try Data("\0SILVEX_AUDIO_CUSHION_MS\0".utf8).write(to: soundDriver)
         precondition(Settings.arm64WineOutdated(root: repo, cache: arm64Cache))
-        try Data("\0WINMAC_AUDIO_CUSHION_MS\0WINMAC_AUDIO_LEVEL\0".utf8).write(to: soundDriver)
+        try Data("\0SILVEX_AUDIO_CUSHION_MS\0SVX_AUDIO_LEVEL\0".utf8).write(to: soundDriver)
         precondition(!Settings.arm64WineOutdated(root: repo, cache: arm64Cache))
         let bridgeSource = scripts.appendingPathComponent("metal-bridge.sh")
         try Data().write(to: bridgeSource)
@@ -789,7 +789,7 @@ struct LauncherTests {
 
         // Native ARM64 FSR 4 bridge detection (target/metal-arm64-fsr4).
         precondition(!Settings.fsrInstalled(root: repo, runtime: runtime, arm64: true))
-        for part in ["aarch64-windows/winmac_metal.dll", "aarch64-unix/winmac_metal.so"] {
+        for part in ["aarch64-windows/silvex_metal.dll", "aarch64-unix/silvex_metal.so"] {
             let f = repo.appendingPathComponent("target/metal-arm64-fsr4/" + part)
             try fm.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data().write(to: f)
@@ -835,9 +835,9 @@ struct LauncherTests {
 struct LauncherBench {
     static func main() throws {
         var s = Settings()
-        s.values = ["WINMAC_KEYS": "", "WINMAC_METALFX_FG": "1", "WINMAC_DUALSENSE": "1",
-                    "WINMAC_DUALSENSE_AUDIO": "1", "WINMAC_DUALSENSE_FEEDBACK": "1"]
-        s.extra = ["WINMAC_LOG": "info", "WINMAC_HOST_KEYS": "1"]
+        s.values = ["SVX_KEYS": "", "SVX_METALFX_FG": "1", "SVX_DUALSENSE": "1",
+                    "SVX_DUALSENSE_AUDIO": "1", "SVX_DUALSENSE_FEEDBACK": "1"]
+        s.extra = ["SVX_LOG": "info", "SVX_HOST_KEYS": "1"]
         let data = try JSONEncoder().encode(s)
         func measure(_ name: String, _ count: Int, _ work: () throws -> Int) rethrows {
             var sum = 0

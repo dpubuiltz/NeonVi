@@ -134,17 +134,17 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case picture = "Picture", world = "World", effects = "Effects", speed = "Speed and memory", game = "While you play"
     var id: String { rawValue }
 
-    private static let pictureKeys = ["WINMAC_OUTPUT", "WINMAC_UPSCALER_MODE", "WINMAC_FIDELITYFX_METALFX", "RAYS", "WINMAC_COMPUTE_PACK",
-                                  "WINMAC_BVH_BRANCH", "RAYS_PLUS", "WINMAC_METALFX_FG", "WINMAC_METALFX_FG_CLEAN", "WINMAC_CONSOLE",
-                                  "WINMAC_HDR", "WINMAC_HDR_SCENE_WHITE", "WINMAC_HDR_SHADOWS", "WINMAC_METAL_ASPECT_16_9", "WINMAC_METAL_PRESENT_FILTER", "WINMAC_METAL_RETINA"]
-    private static let gameKeys = ["WINMAC_SETTINGS_MENU", "WINMAC_METAL_FPS_OVERLAY", "WINMAC_METAL_HUD_SCALE"]
-    private static let speedKeys = ["WINMAC_WINE_RUNTIME", "WINMAC_SET", "WINMAC_PREWARM"]
+    private static let pictureKeys = ["SVX_OUTPUT", "SVX_UPSCALER_MODE", "SVX_FIDELITYFX_METALFX", "RAYS", "SVX_COMPUTE_PACK",
+                                  "SVX_BVH_BRANCH", "RAYS_PLUS", "SVX_METALFX_FG", "SVX_METALFX_FG_CLEAN", "SVX_CONSOLE",
+                                  "SVX_HDR", "SVX_HDR_SCENE_WHITE", "SVX_HDR_SHADOWS", "SVX_METAL_ASPECT_16_9", "SVX_METAL_PRESENT_FILTER", "SVX_METAL_RETINA"]
+    private static let gameKeys = ["SVX_SETTINGS_MENU", "SVX_METAL_FPS_OVERLAY", "SVX_METAL_HUD_SCALE", "SVX_APP"]
+    private static let speedKeys = ["SVX_WINE_RUNTIME", "SVX_SET", "SVX_PREWARM"]
 
     var options: [Option] {
         let all = Dictionary(uniqueKeysWithValues: allOptions.map { ($0.id, $0) })
         switch self {
         case .picture: return Self.pictureKeys.compactMap { all[$0] }
-        case .world: return winmacWorld
+        case .world: return silvexWorld
         case .effects: return screenEffects
         case .speed: return Self.speedKeys.compactMap { all[$0] } + memoryOptions.filter { !Self.speedKeys.contains($0.id) }
         case .game: return Self.gameKeys.compactMap { all[$0] }
@@ -155,7 +155,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 }
 
 // `world` inside the enum is its own case.
-private var winmacWorld: [Option] { world }
+private var silvexWorld: [Option] { world }
 
 // MARK: - One switch
 
@@ -169,7 +169,7 @@ extension Settings {
     mutating func choose(_ key: String, _ value: String?) {
         guard Self.optionKeys.contains(key) else { extra[key] = value; return }
         if PadOptions.keys.contains(key) { selectPad(key, value) } else { values[key] = value }
-        if let size = values["WINMAC_OUTPUT"], !supportsOutput(size) { values["WINMAC_OUTPUT"] = nil }
+        if let size = values["SVX_OUTPUT"], !supportsOutput(size) { values["SVX_OUTPUT"] = nil }
     }
 
     /// Why the game would not get this switch with the settings as they are, or nil when it does.
@@ -182,7 +182,7 @@ extension Settings {
         }
         // Without a shader folder of the player's own Hybrid runs as Hardware rays (`environment`).
         if hybrid.contains(where: { $0.id == key }), values["RAYS"] == "hybrid", environment["RAYS"] != "hybrid" {
-            return "Hybrid needs your own shader folder (WINMAC_SHADERS_DIR)."
+            return "Hybrid needs your own shader folder (SVX_SHADERS_DIR)."
         }
         guard Self.optionKeys.contains(key), !active.contains(where: { $0.id == key }) else { return nil }
         if compute.contains(where: { $0.id == key }) { return "Works when Lighting is set to Compute rays." }
@@ -190,18 +190,18 @@ extension Settings {
             return hardwareRays ? "Hardware rays turns this on by itself." : "Works when Lighting is set to Hybrid."
         }
         if key == wineRuntime.id { return "Needs macOS 27." }
-        if key.hasPrefix("WINMAC_METALFX_FG") {
+        if key.hasPrefix("SVX_METALFX_FG") {
             if !Self.frameGeneration { return "Needs macOS 26." }
-            return values["WINMAC_METALFX_FG"] == "0" ? "Turn on Frame generation first." : "Needs FSR 4 or MetalFX temporal as the upscaler."
+            return values["SVX_METALFX_FG"] == "0" ? "Turn on Frame generation first." : "Needs FSR 4 or MetalFX temporal as the upscaler."
         }
-        return "The Xbox control layout decides this one."
+        return "The Classic control layout decides this one."
     }
 }
 
 // MARK: - HDR with frame generation
 
 /// Frame generation is on by default. Where WinMac makes the frames itself (M5 and later) they show much less tearing in HDR, as
-/// the HUD is kept out of them (WINMAC_METALFX_FG_SCENE), so a player who has not chosen about HDR is asked once.
+/// the HUD is kept out of them (SVX_METALFX_FG_SCENE), so a player who has not chosen about HDR is asked once.
 enum HDRAdvice {
     static let title = "Turn on HDR?"
     static let text = "Frame generation is on. With HDR, the frames it adds show much less tearing, and lights and the sky look brighter. "
@@ -211,10 +211,10 @@ enum HDRAdvice {
     /// `f10`: what is saved in settings.ini. `screen`: whether a connected screen has room for HDR.
     static func wanted(_ settings: Settings, f10: [String: String], chips: ChipTable, family: Int?, screen: Bool) -> Bool {
         guard screen, chips.families.first(where: { $0.family == family })?.ownFrameGeneration == true,
-              settings.chosen("WINMAC_HDR") == nil, f10["hdr"] == nil else { return false }
+              settings.chosen("SVX_HDR") == nil, f10["hdr"] == nil else { return false }
         // The launcher's own choice beats F10 here, as in the game.
-        let made = settings.chosen("WINMAC_METALFX_FG") ?? (["off", "0"].contains(f10["frame_generation"]?.lowercased()) ? "0" : "1")
-        return made != "0" && settings.blocked("WINMAC_METALFX_FG") == nil
+        let made = settings.chosen("SVX_METALFX_FG") ?? (["off", "0"].contains(f10["frame_generation"]?.lowercased()) ? "0" : "1")
+        return made != "0" && settings.blocked("SVX_METALFX_FG") == nil
     }
 }
 
@@ -230,33 +230,33 @@ struct Goal: Identifiable, Equatable {
     var minGB = 0
 
     /// Every setting a goal decides.
-    static let managed = ["WINMAC_CONSOLE", "WINMAC_OUTPUT", "RAYS", "WINMAC_UPSCALER_MODE", "WINMAC_FIDELITYFX_METALFX",
-                          "WINMAC_SET", "WINMAC_CROWD_DENSITY", "WINMAC_TRAFFIC_DENSITY", "WINMAC_DRAW_SCALE"]
+    static let managed = ["SVX_CONSOLE", "SVX_OUTPUT", "RAYS", "SVX_UPSCALER_MODE", "SVX_FIDELITYFX_METALFX",
+                          "SVX_SET", "SVX_CROWD_DENSITY", "SVX_TRAFFIC_DENSITY", "SVX_DRAW_SCALE"]
 
     static let all = [
         Goal(id: "cool", name: "Cool and quiet",
              detail: "1280 × 720, no rays, calmer streets. For battery, heat or 16 GB.",
-             values: ["WINMAC_OUTPUT": "1280x720", "RAYS": "0", "WINMAC_UPSCALER_MODE": "quality",
-                      "WINMAC_FIDELITYFX_METALFX": "temporal", "WINMAC_CROWD_DENSITY": "0.2",
-                      "WINMAC_TRAFFIC_DENSITY": "0.2", "WINMAC_DRAW_SCALE": "0.5"]),
+             values: ["SVX_OUTPUT": "1280x720", "RAYS": "0", "SVX_UPSCALER_MODE": "quality",
+                      "SVX_FIDELITYFX_METALFX": "temporal", "SVX_CROWD_DENSITY": "0.2",
+                      "SVX_TRAFFIC_DENSITY": "0.2", "SVX_DRAW_SCALE": "0.5"]),
         Goal(id: "smooth", name: "Smooth", detail: "1920 × 1080 without rays, so more frames are left for driving.",
-             values: ["WINMAC_OUTPUT": "1920x1080", "RAYS": "0"]),
+             values: ["SVX_OUTPUT": "1920x1080", "RAYS": "0"]),
         Goal(id: "balanced", name: "Balanced", detail: "1920 × 1080 with hardware rays.",
-             values: ["WINMAC_OUTPUT": "1920x1080", "RAYS": "1"]),
+             values: ["SVX_OUTPUT": "1920x1080", "RAYS": "1"]),
         Goal(id: "sharp", name: "Sharp", detail: "2304 × 1440 fills a MacBook screen. Hardware rays, Series X.",
-             values: ["WINMAC_CONSOLE": "series-x", "WINMAC_OUTPUT": "2304x1440", "RAYS": "1", "WINMAC_UPSCALER_MODE": "quality"],
+             values: ["SVX_CONSOLE": "series-x", "SVX_OUTPUT": "2304x1440", "RAYS": "1", "SVX_UPSCALER_MODE": "quality"],
              minGB: 24)
     ]
 
     /// What an unset setting amounts to, so that a fresh install and a goal that spells it out count as the same.
-    private static let unset = ["WINMAC_OUTPUT": "1920x1080", "RAYS": "0"]
+    private static let unset = ["SVX_OUTPUT": "1920x1080", "RAYS": "0"]
 
     private static func effective(_ values: [String: String], _ key: String) -> String? { values[key] ?? unset[key] }
 
     /// The memory preset does not count: it depends on the Mac, not on the goal.
     func matches(_ settings: Settings) -> Bool {
         Self.managed.allSatisfy {
-            $0 == "WINMAC_SET" || Self.effective(settings.values, $0) == Self.effective(values, $0)
+            $0 == "SVX_SET" || Self.effective(settings.values, $0) == Self.effective(values, $0)
         }
     }
 
@@ -268,7 +268,7 @@ struct Goal: Identifiable, Equatable {
             out.values[key] = values[key]
             out.extra[key] = nil
         }
-        if ram <= 16 { out.values["WINMAC_SET"] = "16gb" }
+        if ram <= 16 { out.values["SVX_SET"] = "16gb" }
         return out
     }
 

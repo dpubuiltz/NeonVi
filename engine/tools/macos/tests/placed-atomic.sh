@@ -2,7 +2,7 @@
 # Inspect the descriptor the alias pool passes to Metal, before any allocation.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/winmac-placed.XXXXXX")"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/silvex-placed.XXXXXX")"
 trap 'rm -f "$tmp/check.m" "$tmp/check"; rmdir "$tmp"' EXIT
 {
     cat <<'OBJC'
@@ -13,7 +13,7 @@ trap 'rm -f "$tmp/check.m" "$tmp/check"; rmdir "$tmp"' EXIT
 typedef uint64_t u64;
 typedef int NTSTATUS;
 static int family;
-static int winmac_family(id gpu) { return family; }
+static int silvex_family(id gpu) { return family; }
 static id<MTLDevice> device;
 static MTLTextureUsage seen;
 static _Atomic long long placed_heaps, placed_heap_bytes;

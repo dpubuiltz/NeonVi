@@ -1,10 +1,10 @@
-// Frame generation from the scene without its HUD, in HDR10 on the Metal 4 presenter with WINMAC_METALFX_FG_SETTLE=1 (Apple
+// Frame generation from the scene without its HUD, in HDR10 on the Metal 4 presenter with SVX_METALFX_FG_SETTLE=1 (Apple
 // family 10; measured on M5 Pro only). The title draws the scene in nits (RG11B10Float), its HUD into a cleared RGBA8
 // layer, the layer over the scene in one draw, and the sum as PQ into the picture presented. The layer has the title's
 // UI size, which can be larger than the output (3840x2400 over 2304x1440). With the HUD in the two
 // pictures a made frame takes HUD pixels along with the scene's motion: second icons, pieces of text. So the scene is
 // taken just before the layer goes over it, with the layer's alpha (its coverage), and wmSettle puts the HUD on top.
-// WINMAC_METALFX_FG_SCENE=1, which the launcher sets with WINMAC_HDR=1. Recognize the passes by their order, formats and sizes in each frame.
+// SVX_METALFX_FG_SCENE=1, which the launcher sets with SVX_HDR=1. Recognize the passes by their order, formats and sizes in each frame.
 #pragma once
 
 static id<MTLTexture> fg_scene_cover;     // the layer's alpha for the scene in fg_curr_color
@@ -41,7 +41,7 @@ static BOOL fg_scene_on(void)
         id<MTLFunction> f = [[device newLibraryWithSource:FG_SCENE_SOURCE options:nil error:&e] newFunctionWithName:@"wmScene"];
         fg_scene_pso = f ? [device newComputePipelineStateWithFunction:f error:&e] : nil;
         if (!fg_scene_pso) {
-            fprintf(stderr, "winmac_metal: FG scene: %s\n", e.localizedDescription.UTF8String ?: "not made");
+            fprintf(stderr, "silvex_metal: FG scene: %s\n", e.localizedDescription.UTF8String ?: "not made");
             fg_scene_failed = YES;
         }
     }

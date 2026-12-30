@@ -5,18 +5,18 @@
 #
 #   tools/macos/saves-folder.sh path           prints the folder
 #   tools/macos/saves-folder.sh prepare        brings in the saves of every Wine prefix not brought in yet, then
-#                                              prints the folder (winmac.sh runs this before every start)
+#                                              prints the folder (silvex.sh runs this before every start)
 #   tools/macos/saves-folder.sh set <folder>   copies the current folder's contents into <folder>, then uses it
 #   tools/macos/saves-folder.sh reset          the same, back to the default folder
 #
-# The default is ~/Library/Application Support/WinMac/Saves; `set` records another in
-# ~/Library/Application Support/WinMac/saves-folder. Nothing here deletes or overwrites a save: when two copies of a
+# The default is ~/Library/Application Support/Silvex/Saves; `set` records another in
+# ~/Library/Application Support/Silvex/saves-folder. Nothing here deletes or overwrites a save: when two copies of a
 # title's saves differ, the one with the newest save file is used and the other is copied to Backups/ in the saves
 # folder. A Wine prefix's own copy is left where it was. Each prefix is brought in once (listed in
-# ~/Library/Application Support/WinMac/imported-prefixes), so a prefix's older saves never come back later.
+# ~/Library/Application Support/Silvex/imported-prefixes), so a prefix's older saves never come back later.
 set -eu
 
-support="${WINMAC_SUPPORT_DIR:-$HOME/Library/Application Support/WinMac}"
+support="${SVX_SUPPORT_DIR:-$HOME/Library/Application Support/Silvex}"
 pointer="$support/saves-folder"
 imported="$support/imported-prefixes"
 stamp=$(date +%Y%m%d-%H%M%S)
@@ -107,15 +107,17 @@ merge() {
     return 0
 }
 
-# The winmac data folders of every Wine prefix this checkout or the shared ARM64 cache has, the current one too.
+# The silvex data folders of every Wine prefix this checkout or the shared ARM64 cache has, the current one too.
+# SVX_EARLIER_NAME is the folder name an engine from before 1.3-33 used; the launcher sets it.
 prefixes() {
     root=$(cd "$(dirname "$0")/../.." && pwd -P)
     for pfx in "$root"/target/wineprefix-play "$root"/target/wineprefix-arm64-play \
                "$root"/target/wineprefix-arm64-play-crossarch \
-               "$HOME"/Library/Caches/winmac-macos-arm64/target/wineprefix-arm64-play \
-               "$HOME"/Library/Caches/winmac-macos-arm64/target/wineprefix-arm64-play-crossarch \
+               "$HOME"/Library/Caches/silvex-macos-arm64/target/wineprefix-arm64-play \
+               "$HOME"/Library/Caches/silvex-macos-arm64/target/wineprefix-arm64-play-crossarch \
                ${WINEPREFIX:+"$WINEPREFIX"}; do
-        for data in "$pfx"/drive_c/users/*/AppData/Local/winmac/data; do
+        for data in "$pfx"/drive_c/users/*/AppData/Local/silvex/data \
+                    ${SVX_EARLIER_NAME:+"$pfx"/drive_c/users/*/AppData/Local/"$SVX_EARLIER_NAME"/data}; do
             [ -d "$data" ] || continue
             case "$data" in */users/Public/*) continue ;; esac
             (cd "$data" && pwd -P)
@@ -130,7 +132,7 @@ lock() {
         # A lock left by a killed run.
         if [ -n "$(find "$support/.lock" -maxdepth 0 -mmin +10 2>/dev/null)" ]; then rmdir "$support/.lock" 2>/dev/null || true; fi
         i=$((i + 1))
-        [ "$i" -le 30 ] || { say "another WinMac is moving saves; try again"; exit 1; }
+        [ "$i" -le 30 ] || { say "another Silvex is moving saves; try again"; exit 1; }
         sleep 1
     done
     trap 'rmdir "$support/.lock" 2>/dev/null || true' EXIT

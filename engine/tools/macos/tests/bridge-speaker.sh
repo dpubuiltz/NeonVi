@@ -8,12 +8,12 @@ trap 'rm -rf "$root"' EXIT
 {
     sed -n '/^usb_flags=/,/^mkdir -p "\$out\/\$unix_dir"/p' tools/macos/metal-bridge.sh | sed '$d'
     # The part of the FSR 4 step that adds the flag, without its build.
-    sed -n '/^if \[ "\${WINMAC_BUILD_FSR4:-0}" = 1 \]/,/WM_USB_SPEAKER/p' tools/macos/metal-bridge.sh
+    sed -n '/^if \[ "\${SVX_BUILD_FSR4:-0}" = 1 \]/,/WM_USB_SPEAKER/p' tools/macos/metal-bridge.sh
     echo 'fi'
     echo 'printf "%s\n" "$usb_flags"'
 } > "$root/flags.sh"
 has() { # arch, FSR 4, output folder, third argument: whether the speaker's flag is given (1 or 0)
-    out=$3 bridge=. WINMAC_BRIDGE_ARCH=$1 WINMAC_BUILD_FSR4=$2 sh -eu "$root/flags.sh" "$3" none ${4:+"$4"} |
+    out=$3 bridge=. SVX_BRIDGE_ARCH=$1 SVX_BUILD_FSR4=$2 sh -eu "$root/flags.sh" "$3" none ${4:+"$4"} |
         tr ' ' '\n' | grep -q -- '^-DWM_USB_SPEAKER$' && echo 1 || echo 0
 }
 check() { # wanted, then has's arguments

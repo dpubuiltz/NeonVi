@@ -25,7 +25,7 @@ static int silvex_picture_due(void)
     if (now < next) return 0;
     next = now + every;
     static int told;
-    if (!told++) fprintf(stderr, "winmac_metal: keeping a picture of the game in %s\n", silvex_picture_file());
+    if (!told++) fprintf(stderr, "silvex_metal: keeping a picture of the game in %s\n", silvex_picture_file());
     return 1;
 }
 
@@ -72,7 +72,7 @@ static void silvex_picture_write(id<MTLBuffer> copy, MTLPixelFormat format, size
         NSError *error = nil;
         static int told;
         if (![data writeToFile:[NSString stringWithUTF8String:silvex_picture_file()] options:NSDataWritingAtomic error:&error] && !told++)
-            fprintf(stderr, "winmac_metal: the picture could not be saved: %s\n", error.localizedDescription.UTF8String ?: "no data");
+            fprintf(stderr, "silvex_metal: the picture could not be saved: %s\n", error.localizedDescription.UTF8String ?: "no data");
     }
 }
 
@@ -87,7 +87,7 @@ static void silvex_picture(id<MTLTexture> picture)
     if (format != MTLPixelFormatRGB10A2Unorm && format != MTLPixelFormatBGR10A2Unorm && format != MTLPixelFormatBGRA8Unorm &&
         format != MTLPixelFormatBGRA8Unorm_sRGB && format != MTLPixelFormatRGBA8Unorm && format != MTLPixelFormatRGBA8Unorm_sRGB) {
         static int said;
-        if (!said++) fprintf(stderr, "winmac_metal: SILVEX_PICTURE: no picture from pixel format %lu\n", (unsigned long)format);
+        if (!said++) fprintf(stderr, "silvex_metal: SILVEX_PICTURE: no picture from pixel format %lu\n", (unsigned long)format);
         return;
     }
     if (atomic_exchange(&busy, 1)) return;

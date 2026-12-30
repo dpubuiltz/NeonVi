@@ -12,7 +12,7 @@ struct SwitchesPage: View {
     @AppStorage("switchInspector") private var inspector = true
 
     /// Set from the game's path and the runtime choice, never by hand.
-    private static let automatic: Set<String> = ["WINMAC_GAME_DIR", "WINMAC_TITLE_PROFILE", "WINMAC_GPU", "WINMAC_GAME_EXE"]
+    private static let automatic: Set<String> = ["SVX_GAME_DIR", "SVX_TITLE_PROFILE", "SVX_GPU", "SVX_GAME_EXE"]
 
     private func isSet(_ key: String) -> Bool { s.settings.chosen(key) != nil }
 
@@ -27,7 +27,7 @@ struct SwitchesPage: View {
     }
 
     static func unknown(_ key: String) -> SwitchInfo {
-        SwitchInfo(key: key, name: key, summary: "You added this switch by name. WinMac has no description of it.", group: "Setup",
+        SwitchInfo(key: key, name: key, summary: "You added this switch by name. Silvex has no description of it.", group: "Setup",
                    values: "any value", default: "unset", status: .experiment)
     }
 
@@ -60,7 +60,7 @@ struct SwitchesPage: View {
                     ContentUnavailableView {
                         Label(onlyMine && search.isEmpty ? "Nothing changed yet" : "No switch found", systemImage: "switch.2")
                     } description: {
-                        Text(onlyMine && search.isEmpty ? "Every switch is at its default." : "Try another word, or type a full WINMAC_ name to add a switch of your own.")
+                        Text(onlyMine && search.isEmpty ? "Every switch is at its default." : "Try another word, or type a full SVX_ name to add a switch of your own.")
                     }
                 } else {
                     List(selection: $selection) {

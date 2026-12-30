@@ -1,8 +1,8 @@
 #!/bin/sh
-# fg-settle-same.sh <commit>: WINMAC_METALFX_FG_SETTLE here against that commit's: is every made picture the same byte for byte,
+# fg-settle-same.sh <commit>: SVX_METALFX_FG_SETTLE here against that commit's: is every made picture the same byte for byte,
 # and what does each cost. Both encoders and shaders run in one program on the same made-up pictures (1552x970 drawn, 2304x1440
 # out): a street that goes by, turns and stops, a car that stays with the camera and its shadow, one that crosses, wires, poles,
-# smoke, a reflection, a HUD and hard cuts, in HDR10 with the HUD apart, HDR10 and 8 bits. Then WINMAC_METALFX_FG_FLOW_DIV=4:
+# smoke, a reflection, a HUD and hard cuts, in HDR10 with the HUD apart, HDR10 and 8 bits. Then SVX_METALFX_FG_FLOW_DIV=4:
 # how much it differs, and its cost. Fails where the default differs. Apple family 10 only. No Wine, no title files.
 set -eu
 [ $# -ge 1 ] || { echo "usage: $0 <commit to compare with>" >&2; exit 2; }
@@ -252,7 +252,7 @@ int main(int argc, char **argv)
         device = MTLCreateSystemDefaultDevice();
         if (!device || ![device supportsFamily:(MTLGPUFamily)1010]) { puts("fg-settle-same: not Apple family 10, nothing compared"); return 0; }
         for (int i = 1; i + 1 < argc; i += 2, ways++) { // name library
-            if (!strcmp(argv[i], "quarter")) setenv("WINMAC_METALFX_FG_FLOW_DIV", "4", 1); else unsetenv("WINMAC_METALFX_FG_FLOW_DIV");
+            if (!strcmp(argv[i], "quarter")) setenv("SVX_METALFX_FG_FLOW_DIV", "4", 1); else unsetenv("SVX_METALFX_FG_FLOW_DIV");
             void *l = dlopen(argv[i + 1], RTLD_NOW | RTLD_LOCAL);
             if (!l) { fprintf(stderr, "%s\n", dlerror()); return 1; }
             way[ways].name = argv[i];
@@ -333,4 +333,4 @@ lib "$root/new" "$root/new.dylib" -DFLOW_DIV=2
 lib "$root/new" "$root/quarter.dylib" -DFLOW_DIV=4
 # FG_SETTLE_MORE: a file with a function `more` that compares pictures of your own as well (recordings of a game stay out of here).
 clang $flags ${FG_SETTLE_MORE:+-DMORE="\"$FG_SETTLE_MORE\""} "$root/same.m" -o "$root/same"
-WINMAC_METALFX_FG_SETTLE=1 "$root/same" commit "$root/old.dylib" here "$root/new.dylib" quarter "$root/quarter.dylib"
+SVX_METALFX_FG_SETTLE=1 "$root/same" commit "$root/old.dylib" here "$root/new.dylib" quarter "$root/quarter.dylib"

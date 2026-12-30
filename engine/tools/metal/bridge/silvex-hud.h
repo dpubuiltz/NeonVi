@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Silvex's counter: "FG - 40", then the Mac's CPU and GPU, in the system font. SILVEX_HUD=0 keeps WinMac's own.
+// Silvex's counter, one box of two lines in the system font: "Silvex FPS - 40", then "CPU - 14% GPU - 24%". SILVEX_HUD=0 keeps WinMac's own.
 // The glyphs are drawn once with AppKit and compiled into the program as 4-bit coverage, so the counter needs no
 // texture, and a made frame can repeat it with nothing but the uniform. Lengths are half-points: the pixels of a
 // Retina display. In a row's text a set top bit is a quiet label, and '_' is a gap as wide as a digit.
 #import <IOKit/IOKitLib.h>
 #include "silvex-live.h"
 #include "silvex-delay.h"
-#define SX_SET " _0123456789%:-SilvexFGPCUhadrstfRwWmoMyHcnguLD@z"
+#define SX_SET " _0123456789%:-SilvexFGPCUhadrstfRwWmoMyHcnguL"
 enum { SX_BIG = 46, SX_SMALL = 30, SX_PAD = 24, SX_ROW0 = 56, SX_ROW1 = 40 };
+#define SX_MARK 0.75f // the name's size beside the figures'
 static float sx_advance[2][sizeof(SX_SET)];
 
-// SILVEX_HUD_LABEL=1: the name in the left corner, whatever counter is chosen. Silvex's figures are on the right, as Apple's.
+// SILVEX_HUD_LABEL=1: the name in the left corner while another counter, or none, is chosen. Silvex's own has it in its first line. The right
+// corner stays free. SILVEX_HUD_OPACITY=1 to 100, or `hud=` in SILVEX_LIVE during play: how strongly both are drawn.
 static int silvex_hud_label(void)
 {
     static int on = -1;
@@ -25,18 +27,17 @@ static int silvex_hud_on(void)
 }
 
 static NSString *const SX_SOURCE = @
-    "#ifndef WINMAC_OUT_COLOUR\n"
+    "#ifndef SVX_OUT_COLOUR\n"
     "#define out_colour(c) (c)\n"
     "#endif\n"
     "struct V { float4 position [[position]]; float2 uv; uint name [[flat]]; };\n"
-    "struct Hud { float4 rect, inv_target, color; uint count0, fps_chars, count1, count2, count3, bar_on; float bar_frac, bar_w; uchar chars[128]; float2 mark_size; float mark_scale; uint mark0, mark1, pad[3]; uchar mark[64]; };\n"
+    "struct Hud { float4 rect, inv_target, color; uint count0, fps_chars, count1, count2, count3, bar_on; float bar_frac, bar_w; uchar chars[128]; float2 mark_size; float mark_scale; uint mark0, mark1; float opacity; uint pad[2]; uchar mark[64]; };\n"
     "vertex V sx_vertex(uint id [[vertex_id]], constant Hud &h [[buffer(0)]]) {\n"
     "    bool name = id >= 6; id %= 6;\n"
     "    float2 k = float2(id == 1 || id == 3 || id == 4, id == 2 || id == 4 || id == 5), size = name ? h.mark_size : h.rect.zw;\n"
-    // The figures are as far from the right edge as the name is from the left one.
     "    float scale = name ? h.mark_scale : h.inv_target.w;\n"
-    "    float2 px = h.rect.xy * h.inv_target.w + k * size * scale;\n"
-    "    if (!name) px.x += 1 / h.inv_target.x - size.x * scale - 2 * h.rect.x * h.inv_target.w;\n"
+    // The name is as far from the top as from the left; rect.y is where the figures start.
+    "    float2 px = (name ? h.rect.xx : h.rect.xy) * h.inv_target.w + k * size * scale;\n"
     "    V o; o.position = float4(px.x * h.inv_target.x * 2 - 1, 1 - px.y * h.inv_target.y * 2, 0, 1); o.uv = k * size; o.name = name; return o;\n"
     "}\n"
     "static inline float texel(uint size, uint glyph, int2 p) {\n"
@@ -71,7 +72,7 @@ static NSString *const SX_SOURCE = @
     "            at.x -= w;\n"
     "        }\n"
     "    }\n"
-    "    return float4(out_colour(c.rgb), c.a * inside);\n"
+    "    return float4(out_colour(c.rgb), c.a * inside * h.opacity);\n"
     "}\n";
 
 // The glyphs of both sizes as Metal source.
@@ -129,7 +130,7 @@ static id<MTLRenderPipelineState> silvex_hud_pipeline(MTLRenderPipelineDescripto
     d.vertexFunction = [library newFunctionWithName:@"sx_vertex"];
     d.fragmentFunction = [library newFunctionWithName:@"sx_fragment"];
     id<MTLRenderPipelineState> made = d.vertexFunction && d.fragmentFunction ? [device newRenderPipelineStateWithDescriptor:d error:&e] : nil;
-    if (!made) fprintf(stderr, "winmac_metal: Silvex counter unavailable: %s\n", e.localizedDescription.UTF8String ?: "no font");
+    if (!made) fprintf(stderr, "silvex_metal: Silvex counter unavailable: %s\n", e.localizedDescription.UTF8String ?: "no font");
     return made;
 }
 
@@ -171,66 +172,43 @@ static float sx_put_in(uint8_t *chars, int row, uint32_t *n, const char *text, i
 static float sx_put(struct fps_hud_uniform *hud, int row, uint32_t *n, const char *text, int quiet) { return sx_put_in(hud->chars, row, n, text, quiet); }
 
 // `real`: frames the title rendered a second, `shown`: those and the made ones, below 0 when none are being made.
-static void silvex_fill_hud(struct fps_hud_uniform *hud, double real, double shown, double cpu, unsigned long long shaders)
+static void silvex_fill_hud(struct fps_hud_uniform *hud, double real, double shown, double cpu)
 {
     char text[32];
     memset(hud, 0, sizeof *hud);
-    // WINMAC_METAL_HUD_SCALE=1 to 6, as for WinMac's counter: 2 is its normal size.
+    // SVX_METAL_HUD_SCALE=1 to 6, as for WinMac's counter: 2 is its normal size.
     static float scale;
-    if (!scale) { const char *e = getenv("WINMAC_METAL_HUD_SCALE"); int v = e ? atoi(e) : 0; scale = v >= 1 && v <= 6 ? (float)v / 2 : 1; }
+    if (!scale) { const char *e = getenv("SVX_METAL_HUD_SCALE"); int v = e ? atoi(e) : 0; scale = v >= 1 && v <= 6 ? (float)v / 2 : 1; }
     hud->rect[0] = hud->rect[1] = 24;
     hud->inv_target[2] = 2;
     hud->inv_target[3] = scale;
-    if (silvex_hud_label()) {
-        float a = sx_put_in(hud->mark, 0, &hud->mark0, "Silvex Launcher", 0), b = sx_put_in(hud->mark, 1, &hud->mark1, "Dev - @zidhuxd", 1);
-        hud->mark_size[0] = ceilf(MAX(a, b)) + 2 * SX_PAD;
-        hud->mark_size[1] = 32 + SX_ROW0 + SX_ROW1;
-        hud->mark_scale = scale * 0.75f;
+    silvex_live_watch();
+    static float started;
+    if (!started) { const char *e = getenv("SILVEX_HUD_OPACITY"); int v = e ? atoi(e) : 0; started = v >= 1 && v <= 100 ? (float)v / 100 : 1; }
+    int live = atomic_load(&silvex_live_hud);
+    hud->opacity = live ? (float)live / 100 : started;
+    if (silvex_hud_label() && !fps_overlay_enabled()) {
+        float w = sx_put_in(hud->mark, 0, &hud->mark0, "Silvex Launcher", 0);
+        hud->mark_size[0] = ceilf(w) + 2 * SX_PAD;
+        hud->mark_size[1] = 32 + SX_ROW0;
+        hud->mark_scale = scale * SX_MARK;
     }
     if (!fps_overlay_enabled()) return; // the figures' rectangle stays empty
     sx_watch_gpu();
     int made = shown >= 0;
     double rate = made ? shown : real;
-    float w0 = sx_put(hud, 0, &hud->count0, made ? "FG - " : "FPS - ", 1);
+    float w0 = sx_put(hud, 0, &hud->count0, "Silvex FPS - ", 1);
     if (rate >= 0) snprintf(text, sizeof text, "%d", (int)lround(MIN(rate, 999))); else snprintf(text, sizeof text, "--");
     w0 += sx_put(hud, 0, &hud->count0, text, 0);
     float w1 = 0;
     for (int i = 0; i < 2; i++) {
         int value = i ? atomic_load(&sx_gpu) : cpu >= 0 ? (int)lround(MIN(cpu, 100)) : -1;
-        w1 += sx_put(hud, 1, &hud->count1, i ? "   GPU " : "CPU ", 1);
+        w1 += sx_put(hud, 1, &hud->count1, i ? "  GPU - " : "CPU - ", 1);
         if (value < 0) snprintf(text, sizeof text, "--"); else snprintf(text, sizeof text, "%d%%%s", value, value < 10 ? "_" : "");
         w1 += sx_put(hud, 1, &hud->count1, text, 0);
     }
-    // What the game itself renders, how many pictures that makes, and the launcher's words (SILVEX_LIVE).
-    silvex_live_watch();
-    int noted = atomic_load(&silvex_live_noted), rows = 1;
-    float w2 = 0, w3 = 0;
-    if (noted || made) {
-        rows++;
-        if (made && real > 0) {
-            w2 = sx_put(hud, 2, &hud->count2, "Real ", 1);
-            snprintf(text, sizeof text, "%d", (int)lround(MIN(real, 999)));
-            w2 += sx_put(hud, 2, &hud->count2, text, 0);
-            snprintf(text, sizeof text, "  %dx  ", (int)lround(MIN(MAX(shown / real, 1), 99)));
-            w2 += sx_put(hud, 2, &hud->count2, text, 1);
-            // From the title's present to the screen (silvex-delay.h): what the made frames cost in response.
-            int delay = atomic_load(&silvex_delay_last);
-            if (delay > 0) {
-                snprintf(text, sizeof text, "%dms  ", MIN(delay, 999));
-                w2 += sx_put(hud, 2, &hud->count2, text, 1);
-            }
-        }
-        if (noted) w2 += sx_put(hud, 2, &hud->count2, silvex_live_notes[noted - 1], 0);
-    }
-    if (shaders) {
-        uint32_t *n = rows == 2 ? &hud->count3 : &hud->count2;
-        w3 = sx_put(hud, rows + 1, n, "Shaders left ", 1);
-        snprintf(text, sizeof text, "%llu", MIN(shaders, 999999ull));
-        w3 += sx_put(hud, rows + 1, n, text, 0);
-        rows++;
-    }
-    hud->rect[2] = ceilf(MAX(MAX(w0, w3), MAX(w1, w2))) + 2 * SX_PAD;
-    hud->rect[3] = 32 + SX_ROW0 + SX_ROW1 * rows;
+    hud->rect[2] = ceilf(MAX(w0, w1)) + 2 * SX_PAD;
+    hud->rect[3] = 32 + SX_ROW0 + SX_ROW1;
     // Made frames in Silvex's light blue; the title's own rate in white.
     hud->color[0] = made ? 0.62f : 0.96f; hud->color[1] = made ? 0.70f : 0.95f; hud->color[2] = made ? 1.0f : 0.92f; hud->color[3] = 1;
 }

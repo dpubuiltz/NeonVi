@@ -1,4 +1,4 @@
-// `WINMAC_WIRE_OVERLAY` (crates/winmac-gpu/src/metal/wire_overlay.rs): overhead wires drawn again at output
+// `SVX_WIRE_OVERLAY` (crates/silvex-gpu/src/metal/wire_overlay.rs): overhead wires drawn again at output
 // resolution. Adapted from earlier GPL-3.0-or-later projects (see NOTICE).
 //
 // make_graphics with kind flag WIRE_OVERLAY builds the title's vertex or mesh program with the coverage
@@ -20,7 +20,7 @@ static const char *WIRE_OVERLAY_SOURCE =
     "struct WireIn { float4 pos [[position]]; float4 tex0 [[user(texcoord0), function_constant(has_opacity)]]; };\n"
     "struct WireArgs { float near_z; float fade; float weight; float opacity; uint flags; uint pad[3]; };\n"
     "struct WireOut { half4 coverage [[color(0)]]; float depth [[color(1)]]; };\n"
-    "fragment WireOut winmac_wire_overlay(WireIn in [[stage_in]], constant WireArgs &a [[buffer(2)]]) {\n"
+    "fragment WireOut silvex_wire_overlay(WireIn in [[stage_in]], constant WireArgs &a [[buffer(2)]]) {\n"
     "    float z = in.pos.z;\n"
     "    float w = a.weight;\n"
     "    if (a.fade > 0.0f && z > 0.0f) w *= saturate((a.fade - a.near_z / z) / (0.5f * a.fade));\n"
@@ -43,25 +43,12 @@ static id<MTLFunction> wire_overlay_fragment(int opacity, char *err, size_t errl
             bool on = i != 0;
             MTLFunctionConstantValues *v = [MTLFunctionConstantValues new];
             [v setConstantValue:&on type:MTLDataTypeBool atIndex:0];
-            fns[i] = [lib newFunctionWithName:@"winmac_wire_overlay" constantValues:v error:&e];
+            fns[i] = [lib newFunctionWithName:@"silvex_wire_overlay" constantValues:v error:&e];
             if (!fns[i]) snprintf(why, sizeof(why), "wire overlay fragment: %s", e.localizedDescription.UTF8String ?: "no function");
         }
     });
     if (!fns[opacity]) snprintf(err, errlen, "%s", why);
     return fns[opacity];
-}
-
-static void wire_overlay_target(MTLRenderPipelineColorAttachmentDescriptor *c, u64 color, u64 blend)
-{
-    c.pixelFormat = (MTLPixelFormat)color;
-    c.blendingEnabled = blend & 1;
-    c.sourceRGBBlendFactor = (MTLBlendFactor)(blend >> 1 & 31);
-    c.destinationRGBBlendFactor = (MTLBlendFactor)(blend >> 6 & 31);
-    c.rgbBlendOperation = (MTLBlendOperation)(blend >> 11 & 7);
-    c.sourceAlphaBlendFactor = (MTLBlendFactor)(blend >> 14 & 31);
-    c.destinationAlphaBlendFactor = (MTLBlendFactor)(blend >> 19 & 31);
-    c.alphaBlendOperation = (MTLBlendOperation)(blend >> 24 & 7);
-    c.writeMask = (MTLColorWriteMask)(blend >> 27 & 15);
 }
 
 // The overlay's render pipeline: `first` (a vertex program, or a mesh program when `mesh`) with the coverage
@@ -76,7 +63,16 @@ static id<MTLRenderPipelineState> wire_overlay_pipeline_of(id<MTLFunction> first
     NSError *e = nil;
     id<MTLRenderPipelineState> pipeline = nil;
     void (^target)(MTLRenderPipelineColorAttachmentDescriptor *, int) = ^(MTLRenderPipelineColorAttachmentDescriptor *c, int i) {
-        wire_overlay_target(c, colors[i], blends[i]);
+        u64 blend = blends[i];
+        c.pixelFormat = (MTLPixelFormat)colors[i];
+        c.blendingEnabled = blend & 1;
+        c.sourceRGBBlendFactor = (MTLBlendFactor)(blend >> 1 & 31);
+        c.destinationRGBBlendFactor = (MTLBlendFactor)(blend >> 6 & 31);
+        c.rgbBlendOperation = (MTLBlendOperation)(blend >> 11 & 7);
+        c.sourceAlphaBlendFactor = (MTLBlendFactor)(blend >> 14 & 31);
+        c.destinationAlphaBlendFactor = (MTLBlendFactor)(blend >> 19 & 31);
+        c.alphaBlendOperation = (MTLBlendOperation)(blend >> 24 & 7);
+        c.writeMask = (MTLColorWriteMask)(blend >> 27 & 15);
     };
     if (!mesh) {
         MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
@@ -105,15 +101,13 @@ static id<MTLRenderPipelineState> wire_overlay_pipeline_of(id<MTLFunction> first
     return pipeline;
 }
 
-// `opacity`: whether it reads the title's opacity.
 static id<MTLRenderPipelineState> wire_overlay_pipeline(id<MTLFunction> first, int mesh, u64 topology,
                                                         const u64 threads[3], const u64 colors[2], const u64 blends[2],
-                                                        char *err, size_t errlen, int *opacity)
+                                                        char *err, size_t errlen)
 {
     id<MTLRenderPipelineState> p = wire_overlay_pipeline_of(first, 1, mesh, topology, threads, colors, blends, err, errlen);
-    *opacity = p != nil;
     if (p) return p;
-    fprintf(stderr, "winmac_metal: wire overlay without the title's opacity: %.200s\n", err);
+    fprintf(stderr, "silvex_metal: wire overlay without the title's opacity: %.200s\n", err);
     p = wire_overlay_pipeline_of(first, 0, mesh, topology, threads, colors, blends, err, errlen);
     if (p) err[0] = 0;
     return p;
@@ -254,11 +248,11 @@ static struct wire_resolve_params wire_resolve_args(const u64 *o)
     memcpy(wp.color, &o[5], 16);
     memcpy(wp.shift, &o[7], 16);
     memcpy(wp.look, &o[10], 8);
-    // `WINMAC_WIRE_OVERLAY_DARK=<0..1>` (0.2): a wire is at most this part as bright as what is behind it. The wire colour alone is
+    // `SVX_WIRE_OVERLAY_DARK=<0..1>` (0.2): a wire is at most this part as bright as what is behind it. The wire colour alone is
     // no darker than a sky at dawn or by night, and the wires were gone there. 0: the wire colour alone, as before.
     static float dark = -1.0f;
     if (dark < 0.0f) {
-        const char *e = getenv("WINMAC_WIRE_OVERLAY_DARK");
+        const char *e = getenv("SVX_WIRE_OVERLAY_DARK");
         float v = e && e[0] ? strtof(e, NULL) : 0.2f;
         dark = v >= 0.0f && v <= 1.0f ? v : 0.2f;
     }
@@ -288,7 +282,7 @@ static id<MTLComputePipelineState> over_pipeline(int rain, int packed)
         for (int i = 0; i < 4; i++) {
             id<MTLFunction> f = [lib newFunctionWithName:names[i]];
             if (f) pipelines[i] = [device newComputePipelineStateWithFunction:f error:&e];
-            if (!pipelines[i]) fprintf(stderr, "winmac_metal: wire overlay resolve (%s): %s\n",
+            if (!pipelines[i]) fprintf(stderr, "silvex_metal: wire overlay resolve (%s): %s\n",
                 names[i].UTF8String, e.localizedDescription.UTF8String ?: "?");
         }
     });

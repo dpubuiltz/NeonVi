@@ -26,18 +26,18 @@ enum hdr_option_id {
 
 // A number outside `least` to `most` is held to them. `unset`: the value with nothing asked.
 static const struct { const char *name; float least, most, unset; } hdr_options[HDR_OPTIONS] = {
-    [HDR_CAP] = { "WINMAC_HDR_CAP", 0, 1, 0 },
-    [HDR_TONE] = { "WINMAC_HDR_TONE_MAP", 0, 1, 0 },
-    [HDR_HUD] = { "WINMAC_HDR_HUD", 40, 500, 0 },
-    [HDR_TITLE_WHITE] = { "WINMAC_HDR_TITLE_WHITE", 100, 1000, 300 },
-    [HDR_PEAK] = { "WINMAC_HDR_PEAK", 200, 10000, 0 },
-    [HDR_WHITE] = { "WINMAC_HDR_SCENE_WHITE", 80, 500, 0 },
-    [HDR_BLACK] = { "WINMAC_HDR_BLACK", 0, 1, 0 },
-    [HDR_SATURATION] = { "WINMAC_HDR_SATURATION", 0, 200, 100 },
-    [HDR_PRESET] = { "WINMAC_HDR_PRESET", 0, 3, 0 },
-    [HDR_SPLIT] = { "WINMAC_HDR_SPLIT", 0, 1, 0 },
-    [HDR_SHADOWS] = { "WINMAC_HDR_SHADOWS", 0, 4, 0 },
-    [HDR_OUTPUT] = { "WINMAC_HDR", 0, 1, 0 },
+    [HDR_CAP] = { "SVX_HDR_CAP", 0, 1, 0 },
+    [HDR_TONE] = { "SVX_HDR_TONE_MAP", 0, 1, 0 },
+    [HDR_HUD] = { "SVX_HDR_HUD", 40, 500, 0 },
+    [HDR_TITLE_WHITE] = { "SVX_HDR_TITLE_WHITE", 100, 1000, 300 },
+    [HDR_PEAK] = { "SVX_HDR_PEAK", 200, 10000, 0 },
+    [HDR_WHITE] = { "SVX_HDR_SCENE_WHITE", 80, 500, 0 },
+    [HDR_BLACK] = { "SVX_HDR_BLACK", 0, 1, 0 },
+    [HDR_SATURATION] = { "SVX_HDR_SATURATION", 0, 200, 100 },
+    [HDR_PRESET] = { "SVX_HDR_PRESET", 0, 3, 0 },
+    [HDR_SPLIT] = { "SVX_HDR_SPLIT", 0, 1, 0 },
+    [HDR_SHADOWS] = { "SVX_HDR_SHADOWS", 0, 4, 0 },
+    [HDR_OUTPUT] = { "SVX_HDR", 0, 1, 0 },
 };
 
 // The number `text` asks for option `o`. NAN: none, or not one.
@@ -76,12 +76,12 @@ static float hdr_preset(int p, enum hdr_option_id o)
 // What the settings menu asks while the title runs, in thousandths and one more; 0: nothing, as the environment says.
 static _Atomic uint32_t hdr_menu[HDR_OPTIONS];
 
-// Whether HDR10 output is asked for: by the settings menu, else by `WINMAC_HDR` (any value but 0). The title takes HDR or SDR
+// Whether HDR10 output is asked for: by the settings menu, else by `SVX_HDR` (any value but 0). The title takes HDR or SDR
 // once, when its graphics start, so hdr_headroom asks this once.
 static int hdr_asked(void)
 {
     uint32_t menu = atomic_load_explicit(&hdr_menu[HDR_OUTPUT], memory_order_relaxed);
-    const char *e = getenv("WINMAC_HDR");
+    const char *e = getenv("SVX_HDR");
     return menu ? menu > 1 : e && strcmp(e, "0");
 }
 
@@ -127,7 +127,7 @@ struct hdr_picture {
     float black;      // the darkest the screen shows
     float saturation; // 1: as it is
     float split;      // 1: the left half as it is
-    float hud;        // the white of a HUD plane of its own, in place of WINMAC_HDR_PAPER_WHITE; 0: that
+    float hud;        // the white of a HUD plane of its own, in place of SVX_HDR_PAPER_WHITE; 0: that
     float shadows;    // light far under 2 % of SDR white is shown at up to 1 + this many times
 };
 

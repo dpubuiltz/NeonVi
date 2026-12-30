@@ -2,11 +2,11 @@
 import SwiftUI
 
 @main
-struct WinMacApp: App {
+struct SilvexApp: App {
     @StateObject private var session = Session()
     @StateObject private var updater = Updater()
     var body: some Scene {
-        Window("WinMac", id: "main") {
+        Window("Silvex", id: "main") {
             Launcher(s: session, updater: updater)
                 .onAppear { if !session.profile.isolated { updater.check() } }
                 .frame(minWidth: 1000, minHeight: 640)
@@ -21,7 +21,7 @@ struct WinMacApp: App {
             CommandGroup(after: .appInfo) {
                 Button(updater.checking ? "Checking for Updates…" : "Check for Updates…") {
                     updater.check(manual: true)
-                    NSApp.windows.first { $0.title == "WinMac" }?.makeKeyAndOrderFront(nil)
+                    NSApp.windows.first { $0.title == "Silvex" }?.makeKeyAndOrderFront(nil)
                 }.disabled(updater.checking || updater.installing)
             }
         }
@@ -87,10 +87,10 @@ struct Launcher: View {
             firstVisit = false
         }
         .disabled(updater.installing)
-        .alert("WinMac Updates", isPresented: Binding(get: { updater.notice != nil }, set: { if !$0 { updater.notice = nil } })) {
+        .alert("Silvex Updates", isPresented: Binding(get: { updater.notice != nil }, set: { if !$0 { updater.notice = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(updater.notice ?? "") }
-        .alert("WinMac", isPresented: Binding(get: { s.error != nil }, set: { if !$0 { s.error = nil } })) {
+        .alert("Silvex", isPresented: Binding(get: { s.error != nil }, set: { if !$0 { s.error = nil } })) {
             Button("View log") { page = .log }
             Button("OK", role: .cancel) {}
         } message: { Text(s.error ?? "") }
@@ -106,7 +106,7 @@ struct Launcher: View {
         List(selection: $page) {
             Section { ForEach(Page.main, id: \.self) { item($0) } }
             Section("This Mac") { ForEach(Page.tools, id: \.self) { item($0) } }
-            Section("WinMac") {
+            Section("Silvex") {
                 link("Community", "person.2", "https://fluxer.gg/z1ZmC3sG")
             }
         }
@@ -156,7 +156,7 @@ struct Launcher: View {
                     ForEach(shown) { opt in
                         if opt.id != shown.first?.id { Divider() }
                         OptionRow(s: s, option: opt).padding(.horizontal, -16)
-                        if opt.id == "WINMAC_KEYMAP" {
+                        if opt.id == "SVX_KEYMAP" {
                             Divider()
                             DualSenseControls(settings: $s.settings, seed: s.profile.seed).padding(.vertical, 10)
                         }
@@ -178,11 +178,11 @@ struct Launcher: View {
             HStack {
                 if updater.installing {
                     ProgressView().controlSize(.small)
-                    Text(release.mirror == nil ? "Installing \(release.tag_name)… Keep WinMac open."
-                         : "Building \(release.tag_name) from the mirror (a few minutes)… Keep WinMac open.")
+                    Text(release.mirror == nil ? "Installing \(release.tag_name)… Keep Silvex open."
+                         : "Building \(release.tag_name) from the mirror (a few minutes)… Keep Silvex open.")
                     Spacer()
                 } else {
-                    Text("WinMac \(release.tag_name) is available.").bold()
+                    Text("Silvex \(release.tag_name) is available.").bold()
                     if release.mirror != nil {
                         Text("From the mirror, as GitHub didn’t answer.").foregroundStyle(.secondary)
                     }
@@ -243,7 +243,7 @@ struct Launcher: View {
                 }
                 Text(s.savesShared
                      ? "Saves, in-game settings and controls, shared by Rosetta 2 and Native ARM64 Wine. Changing the folder copies everything into the new one and leaves the old one as it is; when two copies differ, the newest saves are used and the other copy goes to Backups in the folder."
-                     : "WINMAC_DATA_DIR, WINMAC_SAVES_FOLDER=0 or data_dir in winmac.toml keeps saves elsewhere, so this folder is not used.")
+                     : "SVX_DATA_DIR, SVX_SAVES_FOLDER=0 or data_dir in silvex.toml keeps saves elsewhere, so this folder is not used.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -259,14 +259,14 @@ struct Launcher: View {
                         Button("Show log in Finder") { NSWorkspace.shared.activateFileViewerSelecting([log]) }
                     }
                 }
-                Text(s.settingUp ? "Keep WinMac open during setup. When setup completes, return to Play and choose your game." : "Quit from the game menu or close its window. The latest output appears below.").foregroundStyle(.secondary)
+                Text(s.settingUp ? "Keep Silvex open during setup. When setup completes, return to Play and choose your game." : "Quit from the game menu or close its window. The latest output appears below.").foregroundStyle(.secondary)
                 Text(s.output.isEmpty ? "Waiting for output…" : String(s.output.suffix(1600)))
                     .font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             }
             if s.profile.isolated {
                 Panel { Text("Separate launch profile. Use Play here to keep the wrapper’s Wine environment and permissions.") }
             } else {
-                Heading("Next launch from the WinMac folder")
+                Heading("Next launch from the Silvex folder")
                 Panel {
                     Text(s.settings.command).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
                     Button(copied ? "Copied" : "Copy command") {
@@ -301,7 +301,7 @@ struct Launcher: View {
             }
             Heading("Community")
             Panel {
-                Text("Ask questions, share results and follow development with other players on the WinMac community server on Fluxer.").wraps()
+                Text("Ask questions, share results and follow development with other players on the Silvex community server on Fluxer.").wraps()
                 Link("Join the community on Fluxer", destination: URL(string: "https://fluxer.gg/z1ZmC3sG")!)
             }
         }

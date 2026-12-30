@@ -288,16 +288,16 @@ static NSString *const NATIVE_POSITION_SOURCE =
     @"}\n";
 
 // The two kernels: a tile for each group, and several short tiles in a group. Without either, nil: every geometry
-// is then copied by a dispatch of its own, as before. WINMAC_RT_POS_TILES=0 asks for that.
+// is then copied by a dispatch of its own, as before. SVX_RT_POS_TILES=0 asks for that.
 typedef struct { __unsafe_unretained id<MTLComputePipelineState> plain, packed; } NativePositionPipelines;
 static NativePositionPipelines native_position_pipelines(id<MTLDevice> gpu)
 {
     static dispatch_once_t once;
     static id<MTLComputePipelineState> made[2];
     dispatch_once(&once, ^{
-        const char *enable = getenv("WINMAC_RT_POS_TILES");
+        const char *enable = getenv("SVX_RT_POS_TILES");
         // The kernels count on 32 lanes, and were compared with the one they stand in for on this family only.
-        if ((enable && !strcmp(enable, "0")) || winmac_family(gpu) != 1010 || !gpu.hasUnifiedMemory) return;
+        if ((enable && !strcmp(enable, "0")) || silvex_family(gpu) != 1010 || !gpu.hasUnifiedMemory) return;
         MTLCompileOptions *opts = [MTLCompileOptions new];
         opts.mathMode = MTLMathModeSafe;
         for (int i = 0; i < 2; i++) {
@@ -307,7 +307,7 @@ static NativePositionPipelines native_position_pipelines(id<MTLDevice> gpu)
             id<MTLFunction> fn = [lib newFunctionWithName:i ? @"native_position_packed" : @"native_position_quads"];
             id<MTLComputePipelineState> p = fn ? [gpu newComputePipelineStateWithFunction:fn error:&err] : nil;
             if (p && p.threadExecutionWidth == 32 && p.maxTotalThreadsPerThreadgroup >= NativePosQuadWidth) made[i] = p;
-            else fprintf(stderr, "winmac_metal: ray tracing positions, %s kernel unavailable: %s\n", i ? "packed" : "tile",
+            else fprintf(stderr, "silvex_metal: ray tracing positions, %s kernel unavailable: %s\n", i ? "packed" : "tile",
                          err.localizedDescription.UTF8String ?: "unsupported threadgroup");
             if (!made[0]) return;
         }

@@ -9,11 +9,12 @@ Contains code from WinMac by sahib453 and the WinMac contributors
 https://github.com/sahib453/WinMac
 
 Added by Silvex: tools/metal/bridge/silvex-*.h, still-text.h, fg-multi.h, fg-line.h, present-edge.h, mfx-calm.h and
-ambient-smooth.h, and changes in other files, which the history of this repository shows.
+ambient-smooth.h, and changes in other files. Changed from the original in December 2026.
 
 Added by Texasforever48 (https://github.com/Texasforever48), GPL-3.0-or-later, adapted by Silvex:
 tools/metal/bridge/native-position-tiles.h and native-batch.h, from pull request 10 of
-https://github.com/zidhuship/silvex.
+https://github.com/zidhuship/silvex, native-index-tiles.h from pull request 12, and the repaired checks of pull
+request 13.
 
 WinMac
 Copyright (C) 2026 WinMac contributors
@@ -60,20 +61,20 @@ Parts taken over and changed in December 2026
 ---------------------------------------------
 These come from other GPL-3.0-or-later projects. The copyright of their
 authors is kept; they are not WinMac's own work:
-- crates/winmac-gpu/src/wind_steps.rs, and changes in mac_switches.rs and
+- crates/silvex-gpu/src/wind_steps.rs, and changes in mac_switches.rs and
   pipeline.rs beside it;
 - the FSR 4 preparation in tools/macos/fsr4/build.sh;
-- crates/winmac-shader/src/emit/postfx.rs, crates/winmac-game/src/prompts/font.rs,
-  crates/winmac-hle/src/modules/title_controls.rs and
-  crates/winmac-loader/src/callhook.rs;
-- changes in crates/winmac-shader/src/emit/bitcode.rs and
+- crates/silvex-shader/src/emit/postfx.rs, crates/silvex-game/src/prompts/font.rs,
+  crates/silvex-hle/src/modules/title_controls.rs and
+  crates/silvex-loader/src/callhook.rs;
+- changes in crates/silvex-shader/src/emit/bitcode.rs and
   tools/metal/bridge/memory-writable.h.
 
 Included third-party material
 -----------------------------
-- crates/winmac-shader/src/gfx10/opcodes.rs: opcode table derived from Mesa
+- crates/silvex-shader/src/gfx10/opcodes.rs: opcode table derived from Mesa
   (MIT licence, notice kept in the file).
-- crates/winmac-formats/src/texture.rs: tiling rules derived from AMD addrlib
+- crates/silvex-formats/src/texture.rs: tiling rules derived from AMD addrlib
   (MIT licence, notice kept in the file).
 - tools/metal/fsr4/simd_kernels.metal: the simdgroup kernels of the FSR 4 Metal
   port that tools/macos/fsr4/install.sh downloads, changed for speed (MIT

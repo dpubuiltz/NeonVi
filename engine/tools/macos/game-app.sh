@@ -1,10 +1,10 @@
 #!/bin/sh
-# game-app.sh <wine> <name>: makes (or refreshes) the app that WINMAC_APP=1 runs the title from, and prints the Wine
+# game-app.sh <wine> <name>: makes (or refreshes) the app that SVX_APP=1 runs the title from, and prints the Wine
 # loader to start. The title's process then belongs to an app of its own name, marked as a game. macOS turns Game
 # Mode on for it in full screen, which it does not do for the bare `wine` binary, and the app switcher and permission
 # lists (screen recording, assistive control) treat it as an application.
 #
-# Rosetta Wine: target/<name>.app, with its own bundle identifier (local.winmac.game) and Dock icon. The loader opens
+# Rosetta Wine: target/<name>.app, with its own bundle identifier (local.silvex.game) and Dock icon. The loader opens
 # ntdll.so beside its own path (loader/main.c), and ntdll takes every other path from the folder ntdll.so is in
 # (dlls/ntdll/unix/loader.c, init_paths). So Contents/MacOS holds hard links to everything in lib/wine/x86_64-unix
 # (hard links, not symbolic ones: ntdll resolves its own path, and new processes run the loader beside ntdll),
@@ -20,7 +20,7 @@
 # is not valid is not used. A loader with an Info.plist file (the one fetch-arm64-loader.sh gets, or one signed by
 # build-wine-arm64.sh) cannot be given another: it is started as it is if it names a games category, else refused.
 #
-# The icon is Silvex's, never the game's: the .icns file or image WINMAC_APP_ICON names (an .icns is used as it is, any
+# The icon is Silvex's, never the game's: the .icns file or image SVX_APP_ICON names (an .icns is used as it is, any
 # other image on a rounded tile). It is set as Finder's Get Info window sets one, beside the bundle's Contents, which
 # leaves the signature valid (codesign --verify; only --strict objects to it).
 #
@@ -85,7 +85,7 @@ PLIST
 
 # set_icon <app>: without an image, or if it cannot be read, the app keeps the icon it has.
 set_icon() {
-    image=${WINMAC_APP_ICON:-}
+    image=${SVX_APP_ICON:-}
     [ -n "$image" ] || return 0
     osascript -l JavaScript - "$image" "$1" >/dev/null 2>&1 <<'JS' || echo "game-app.sh: could not use $image as the icon" >&2
 ObjC.import('AppKit')
@@ -150,14 +150,14 @@ link_entries "$prefix/lib" "$app" ''
 link "$prefix/bin" "$app/bin"
 link "$prefix/share" "$app/share"
 icon=
-case "${WINMAC_APP_ICON:-}" in *.icns) app_icns=$WINMAC_APP_ICON ;; *) app_icns= ;; esac
+case "${SVX_APP_ICON:-}" in *.icns) app_icns=$SVX_APP_ICON ;; *) app_icns= ;; esac
 if [ -f "$app_icns" ]; then
     cp "$app_icns" "$app/Contents/Resources/game.icns"
     icon='<key>CFBundleIconFile</key><string>game</string>'
-elif [ -f "$root/WinMac.app/Contents/Resources/WinMac.icns" ]; then
-    cp "$root/WinMac.app/Contents/Resources/WinMac.icns" "$app/Contents/Resources/game.icns"
+elif [ -f "$root/Silvex.app/Contents/Resources/Silvex.icns" ]; then
+    cp "$root/Silvex.app/Contents/Resources/Silvex.icns" "$app/Contents/Resources/game.icns"
     icon='<key>CFBundleIconFile</key><string>game</string>'
 fi
-write_plist "$app/Contents" local.winmac.game "$icon"
+write_plist "$app/Contents" local.silvex.game "$icon"
 set_icon "$app"
 printf '%s\n' "$macos/wine"

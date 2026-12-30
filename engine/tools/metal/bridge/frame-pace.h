@@ -10,7 +10,7 @@ static int pace_on(void)
     static dispatch_once_t once;
     static int enabled;
     dispatch_once(&once, ^{
-        const char *value = getenv("WINMAC_PACE_32");
+        const char *value = getenv("SVX_PACE_32");
         enabled = value && !strcmp(value,"1");
     });
     return enabled;

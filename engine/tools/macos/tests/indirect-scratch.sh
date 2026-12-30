@@ -2,7 +2,7 @@
 # Test the sizing helpers from the bridge without a Metal device or game files.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/winmac-scratch.XXXXXX")"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/silvex-scratch.XXXXXX")"
 trap 'rm -f "$tmp/check.c" "$tmp/check"; rmdir "$tmp"' EXIT
 {
     printf '%s\n' '#include <assert.h>' '#include <stdint.h>' 'typedef uint64_t u64;'

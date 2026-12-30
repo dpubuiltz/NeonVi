@@ -172,11 +172,11 @@ enum ConfigTitle {
 
     static func of(_ switches: [String: String]) -> String {
         func value(_ key: String, _ fallback: String) -> String { switches[key].flatMap { $0.isEmpty ? nil : $0 } ?? fallback }
-        let output = value("WINMAC_OUTPUT", "1920x1080"), mode = value("WINMAC_UPSCALER_MODE", "balanced")
+        let output = value("SVX_OUTPUT", "1920x1080"), mode = value("SVX_UPSCALER_MODE", "balanced")
         var parts = [sizes[output] ?? output.replacingOccurrences(of: "x", with: " × "),
                      mode == "quality" ? "Quality" : ["balanced", "58%"].contains(mode) ? "Balanced" : mode,
                      rays[value("RAYS", "0")] ?? "no rays"]
-        if switches["WINMAC_CONSOLE"] == "series-x" { parts.append("Series X") }
+        if switches["SVX_CONSOLE"] == "series-x" { parts.append("Series X") }
         return parts.joined(separator: ", ")
     }
 }
@@ -240,16 +240,16 @@ enum SwitchLine {
 enum ConfigMapping {
     /// The player's own controls: a shared config neither carries nor changes them.
     static let personal: Set<String> = Set(inputOptions.map(\.id)).union(PadOptions.keys)
-        .union(["WINMAC_DUALSENSE_SWIPES", "WINMAC_MOUSE_PAD", "WINMAC_STEER_RAMP"])
+        .union(["SVX_DUALSENSE_SWIPES", "SVX_MOUSE_PAD", "SVX_STEER_RAMP"])
 
     /// Switches that describe one machine's install or session, or that the launcher adds by itself.
     static let machine: Set<String> = [
-        "WINMAC_TITLE_PROFILE", "WINMAC_GAME_DIR", "WINMAC_WINE_ARM64", "WINMAC_ARM64_TRANSLATOR",
-        "WINMAC_METAL_HITCH_MS", "WINMAC_GPU", "RAYS_PLUS", "BRIDGE_DIR", runtimeKey,
+        "SVX_TITLE_PROFILE", "SVX_GAME_DIR", "SVX_WINE_ARM64", "SVX_ARM64_TRANSLATOR",
+        "SVX_METAL_HITCH_MS", "SVX_GPU", "RAYS_PLUS", "BRIDGE_DIR", runtimeKey,
     ]
 
     /// The Wine runtime choice (Rosetta or native ARM64) depends on what this Mac has installed: kept on apply.
-    static let runtimeKey = "WINMAC_WINE_RUNTIME"
+    static let runtimeKey = "SVX_WINE_RUNTIME"
 
     static func shareable(_ key: String) -> Bool {
         !personal.contains(key) && !machine.contains(key) && validKeyForSharing(key)
@@ -272,9 +272,9 @@ enum ConfigMapping {
         out.extra = current.extra.filter { personal.contains($0.key) }
         var rest = switches.filter { shareable($0.key) }
 
-        // The launcher runs FSR 4 through the temporal path: WINMAC_FSR4 and its mode become one Upscaler choice.
-        let fsr = rest.removeValue(forKey: "WINMAC_FSR4")
-        let mode = rest.removeValue(forKey: "WINMAC_FSR4_MODE")
+        // The launcher runs FSR 4 through the temporal path: SVX_FSR4 and its mode become one Upscaler choice.
+        let fsr = rest.removeValue(forKey: "SVX_FSR4")
+        let mode = rest.removeValue(forKey: "SVX_FSR4_MODE")
         let path = rest.removeValue(forKey: upscaler.id)
         let known = Set(upscaler.choices.map(\.0))
         if let fsr, fsr != "0" {
@@ -441,8 +441,8 @@ struct CommunityError: LocalizedError {
 }
 
 struct CommunityClient {
-    static let defaultBase = URL(string: "https://winmac.sahib.win")!
-    var base: URL = ProcessInfo.processInfo.environment["WINMAC_COMMUNITY_URL"].flatMap(URL.init(string:)) ?? defaultBase
+    static let defaultBase = URL(string: "https://silvex.sahib.win")!
+    var base: URL = ProcessInfo.processInfo.environment["SVX_COMMUNITY_URL"].flatMap(URL.init(string:)) ?? defaultBase
     var defaults: UserDefaults = .standard
     var session: URLSession = .shared
 
@@ -461,8 +461,8 @@ struct CommunityClient {
         var r = URLRequest(url: components.url!, timeoutInterval: 12)
         r.httpMethod = method
         r.cachePolicy = .reloadIgnoringLocalCacheData
-        r.setValue(installID, forHTTPHeaderField: "X-WinMac-Install")
-        r.setValue("WinMac-launcher", forHTTPHeaderField: "User-Agent")
+        r.setValue(installID, forHTTPHeaderField: "X-Silvex-Install")
+        r.setValue("Silvex-launcher", forHTTPHeaderField: "User-Agent")
         if let body {
             r.httpBody = body
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -558,46 +558,46 @@ let builtinConfigs: [CommunityConfig] = [
         id: "c_m5prorays1", name: "1080p Balanced, FSR 4 Lite, hardware rays", author: "sahib453 (maintainer)",
         note: "The maintainer’s test setup: 1920 × 1080 output, Balanced render scale (58%), FSR 4 Lite upscaling and hardware rays. Measured with frame generation off, then on.",
         hardware: .init(chip: "M5 Pro", family: 10, ramGB: 24, macos: "27.2"),
-        switches: ["RAYS": "1", "WINMAC_FIDELITYFX_METALFX": "temporal", "WINMAC_FSR4": "412", "WINMAC_FSR4_MODE": "lite",
-                   "WINMAC_OUTPUT": "1920x1080", "WINMAC_UPSCALER_MODE": "balanced"],
+        switches: ["RAYS": "1", "SVX_FIDELITYFX_METALFX": "temporal", "SVX_FSR4": "412", "SVX_FSR4_MODE": "lite",
+                   "SVX_OUTPUT": "1920x1080", "SVX_UPSCALER_MODE": "balanced"],
         verified: true),
     CommunityConfig(
         id: "c_m1max32bal", name: "Balanced 1080p, no rays", author: "Community (PR #390)",
         note: "Measured on an M1 Max with 32 GB. Fill lighting (RAYS=0), FSR 4 Lite temporal upscaling at 1920 × 1080, frame generation off.",
         hardware: .init(chip: "M1 Max", family: 7, ramGB: 32),
         switches: SwitchLine.parse("""
-            RAYS='0' WINMAC_APU_ASYNC='1' WINMAC_AUDIO_CUSHION_MS='20' WINMAC_AUDIO_DIAG='0' WINMAC_AUDIO_PRIORITY='1'
-            WINMAC_AUDIO_STEADY='1' WINMAC_CROWD_DENSITY='0.2' WINMAC_DEPTH_OF_FIELD='0' WINMAC_DRAW_SCALE='0.5'
-            WINMAC_DSP_ASYNC='1' WINMAC_DSTORAGE_MEMCACHE='1' WINMAC_DSTORAGE_MEMCACHE_CHECK='1'
-            WINMAC_DSTORAGE_MEMCACHE_MB='256' WINMAC_DSTORAGE_MEMCACHE_ZLIB='1' WINMAC_DSTORAGE_MEMCACHE_ZLIB_MB='128'
-            WINMAC_DSTORAGE_ZLIB='1' WINMAC_FIDELITYFX_METALFX='temporal' WINMAC_FSR4='412' WINMAC_FSR4_MODE='lite'
-            WINMAC_GPU='metal' WINMAC_LOW_LATENCY='on' WINMAC_METALFX_FG_CLEAN='0' WINMAC_METALFX_FG_SPACING='2'
-            WINMAC_METALFX_SHARPNESS='0' WINMAC_METAL_F16_RNE='1' WINMAC_METAL_FPS_OVERLAY='1'
-            WINMAC_METAL_INIT_PROBE_RAYS='0' WINMAC_METAL_NO_APP_NAP='1' WINMAC_METAL_SINGLE_CLAMP='1'
-            WINMAC_METAL_TEX_MIP_DROP='1' WINMAC_NO_HANG_WATCHDOG='1' WINMAC_OUTPUT='1920x1080'
-            WINMAC_PREWARM_PIPELINES='0' WINMAC_SHADOW_26='1' WINMAC_SPATIAL_QUEUE='0' WINMAC_TRAFFIC_DENSITY='0.2'
-            WINMAC_UPSCALER_MODE='55%' WINMAC_WAIT_FOR_CULL='0'
+            RAYS='0' SVX_APU_ASYNC='1' SILVEX_AUDIO_CUSHION_MS='20' SILVEX_AUDIO_DIAG='0' SVX_AUDIO_PRIORITY='1'
+            SVX_AUDIO_STEADY='1' SVX_CROWD_DENSITY='0.2' SVX_DEPTH_OF_FIELD='0' SVX_DRAW_SCALE='0.5'
+            SVX_DSP_ASYNC='1' SVX_DSTORAGE_MEMCACHE='1' SVX_DSTORAGE_MEMCACHE_CHECK='1'
+            SVX_DSTORAGE_MEMCACHE_MB='256' SVX_DSTORAGE_MEMCACHE_ZLIB='1' SVX_DSTORAGE_MEMCACHE_ZLIB_MB='128'
+            SVX_DSTORAGE_ZLIB='1' SVX_FIDELITYFX_METALFX='temporal' SVX_FSR4='412' SVX_FSR4_MODE='lite'
+            SVX_GPU='metal' SVX_LOW_LATENCY='on' SVX_METALFX_FG_CLEAN='0' SVX_METALFX_FG_SPACING='2'
+            SVX_METALFX_SHARPNESS='0' SVX_METAL_F16_RNE='1' SVX_METAL_FPS_OVERLAY='1'
+            SVX_METAL_INIT_PROBE_RAYS='0' SVX_METAL_NO_APP_NAP='1' SVX_METAL_SINGLE_CLAMP='1'
+            SVX_METAL_TEX_MIP_DROP='1' SVX_NO_HANG_WATCHDOG='1' SVX_OUTPUT='1920x1080'
+            SVX_PREWARM_PIPELINES='0' SVX_SHADOW_26='1' SVX_SPATIAL_QUEUE='0' SVX_TRAFFIC_DENSITY='0.2'
+            SVX_UPSCALER_MODE='55%' SVX_WAIT_FOR_CULL='0'
             """)),
     CommunityConfig(
         id: "c_16gb1080bl", name: "1080p Balanced", author: "Community (PR #390)",
         note: "16 GB base set. Keeps the shader cache, FG_PROJECT=1 and the QOL defaults: 1080p output with balanced upscaling and FSR 4 off.",
         hardware: .init(ramGB: 16),
         switches: SwitchLine.parse("""
-            RAYS='0' WINMAC_AUDIO_CUSHION_MS='20' WINMAC_CROWD_DENSITY='0.2' WINMAC_DEPTH_OF_FIELD='0'
-            WINMAC_DRAW_SCALE='0.5' WINMAC_DSTORAGE_BATCH='1' WINMAC_FSR4='0' WINMAC_METALFX_SHARPNESS='0'
-            WINMAC_METAL_F16_RNE='1' WINMAC_METAL_GOVERNOR='0' WINMAC_METAL_RETINA='0' WINMAC_METAL_SINGLE_CLAMP='1'
-            WINMAC_METAL_TEX_MIP_DROP='1' WINMAC_SET='16gb' WINMAC_SHADOW_26='1' WINMAC_TRAFFIC_DENSITY='0.2'
-            WINMAC_UPSCALER_MODE='balanced'
+            RAYS='0' SILVEX_AUDIO_CUSHION_MS='20' SVX_CROWD_DENSITY='0.2' SVX_DEPTH_OF_FIELD='0'
+            SVX_DRAW_SCALE='0.5' SVX_DSTORAGE_BATCH='1' SVX_FSR4='0' SVX_METALFX_SHARPNESS='0'
+            SVX_METAL_F16_RNE='1' SVX_METAL_GOVERNOR='0' SVX_METAL_RETINA='0' SVX_METAL_SINGLE_CLAMP='1'
+            SVX_METAL_TEX_MIP_DROP='1' SVX_SET='16gb' SVX_SHADOW_26='1' SVX_TRAFFIC_DENSITY='0.2'
+            SVX_UPSCALER_MODE='balanced'
             """)),
     CommunityConfig(
         id: "c_16gb720fps", name: "720p Max FPS", author: "Community (PR #390)",
         note: "16 GB base set. 720p output with quality upscaling and frame-generation projection off for the biggest GPU and heat drop on a 10-core fanless Air.",
         hardware: .init(ramGB: 16),
         switches: SwitchLine.parse("""
-            RAYS='0' WINMAC_AUDIO_CUSHION_MS='20' WINMAC_CROWD_DENSITY='0.2' WINMAC_DEPTH_OF_FIELD='0'
-            WINMAC_DRAW_SCALE='0.5' WINMAC_DSTORAGE_BATCH='1' WINMAC_FSR4='0' WINMAC_METALFX_FG_PROJECT='0'
-            WINMAC_METALFX_SHARPNESS='0' WINMAC_METAL_F16_RNE='1' WINMAC_METAL_GOVERNOR='0' WINMAC_METAL_RETINA='0'
-            WINMAC_METAL_SINGLE_CLAMP='1' WINMAC_METAL_TEX_MIP_DROP='1' WINMAC_OUTPUT='1280x720' WINMAC_SET='16gb'
-            WINMAC_SHADOW_26='1' WINMAC_TRAFFIC_DENSITY='0.2' WINMAC_UPSCALER_MODE='quality'
+            RAYS='0' SILVEX_AUDIO_CUSHION_MS='20' SVX_CROWD_DENSITY='0.2' SVX_DEPTH_OF_FIELD='0'
+            SVX_DRAW_SCALE='0.5' SVX_DSTORAGE_BATCH='1' SVX_FSR4='0' SVX_METALFX_FG_PROJECT='0'
+            SVX_METALFX_SHARPNESS='0' SVX_METAL_F16_RNE='1' SVX_METAL_GOVERNOR='0' SVX_METAL_RETINA='0'
+            SVX_METAL_SINGLE_CLAMP='1' SVX_METAL_TEX_MIP_DROP='1' SVX_OUTPUT='1280x720' SVX_SET='16gb'
+            SVX_SHADOW_26='1' SVX_TRAFFIC_DENSITY='0.2' SVX_UPSCALER_MODE='quality'
             """)),
 ]

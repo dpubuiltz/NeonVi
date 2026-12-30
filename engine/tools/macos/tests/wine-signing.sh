@@ -2,7 +2,7 @@
 # Exercise the launcher's signature checks without running Wine or Cargo.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
-fixture="$(mktemp -d "${TMPDIR:-/tmp}/winmac-signing.XXXXXX")"
+fixture="$(mktemp -d "${TMPDIR:-/tmp}/silvex-signing.XXXXXX")"
 trap 'rm -rf "$fixture"' EXIT
 prefix="$fixture/target/wine-cx"
 loader="$prefix/lib/wine/x86_64-unix"
@@ -10,7 +10,7 @@ mkdir -p "$fixture/tools/macos" "$fixture/bin" "$prefix/bin" "$loader" \
     "$prefix/lib/external/D3DMetal.framework"
 
 # Keep the fixture's Cargo shim ahead of the system tools.
-sed '/^export PATH=.*rustup\/bin:/d' "$root/tools/macos/winmac.sh" > "$fixture/tools/macos/winmac.sh"
+sed '/^export PATH=.*rustup\/bin:/d' "$root/tools/macos/silvex.sh" > "$fixture/tools/macos/silvex.sh"
 printf '#!/bin/sh\nexit 0\n' > "$prefix/bin/wine"
 touch "$loader/wine" "$loader/wine-preloader"
 cat > "$fixture/bin/cargo" <<'CARGO'
@@ -51,8 +51,8 @@ chmod +x "$prefix/bin/wine" "$fixture/bin/cargo" "$fixture/bin/codesign"
 
 launch() {
     WINE="$prefix/bin/wine" PATH="$fixture/bin:/usr/bin:/bin" \
-        WINMAC_GPU= WINMAC_SET= SIGNING_LOG="$fixture/signing.log" \
-        sh "$fixture/tools/macos/winmac.sh" --version
+        SVX_GPU= SVX_SET= SIGNING_LOG="$fixture/signing.log" \
+        sh "$fixture/tools/macos/silvex.sh" --version
 }
 
 launch
@@ -62,7 +62,7 @@ launch
 cmp "$fixture/first-launch.log" "$fixture/signing.log"
 
 # Native ARM64 Wine fail-fast guards: never fall back silently to Rosetta when
-# WINMAC_WINE_ARM64=1 is requested without an installed, validly signed wine.app.
+# SVX_WINE_ARM64=1 is requested without an installed, validly signed wine.app.
 mkdir -p "$fixture/empty-home"
 cat > "$fixture/bin/file" <<'FILE'
 #!/bin/sh
@@ -73,20 +73,20 @@ esac
 FILE
 chmod +x "$fixture/bin/file"
 
-# 1. WINMAC_WINE_ARM64=1 with only Rosetta wine-cx present must fail fast.
+# 1. SVX_WINE_ARM64=1 with only Rosetta wine-cx present must fail fast.
 if err=$(HOME="$fixture/empty-home" PATH="$fixture/bin:/usr/bin:/bin" \
-    WINE= WINMAC_WINE_ARM64=1 WINMAC_GPU= WINMAC_SET= \
-    sh "$fixture/tools/macos/winmac.sh" --version 2>&1); then
+    WINE= SVX_WINE_ARM64=1 SVX_GPU= SVX_SET= \
+    sh "$fixture/tools/macos/silvex.sh" --version 2>&1); then
     echo "expected failure when wine-arm64 is absent" >&2
     exit 1
 fi
 printf '%s\n' "$err" | grep -q 'native ARM64 Wine is not installed'
 
-# 2. WINMAC_WINE_ARM64=1 with an x86-64 WINE override must fail fast.
+# 2. SVX_WINE_ARM64=1 with an x86-64 WINE override must fail fast.
 if err=$(HOME="$fixture/empty-home" PATH="$fixture/bin:/usr/bin:/bin" \
-    WINE="$prefix/bin/wine" WINMAC_WINE_ARM64=1 WINMAC_GPU= WINMAC_SET= \
-    sh "$fixture/tools/macos/winmac.sh" --version 2>&1); then
-    echo "expected failure when WINMAC_WINE_ARM64=1 points at x86-64 Wine" >&2
+    WINE="$prefix/bin/wine" SVX_WINE_ARM64=1 SVX_GPU= SVX_SET= \
+    sh "$fixture/tools/macos/silvex.sh" --version 2>&1); then
+    echo "expected failure when SVX_WINE_ARM64=1 points at x86-64 Wine" >&2
     exit 1
 fi
 printf '%s\n' "$err" | grep -q 'not an arm64 Wine binary'
@@ -98,8 +98,8 @@ mkdir -p "$arm64_prefix/bin" "$arm64_prefix/lib/external/D3DMetal.framework"
 printf '#!/bin/sh\nexit 0\n' > "$arm64_prefix/bin/wine"
 chmod +x "$arm64_prefix/bin/wine"
 if err=$(HOME="$fixture/empty-home" PATH="$fixture/bin:/usr/bin:/bin" \
-    WINE= WINMAC_WINE_ARM64=1 WINMAC_ARM64EC=0 WINMAC_GPU= WINMAC_SET= \
-    sh "$fixture/tools/macos/winmac.sh" --version 2>&1); then
+    WINE= SVX_WINE_ARM64=1 SVX_ARM64EC=0 SVX_GPU= SVX_SET= \
+    sh "$fixture/tools/macos/silvex.sh" --version 2>&1); then
     echo "expected failure when ARM64 wine.app loader is missing" >&2
     exit 1
 fi
@@ -110,9 +110,9 @@ mkdir -p "$arm64_app/Contents/MacOS"
 printf '#!/bin/sh\nexit 0\n' > "$arm64_app/Contents/MacOS/wine"
 chmod +x "$arm64_app/Contents/MacOS/wine"
 if err=$(HOME="$fixture/empty-home" PATH="$fixture/bin:/usr/bin:/bin" \
-    WINE= WINMAC_WINE_ARM64=1 WINMAC_ARM64EC=0 WINMAC_GPU= WINMAC_SET= \
+    WINE= SVX_WINE_ARM64=1 SVX_ARM64EC=0 SVX_GPU= SVX_SET= \
     SIGNING_LOG="$fixture/arm64-signing.log" \
-    sh "$fixture/tools/macos/winmac.sh" --version 2>&1); then
+    sh "$fixture/tools/macos/silvex.sh" --version 2>&1); then
     echo "expected failure when ARM64 wine.app is unsigned" >&2
     exit 1
 fi
@@ -122,23 +122,23 @@ test ! -f "$fixture/arm64-signing.log"
 # 5. Validly signed ARM64 wine.app passes without ad-hoc re-signing.
 touch "$arm64_app.signed"
 HOME="$fixture/empty-home" PATH="$fixture/bin:/usr/bin:/bin" \
-    WINE= WINMAC_WINE_ARM64=1 WINMAC_ARM64EC=0 WINMAC_GPU= WINMAC_SET= \
+    WINE= SVX_WINE_ARM64=1 SVX_ARM64EC=0 SVX_GPU= SVX_SET= \
     SIGNING_LOG="$fixture/arm64-signing.log" \
-    sh "$fixture/tools/macos/winmac.sh" --version
+    sh "$fixture/tools/macos/silvex.sh" --version
 test ! -f "$fixture/arm64-signing.log"
 
 # A sound driver older than the level fix is warned of, and the start goes on; a current one says nothing.
 sound_start() {
     HOME="$fixture/empty-home" PATH="$fixture/bin:/usr/bin:/bin" \
-        WINE= WINMAC_WINE_ARM64=1 WINMAC_ARM64EC=0 WINMAC_GPU= WINMAC_SET= \
+        WINE= SVX_WINE_ARM64=1 SVX_ARM64EC=0 SVX_GPU= SVX_SET= \
         SIGNING_LOG="$fixture/arm64-signing.log" \
-        sh "$fixture/tools/macos/winmac.sh" --version 2>&1
+        sh "$fixture/tools/macos/silvex.sh" --version 2>&1
 }
 sound_driver="$arm64_prefix/lib/wine/aarch64-unix/winecoreaudio.so"
-echo WINMAC_AUDIO_CUSHION_MS > "$sound_driver"
+echo SILVEX_AUDIO_CUSHION_MS > "$sound_driver"
 out=$(sound_start) || { echo "an outdated sound driver stopped the start" >&2; exit 1; }
 printf '%s\n' "$out" | grep -q 'out of date.*setup-arm64.sh' || { echo "no warning of an outdated sound driver" >&2; exit 1; }
-echo WINMAC_AUDIO_LEVEL >> "$sound_driver"
+echo SVX_AUDIO_LEVEL >> "$sound_driver"
 out=$(sound_start)
 if printf '%s\n' "$out" | grep -q 'out of date'; then echo "a current sound driver was called outdated" >&2; exit 1; fi
 
@@ -163,27 +163,27 @@ OTOOL
 chmod +x "$fixture/bin/nm" "$fixture/bin/otool"
 touch "$arm64_prefix/lib/wine/aarch64-unix/ntdll.so"
 
-# 6. winmac.sh rejects SDK 12.0 ARM64 loader when ntdll.so imports os_set_custom_x18_abi_enabled.
+# 6. silvex.sh rejects SDK 12.0 ARM64 loader when ntdll.so imports os_set_custom_x18_abi_enabled.
 if err=$(HOME="$fixture/empty-home" PATH="$fixture/bin:/usr/bin:/bin" \
     NM_X18=1 OTOOL_SDK=12.0 \
-    WINE= WINMAC_WINE_ARM64=1 WINMAC_ARM64EC=0 WINMAC_GPU= WINMAC_SET= \
-    sh "$fixture/tools/macos/winmac.sh" --version 2>&1); then
+    WINE= SVX_WINE_ARM64=1 SVX_ARM64EC=0 SVX_GPU= SVX_SET= \
+    sh "$fixture/tools/macos/silvex.sh" --version 2>&1); then
     echo "expected failure when ARM64 loader has SDK 12.0 with x18-toggling ntdll.so" >&2
     exit 1
 fi
 printf '%s\n' "$err" | grep -q 'macOS SDK 12.0 (< 13.0)'
 
-# 7. winmac.sh accepts SDK 13.0 ARM64 loader when ntdll.so imports os_set_custom_x18_abi_enabled.
+# 7. silvex.sh accepts SDK 13.0 ARM64 loader when ntdll.so imports os_set_custom_x18_abi_enabled.
 HOME="$fixture/empty-home" PATH="$fixture/bin:/usr/bin:/bin" \
     NM_X18=1 OTOOL_SDK=13.0 \
-    WINE= WINMAC_WINE_ARM64=1 WINMAC_ARM64EC=0 WINMAC_GPU= WINMAC_SET= \
-    sh "$fixture/tools/macos/winmac.sh" --version
+    WINE= SVX_WINE_ARM64=1 SVX_ARM64EC=0 SVX_GPU= SVX_SET= \
+    sh "$fixture/tools/macos/silvex.sh" --version
 
-# 8. winmac.sh allows SDK 12.0 loader when ntdll.so does not import os_set_custom_x18_abi_enabled.
+# 8. silvex.sh allows SDK 12.0 loader when ntdll.so does not import os_set_custom_x18_abi_enabled.
 HOME="$fixture/empty-home" PATH="$fixture/bin:/usr/bin:/bin" \
     NM_X18=0 OTOOL_SDK=12.0 \
-    WINE= WINMAC_WINE_ARM64=1 WINMAC_ARM64EC=0 WINMAC_GPU= WINMAC_SET= \
-    sh "$fixture/tools/macos/winmac.sh" --version
+    WINE= SVX_WINE_ARM64=1 SVX_ARM64EC=0 SVX_GPU= SVX_SET= \
+    sh "$fixture/tools/macos/silvex.sh" --version
 
 # 9. build-wine-arm64.sh --check-loader accepts SDK 12.0 with a note (the Wine built here leaves the x18
 # switch alone under such a loader) and SDK 15.0 without one.
@@ -194,11 +194,11 @@ note=$(PATH="$fixture/bin:/usr/bin:/bin" OTOOL_SDK=15.0 \
     zsh "$root/tools/macos/build-wine-arm64.sh" --check-loader "$arm64_app" 2>&1)
 ! printf '%s\n' "$note" | grep -q '< 13.0'
 
-# 10. winmac.sh allows an SDK 12.0 loader when ntdll.so toggles x18 but carries the legacy-loader handling.
-printf '%s\n' 'winmac-legacy-x18' >> "$arm64_prefix/lib/wine/aarch64-unix/ntdll.so"
+# 10. silvex.sh allows an SDK 12.0 loader when ntdll.so toggles x18 but carries the legacy-loader handling.
+printf '%s\n' 'silvex-legacy-x18' >> "$arm64_prefix/lib/wine/aarch64-unix/ntdll.so"
 HOME="$fixture/empty-home" PATH="$fixture/bin:/usr/bin:/bin" \
     NM_X18=1 OTOOL_SDK=12.0 \
-    WINE= WINMAC_WINE_ARM64=1 WINMAC_ARM64EC=0 WINMAC_GPU= WINMAC_SET= \
-    sh "$fixture/tools/macos/winmac.sh" --version
+    WINE= SVX_WINE_ARM64=1 SVX_ARM64EC=0 SVX_GPU= SVX_SET= \
+    sh "$fixture/tools/macos/silvex.sh" --version
 
 printf '%s\n' 'Wine signing: preloader signed once and ARM64 Wine fails fast when missing, unsigned, or linked with SDK < 13.0 under a Wine that does not allow for it'

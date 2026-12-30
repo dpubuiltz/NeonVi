@@ -10,11 +10,11 @@ tag=$3
 source=${4:-https://github.com/sahib453/WinMac.git}
 expected=${5:-}
 fail() { echo "$*" >&2; exit 1; }
-[[ -f .winmac-root && -x setup.sh && -d WinMac.app && ! -L WinMac.app ]] ||
-    fail "Keep WinMac.app in its original writable WinMac folder."
+[[ -f .silvex-root && -x setup.sh && -d Silvex.app && ! -L Silvex.app ]] ||
+    fail "Keep Silvex.app in its original writable Silvex folder."
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Invalid release tag."
-mkdir .winmac-update || fail "Check folder permissions and any unfinished .winmac-update folder."
-work="$PWD/.winmac-update"
+mkdir .silvex-update || fail "Check folder permissions and any unfinished .silvex-update folder."
+work="$PWD/.silvex-update"
 backup="$work/previous"
 moved=()
 installed=()
@@ -34,14 +34,14 @@ cleanup() {
 trap cleanup EXIT
 mkdir -p "$backup/target"
 ditto -x -k "$zip" "$work"
-stage="$work/WinMac"
-app="$stage/WinMac.app"
-[[ -f $stage/.winmac-root && -x $stage/setup.sh && -x $stage/tools/macos/repro-native.sh &&
+stage="$work/Silvex"
+app="$stage/Silvex.app"
+[[ -f $stage/.silvex-root && -x $stage/setup.sh && -x $stage/tools/macos/repro-native.sh &&
    $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist") == "${tag#v}" &&
    $(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist") == com.sahib453.winmac.launcher ]] ||
     fail "The release is incomplete or has the wrong version."
 codesign --verify --strict "$app"
-paths=(WinMac.app)
+paths=(Silvex.app)
 if [[ -e .git ]]; then
     changes=$(git status --porcelain --untracked-files=no)
     [[ -z $changes ]] ||
@@ -64,8 +64,8 @@ else
     shopt -s dotglob nullglob
     for entry in "$stage"/*; do
         case ${entry##*/} in
-            WinMac.app) continue ;;
-            target|bench-logs|winmac.toml|.git|.winmac-update|.winmac-backup-*) fail "Unexpected release contents." ;;
+            Silvex.app) continue ;;
+            target|bench-logs|silvex.toml|.git|.silvex-update|.silvex-backup-*) fail "Unexpected release contents." ;;
         esac
         paths+=("${entry##*/}")
     done
@@ -79,8 +79,8 @@ stage_bridge() {
         mkdir -p "$backup/$bridge/$arch" "$bridge/$arch"
     done
     # arm64-unix holds the library of the native shader preparation, which has to be of the same version (#664).
-    paths+=("$bridge/gpu-family" "$bridge/x86_64-unix/winmac_metal.so" "$bridge/x86_64-windows/winmac_metal.dll"
-            "$bridge/arm64-unix/winmac_metal.dylib")
+    paths+=("$bridge/gpu-family" "$bridge/x86_64-unix/silvex_metal.so" "$bridge/x86_64-windows/silvex_metal.dll"
+            "$bridge/arm64-unix/silvex_metal.dylib")
     if [[ -x $stage/$helper ]]; then paths+=("$helper"); else retire+=("$helper"); fi
 }
 # A ready-built engine is not rebuilt: the new version of the app installs its own from Setup, without developer tools.
@@ -102,8 +102,8 @@ if [[ -d target/metal && ! -f target/engine/engine.json ]]; then
         else
             echo "The optional DualSense speaker bridge failed to build. Run Setup to retry." >&2
             retire+=("$bridge/gpu-family" "$bridge/x86_64-unix/dualsense-volume"
-                     "$bridge/x86_64-unix/winmac_metal.so" "$bridge/x86_64-windows/winmac_metal.dll"
-                     "$bridge/arm64-unix/winmac_metal.dylib")
+                     "$bridge/x86_64-unix/silvex_metal.so" "$bridge/x86_64-windows/silvex_metal.dll"
+                     "$bridge/arm64-unix/silvex_metal.dylib")
         fi
     done
 fi
@@ -117,9 +117,9 @@ if [[ ! -L target && ! -L target/metal-fsr4 && -f target/metal-fsr4/fsr4-root &&
 fi
 if [[ ! -L target && ! -L target/metal-fsr4 &&
       ! -L target/metal-fsr4/x86_64-unix && ! -L target/metal-fsr4/x86_64-windows && ! -L target/metal-fsr4/arm64-unix &&
-      -s target/metal-fsr4/x86_64-windows/winmac_metal.dll && -d $fsr/src ]]; then
+      -s target/metal-fsr4/x86_64-windows/silvex_metal.dll && -d $fsr/src ]]; then
     mkdir -p "$stage/target"
-    if (cd "$stage" && WINMAC_FSR4_ROOT="$fsr" WINMAC_BUILD_FSR4=1 sh tools/macos/metal-bridge.sh target/metal-fsr4 \
+    if (cd "$stage" && SVX_FSR4_ROOT="$fsr" SVX_BUILD_FSR4=1 sh tools/macos/metal-bridge.sh target/metal-fsr4 \
             "$(command -v x86_64-w64-mingw32-gcc)") >/dev/null 2>&1; then
         stage_bridge target/metal-fsr4
     else
@@ -127,35 +127,35 @@ if [[ ! -L target && ! -L target/metal-fsr4 &&
     fi
 fi
 # The optional Native ARM64 Metal bridge, where it is installed: rebuilt from the new sources if llvm-mingw is present.
-if [[ -s target/metal-arm64/aarch64-windows/winmac_metal.dll && ! -L target/metal-arm64 &&
+if [[ -s target/metal-arm64/aarch64-windows/silvex_metal.dll && ! -L target/metal-arm64 &&
       ! -L target/metal-arm64/aarch64-unix && ! -L target/metal-arm64/aarch64-windows &&
       ! -L target/metal-arm64/arm64-unix ]]; then
     arm64_cc=""
     for cand in "$PWD"/target/llvm-mingw/bin/arm64ec-w64-mingw32-clang \
-                "$HOME/Library/Caches/winmac-macos-arm64/target/llvm-mingw/bin/arm64ec-w64-mingw32-clang"; do
+                "$HOME/Library/Caches/silvex-macos-arm64/target/llvm-mingw/bin/arm64ec-w64-mingw32-clang"; do
         [[ -x $cand ]] && { arm64_cc="$cand"; break; }
     done
     if [[ -n $arm64_cc ]]; then
         mkdir -p "$stage/target"
-        if (cd "$stage" && WINMAC_BRIDGE_ARCH=arm64 sh tools/macos/metal-bridge.sh target/metal-arm64 "$arm64_cc") >/dev/null 2>&1; then
+        if (cd "$stage" && SVX_BRIDGE_ARCH=arm64 sh tools/macos/metal-bridge.sh target/metal-arm64 "$arm64_cc") >/dev/null 2>&1; then
             mkdir -p "$backup"/target/metal-arm64/{aarch64-unix,aarch64-windows,arm64-unix} \
                      target/metal-arm64/{aarch64-unix,aarch64-windows,arm64-unix}
-            paths+=(target/metal-arm64/aarch64-unix/winmac_metal.so target/metal-arm64/aarch64-windows/winmac_metal.dll
-                    target/metal-arm64/arm64-unix/winmac_metal.dylib)
+            paths+=(target/metal-arm64/aarch64-unix/silvex_metal.so target/metal-arm64/aarch64-windows/silvex_metal.dll
+                    target/metal-arm64/arm64-unix/silvex_metal.dylib)
         else
             echo "The ARM64 Metal bridge was not rebuilt. Re-run ARM64 setup from Setup." >&2
         fi
     fi
-    if [[ -s target/metal-arm64-fsr4/aarch64-windows/winmac_metal.dll && -d $fsr/src && -n $arm64_cc &&
+    if [[ -s target/metal-arm64-fsr4/aarch64-windows/silvex_metal.dll && -d $fsr/src && -n $arm64_cc &&
           ! -L target/metal-arm64-fsr4 && ! -L target/metal-arm64-fsr4/aarch64-unix &&
           ! -L target/metal-arm64-fsr4/aarch64-windows && ! -L target/metal-arm64-fsr4/arm64-unix ]]; then
         mkdir -p "$stage/target"
-        if (cd "$stage" && WINMAC_BRIDGE_ARCH=arm64 WINMAC_FSR4_ROOT="$fsr" WINMAC_BUILD_FSR4=1 \
+        if (cd "$stage" && SVX_BRIDGE_ARCH=arm64 SVX_FSR4_ROOT="$fsr" SVX_BUILD_FSR4=1 \
                 sh tools/macos/metal-bridge.sh target/metal-arm64-fsr4 "$arm64_cc") >/dev/null 2>&1; then
             mkdir -p "$backup"/target/metal-arm64-fsr4/{aarch64-unix,aarch64-windows,arm64-unix} \
                      target/metal-arm64-fsr4/{aarch64-unix,aarch64-windows,arm64-unix}
-            paths+=(target/metal-arm64-fsr4/aarch64-unix/winmac_metal.so target/metal-arm64-fsr4/aarch64-windows/winmac_metal.dll
-                    target/metal-arm64-fsr4/arm64-unix/winmac_metal.dylib)
+            paths+=(target/metal-arm64-fsr4/aarch64-unix/silvex_metal.so target/metal-arm64-fsr4/aarch64-windows/silvex_metal.dll
+                    target/metal-arm64-fsr4/arm64-unix/silvex_metal.dylib)
         else
             echo "The ARM64 FSR 4 bridge was not rebuilt. Install FSR 4 again from Setup." >&2
         fi
@@ -180,7 +180,7 @@ if [[ -e .git ]]; then
     git merge --ff-only --no-overwrite-ignore "$commit"
 else
     # Preserve local edits inside replaced source directories.
-    saved=$(mktemp -d "$PWD/.winmac-backup-XXXXXX")
+    saved=$(mktemp -d "$PWD/.silvex-backup-XXXXXX")
     mv "$backup" "$saved/files"
 fi
 finished=yes

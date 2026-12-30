@@ -95,7 +95,7 @@ static void fixture(NSString *path, id<MTLCommandQueue> queue, id<MTLLibrary> li
     check(replay_capture(path, 42, commands, inputs, 1664, 936, guard, YES,
           pipeline(library, guard ? @"present_linear_fragment" : @"present_fragment"),
           guard ? pipeline(library, @"fg_guard_fragment") : nil, fence, YES),
-          @"Cannot capture. Choose a path outside the WinMac source tree.");
+          @"Cannot capture. Choose a path outside the Silvex source tree.");
     finish(commands);
     check([[NSFileManager defaultManager] fileExistsAtPath:path], @"No frame written");
 }
@@ -302,7 +302,7 @@ int main(int argc, char **argv)
         if (trace) {
             NSString *destination = absolute_path(@(argv[3]));
             check(replay_outside_tree(destination) && [destination.pathExtension isEqual:@"gputrace"] &&
-                  ![NSFileManager.defaultManager fileExistsAtPath:destination], @"Choose a new .gputrace outside WinMac");
+                  ![NSFileManager.defaultManager fileExistsAtPath:destination], @"Choose a new .gputrace outside Silvex");
             MTLCaptureManager *manager = MTLCaptureManager.sharedCaptureManager;
             check([manager supportsDestination:MTLCaptureDestinationGPUTraceDocument], @"Metal trace unavailable");
             MTLCaptureDescriptor *desc = [MTLCaptureDescriptor new];
@@ -329,7 +329,7 @@ int main(int argc, char **argv)
             output = absolute_path(@(argv[4]));
             check(replay_outside_tree(output) && ![NSFileManager.defaultManager fileExistsAtPath:output] &&
                   [NSFileManager.defaultManager createDirectoryAtPath:output withIntermediateDirectories:NO attributes:nil error:nil],
-                  @"Choose a new output directory outside WinMac");
+                  @"Choose a new output directory outside Silvex");
         }
         BOOL match = aligned ? layoutRun(frame,queue,library,(int)count,output,compareMatrix,original) :
             matrix ? mmRun(frame,queue,library,(int)count,output,compareMatrix) :

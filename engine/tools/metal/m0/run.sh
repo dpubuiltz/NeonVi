@@ -11,5 +11,5 @@ export WINEPREFIX=${WINEPREFIX:-$ROOT/target/wineprefix-play}
 export WINEDEBUG=-all
 export WINEDLLOVERRIDES="mscoree,mshtml=;winedbg.exe=d"
 BOX="$OUT/box.txt"; rm -f "$BOX" "$BOX.claimed"
-export WINMAC_M0_BOX="$BOX"
+export SVX_M0_BOX="$BOX"
 DYLD_INSERT_LIBRARIES="$OUT/m0metal.dylib" "$WINE" "$OUT/m0probe.exe" "Z:${BOX//\//\\}"

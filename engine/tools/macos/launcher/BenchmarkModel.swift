@@ -71,8 +71,8 @@ struct BenchmarkRun: Identifiable, Equatable {
 }
 
 enum BenchmarkStore {
-    static let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support/WinMac/Benchmarks")
-    static let scenes = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support/WinMac/Scenes")
+    static let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support/Silvex/Benchmarks")
+    static let scenes = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support/Silvex/Scenes")
 
     /// Every saved run, newest first.
     static func runs(in folder: URL = folder) -> [BenchmarkRun] {
@@ -196,14 +196,14 @@ struct SceneClient {
         // The names in the signers file are the first word of each line.
         let lines = ((try? String(contentsOf: signers, encoding: .utf8)) ?? "").split(whereSeparator: \.isNewline)
         let names = lines.compactMap { $0.hasPrefix("#") ? nil : $0.split(separator: " ").first.map(String.init) }
-        let sig = FileManager.default.temporaryDirectory.appendingPathComponent("winmac-\(UUID().uuidString).sig")
+        let sig = FileManager.default.temporaryDirectory.appendingPathComponent("silvex-\(UUID().uuidString).sig")
         try Data(signature.utf8).write(to: sig)
         defer { try? FileManager.default.removeItem(at: sig) }
         for name in names {
             let p = Process()
             let input = Pipe()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/ssh-keygen")
-            p.arguments = ["-Y", "verify", "-f", signers.path, "-I", name, "-n", "winmac-scene", "-s", sig.path]
+            p.arguments = ["-Y", "verify", "-f", signers.path, "-I", name, "-n", "silvex-scene", "-s", sig.path]
             p.standardInput = input
             p.standardOutput = FileHandle.nullDevice
             p.standardError = FileHandle.nullDevice
@@ -213,7 +213,7 @@ struct SceneClient {
             p.waitUntilExit()
             if p.terminationStatus == 0 { return }
         }
-        throw Problem("This scene is not signed by the maintainer, so WinMac does not use it.")
+        throw Problem("This scene is not signed by the maintainer, so Silvex does not use it.")
     }
 }
 

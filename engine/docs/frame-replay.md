@@ -13,7 +13,7 @@ checkout for fixtures, exported results and traces. Keep all captures local.
 
 ```sh
 tool=tools/macos/frame-replay.sh
-out=$(mktemp -d "${TMPDIR:-/tmp}/winmac-replay.XXXXXX")
+out=$(mktemp -d "${TMPDIR:-/tmp}/silvex-replay.XXXXXX")
 "$tool" lighting "$out/light.wmf2"
 "$tool" inspect "$out/light.wmf2"
 "$tool" replay "$out/light.wmf2" 10 "$out/replay"
@@ -51,7 +51,7 @@ on devices supporting trace documents.
   whole-chain times separately because submission boundaries differ.
 - `compare-raise` keeps the gather kernel fixed and alternates 8×8 and
   16×48 shading groups. `profile-raise` measures the same pair by pass.
-  Both variants must match. Set `WINMAC_REPLAY_WIDE_RAISE=1` when creating
+  Both variants must match. Set `SVX_REPLAY_WIDE_RAISE=1` when creating
   a lighting fixture to record 16×48 as its baseline.
 
 V2 excludes one warm-up, alternates comparison order, and restores the
@@ -75,8 +75,8 @@ Capture is off by default. Choose a positive frame number up to 4294967295
 and an existing absolute directory outside the checkout.
 
 ```sh
-export WINMAC_FRAME_DIR="$(mktemp -d)"
-export WINMAC_FRAME_AT=120
+export SVX_FRAME_DIR="$(mktemp -d)"
+export SVX_FRAME_AT=120
 ```
 
 After launching normally, wait for `frame saved` in the log. The writer
@@ -85,7 +85,7 @@ file local because it can contain rendered game content. Unset both
 variables before the next launch to disable capture.
 
 ```sh
-sample="$WINMAC_FRAME_DIR/frame-$WINMAC_FRAME_AT.wmf1"
+sample="$SVX_FRAME_DIR/frame-$SVX_FRAME_AT.wmf1"
 tools/macos/frame-replay.sh inspect "$sample"
 tools/macos/frame-replay.sh replay "$sample" 3
 ```
@@ -105,8 +105,8 @@ The feature is off by default. Set an existing absolute output directory
 outside the checkout and a positive 32-bit frame number.
 
 ```sh
-export WINMAC_FRAME_DIR="$(mktemp -d)"
-export WINMAC_COMPUTE_AT=120
+export SVX_FRAME_DIR="$(mktemp -d)"
+export SVX_COMPUTE_AT=120
 ```
 
 The presentation call for frame 119 opens the window for frame 120.
@@ -115,10 +115,10 @@ window follows presentation calls, so the number alone does not identify
 a displayed image. If the pass never runs, no file is written.
 
 Wait for `V2 saved` before reading the file. Existing files are preserved.
-Keep captures local and unset `WINMAC_COMPUTE_AT` before the next launch.
+Keep captures local and unset `SVX_COMPUTE_AT` before the next launch.
 
 ```sh
-sample="$WINMAC_FRAME_DIR/frame-$WINMAC_COMPUTE_AT-motion.wmf2"
+sample="$SVX_FRAME_DIR/frame-$SVX_COMPUTE_AT-motion.wmf2"
 tools/macos/frame-replay.sh inspect "$sample"
 tools/macos/frame-replay.sh replay "$sample" 3
 ```
@@ -143,7 +143,7 @@ later. The aligned paths require 32-lane SIMD groups.
 
 ```sh
 tool=tools/macos/frame-replay.sh
-out=$(mktemp -d "${TMPDIR:-/tmp}/winmac-matrix.XXXXXX")
+out=$(mktemp -d "${TMPDIR:-/tmp}/silvex-matrix.XXXXXX")
 "$tool" matmul "$out/jobs.wmf2"
 "$tool" compare-matmul "$out/jobs.wmf2" 100 "$out/jobs"
 "$tool" matmul-layout "$out/layout.wmf2" 64 520 128
@@ -171,7 +171,7 @@ Use `replay` to run only the reference path.
 
 These commands require a matching local MatMul VSH2 file, an x86_64
 Metal IR Converter, Rosetta on Apple Silicon and cached Cargo dependencies.
-Set `WINMAC_MSC_LIB` if the converter is outside the checkout's Wine
+Set `SVX_MSC_LIB` if the converter is outside the checkout's Wine
 installation. The helper checks the input size and SHA-256, rebuilds
 the root signature, verifies the resulting DXIL fingerprint and removes
 the temporary converted library on exit. No cache or converter is bundled.
@@ -192,7 +192,7 @@ timings include more than arithmetic. The matrices are synthetic even
 when the shader comes from a cache.
 
 `tools/macos/tests/matmul-dispatch.sh` checks dispatch boundaries with a
-mock encoder. Set `WINMAC_TEST_MATMUL_CACHE` to the verified cache path
+mock encoder. Set `SVX_TEST_MATMUL_CACHE` to the verified cache path
 to include the optional converter checks in `tools/macos/tests/frame-replay.sh`.
 Keep samples, cache files, binaries, traces and reports outside the repository.
 
@@ -226,14 +226,14 @@ Try radius 2.5 for paired sampling and 3.25 for indirect DXIL fallback.
 Check the counts before interpreting a match. A fallback compares DXIL
 against itself. These synthetic inputs cannot establish in-game hit rates.
 
-The optional live path uses `WINMAC_SHADOW_26=1`. Check the `shadow26:`
+The optional live path uses `SVX_SHADOW_26=1`. Check the `shadow26:`
 log lines for successful horizontal and vertical dispatches, fallback reasons
 and pauses. Counts are printed at powers of two. A refused texture is named
 once per size (`extent input=... output=...`). Replay always measures the
 requested path. Only the live bridge pauses repeated extent failures.
 `tools/macos/tests/shadow-backoff.sh` checks pause length and axis independence.
 
-Set `WINMAC_TEST_SHADOW_CACHE` to the absolute shader cache directory
+Set `SVX_TEST_SHADOW_CACHE` to the absolute shader cache directory
 containing the `f0` and `d3` subdirectories to run the optional comparisons
 in `tools/macos/tests/frame-replay.sh`.
 
@@ -266,7 +266,7 @@ probe and the CPU reference. A bounds or coverage mismatch exits with 2.
 Effective screen dimensions are zero so the shader exits before lighting.
 The results cover dispatch and early exits only. They cannot establish final
 shadow quality or game performance. To run the optional regression cases,
-set `WINMAC_TEST_MASK_CACHE` to the absolute cache directory containing
+set `SVX_TEST_MASK_CACHE` to the absolute cache directory containing
 the `97` and `26` subdirectories and run `tools/macos/tests/frame-replay.sh`.
 
 ## HairOnly SIMD exchange
@@ -281,12 +281,12 @@ your own cached shader. Keep the generated file outside the checkout.
 
 ```sh
 out=$(mktemp -d)
-cargo run --quiet --locked --offline -p winmac-shader --example matmul_dxil -- hair uniform < "$hair" > "$out/uniform.dxil" &&
-WINMAC_EXCHANGE_28=1 WINMAC_EXCHANGE_DXIL="$out/uniform.dxil" tools/macos/repro-native.sh "$exe"
+cargo run --quiet --locked --offline -p silvex-shader --example matmul_dxil -- hair uniform < "$hair" > "$out/uniform.dxil" &&
+SVX_EXCHANGE_28=1 SVX_EXCHANGE_DXIL="$out/uniform.dxil" tools/macos/repro-native.sh "$exe"
 ```
 
 Look for `exchange28: uniform HairOnly active=1`. An early cache miss defers
-the pipeline until the game requests it. Leave `WINMAC_EARLY_CACHED` at its
+the pipeline until the game requests it. Leave `SVX_EARLY_CACHED` at its
 default. Run `tools/macos/tests/exchange-bridge.sh "$hair"` to check variant
 activation, cache retries and fallback with the installed local bridge.
 

@@ -24,7 +24,7 @@ const ALLOWED_NAMES: &[&str] = &[
     ".gitignore",
     ".gitattributes",
     ".editorconfig",
-    ".winmac-root",
+    ".silvex-root",
     "pre-commit",
     "LICENSE",
     "NOTICE",
@@ -34,7 +34,7 @@ const ALLOWED_NAMES: &[&str] = &[
 
 /// Paths explicitly exempted, with a reason. Keep this empty if at all possible.
 const EXCEPTIONS: &[(&str, &str)] = &[(
-    "crates/winmac-formats/src/bcpack-tables.bin",
+    "crates/silvex-formats/src/bcpack-tables.bin",
     "the BCPack format's constant tables: nothing decodes without them and they cannot be derived (docs/asset-policy.md)",
 )];
 
@@ -170,7 +170,7 @@ pub fn check(path: &str, content: &[u8]) -> Vec<String> {
     // Our own C, Objective-C and Metal sources of the native Metal bridge's
     // probes and tests (docs/metal), and only in the two folders they live in.
     let metal_source = (path.starts_with("tools/metal/")
-        || path.starts_with("crates/winmac-metal-proto/tests/metal/"))
+        || path.starts_with("crates/silvex-metal-proto/tests/metal/"))
         && matches!(ext.as_deref(), Some("m" | "c" | "h" | "metal"));
     // The native Mac launcher, its build script and its test are text sources.
     let launcher_source = matches!(
@@ -193,6 +193,8 @@ pub fn check(path: &str, content: &[u8]) -> Vec<String> {
         || community_source
         || launcher_source
         || metal_source
+        || path == "tools/macos/detail/shapes.m"
+        || path == "tools/macos/detail/train.m"
         || path == "tools/macos/tests/FrameMotion.swift"
         || ALLOWED_NAMES.contains(&name)
         || ext
@@ -351,9 +353,13 @@ mod tests {
     #[test]
     fn metal_sources_pass_only_in_their_folders() {
         assert!(check("tools/metal/m0/m0metal.m", b"int main() {}\n").is_empty());
+        assert!(check("tools/macos/detail/shapes.m", b"int main() {}\n").is_empty());
+        assert!(check("tools/macos/detail/train.m", b"int main() {}\n").is_empty());
+        assert!(!check("tools/macos/detail/other.m", b"int main() {}\n").is_empty());
+        assert!(!check("tools/macos/detail/train.m", b"MZ\x90\0").is_empty());
         assert!(
             check(
-                "crates/winmac-metal-proto/tests/metal/bridge.metal",
+                "crates/silvex-metal-proto/tests/metal/bridge.metal",
                 b"kernel void k() {}\n"
             )
             .is_empty()

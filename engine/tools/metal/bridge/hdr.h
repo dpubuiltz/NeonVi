@@ -1,4 +1,4 @@
-// `WINMAC_HDR=1` (crates/winmac-gpu/src/hdr.rs, off unless set): native HDR10 output on a screen with extended
+// `SVX_HDR=1` (crates/silvex-gpu/src/hdr.rs, off unless set): native HDR10 output on a screen with extended
 // dynamic range (EDR) headroom. Adapted from earlier GPL-3.0-or-later projects (see NOTICE).
 //
 // The layer takes BT.2020 in PQ (`MTLPixelFormatBGR10A2Unorm`, `kCGColorSpaceITUR_2100_PQ`,
@@ -18,10 +18,10 @@
 // the reference white to this one, or the whole picture is twice as bright as it should be.
 #define HDR_LAYER_WHITE 100.0
 
-// `WINMAC_HDR_PAPER_WHITE`: diffuse white of SDR pictures, 80 to 500 nits, 203 unless set.
+// `SVX_HDR_PAPER_WHITE`: diffuse white of SDR pictures, 80 to 500 nits, 203 unless set.
 static float hdr_paper_white(void)
 {
-    const char *e = getenv("WINMAC_HDR_PAPER_WHITE");
+    const char *e = getenv("SVX_HDR_PAPER_WHITE");
     float nits = e ? strtof(e, NULL) : 0.0f;
     return nits > 0.0f && isfinite(nits) ? fminf(fmaxf(nits, 80.0f), 500.0f) : (float)HDR_REFERENCE_WHITE;
 }
@@ -60,11 +60,11 @@ static double hdr_headroom(void)
             // up to 1000 nits, and the headroom now only when it is more than that, up to 1600.
             if (most > 1.0) found = fmax(fmin(now, 1600.0 / HDR_REFERENCE_WHITE), fmin(most, 1000.0 / HDR_REFERENCE_WHITE));
             if (found > 0.0)
-                fprintf(stderr, "winmac_metal: WINMAC_HDR: HDR10 output on: screen headroom %.2fx now, %.2fx at most; "
+                fprintf(stderr, "silvex_metal: SVX_HDR: HDR10 output on: screen headroom %.2fx now, %.2fx at most; "
                                 "reporting %.0f nits, paper white %.0f nits\n",
                         now, most, found * HDR_REFERENCE_WHITE, hdr_paper_white());
             else
-                fprintf(stderr, "winmac_metal: WINMAC_HDR: no screen has EDR headroom (%.2fx now, %.2fx at most); staying SDR\n",
+                fprintf(stderr, "silvex_metal: SVX_HDR: no screen has EDR headroom (%.2fx now, %.2fx at most); staying SDR\n",
                         now, most);
         }
     }
@@ -102,7 +102,7 @@ static void hdr_tag_layer(CAMetalLayer *l)
 static NSString *const OUT_COLOUR_SOURCE = @
     "#include <metal_stdlib>\n"
     "using namespace metal;\n"
-    "#define WINMAC_OUT_COLOUR 1\n"
+    "#define SVX_OUT_COLOUR 1\n"
     "static float3 hdr_pow(float3 v, float e) {\n"
     "    return select(float3(0.0), pow(max(v, float3(1e-7)), e), v > float3(0.0));\n"
     "}\n"

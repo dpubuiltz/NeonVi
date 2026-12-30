@@ -14,19 +14,19 @@ the repository never carries the title's files.
   strings, asset names in bulk).
 
 You supply your own legally obtained copy of the title. WinMac reads it from
-`game_dir` in `winmac.toml` and writes derived data to `cache_dir`; both live
+`game_dir` in `silvex.toml` and writes derived data to `cache_dir`; both live
 outside the repository.
 
 ## The exception
 
 The repository ships one data file and GPL replacement shader sources.
 
-* `crates/winmac-formats/src/bcpack-tables.bin`: the BCPack texture format's
+* `crates/silvex-formats/src/bcpack-tables.bin`: the BCPack texture format's
   constant tables. Nothing decodes without them and they cannot be derived.
-  `WINMAC_BCPACK_TABLES=<file>` reads another copy instead.
+  `SVX_BCPACK_TABLES=<file>` reads another copy instead.
 * `shaders/replace/` holds the replacement shader [format](../shaders/replace/README.md) and one
   include, and no title shader: replacement shaders are a user's own, in a folder of theirs
-  (`WINMAC_SHADERS_DIR`).
+  (`SVX_SHADERS_DIR`).
   Keep compiled output and translations made from your own game files out of the repository.
 
 ## Title profiles
@@ -36,11 +36,11 @@ executable and the bytes found there. WinMac carries them for the supported
 build (each patch compares the bytes it replaces before it writes, so another
 build is left as it is); a title profile, a TOML file the user writes from
 their own copy and keeps outside the repository, takes their place where it
-has a section (`WINMAC_TITLE_PROFILE`, `title_profile` in `winmac.toml`, or
+has a section (`SVX_TITLE_PROFILE`, `title_profile` in `silvex.toml`, or
 `<data_dir>/profiles/`). It names the executable by its BLAKE3, so it is used
 only with that build; the format is described in
-`crates/winmac-core/src/profile.rs`, the sections in
-`crates/winmac-game/src/profile.rs`. WinMac ships no profile, and a profile
+`crates/silvex-core/src/profile.rs`, the sections in
+`crates/silvex-game/src/profile.rs`. WinMac ships no profile, and a profile
 is never committed.
 
 ## Enforcement

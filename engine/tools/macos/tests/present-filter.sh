@@ -7,15 +7,15 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 mkdir -p "$root/tools/macos" "$root/target/metal"
 cp tools/macos/play-main-mac.sh "$root/tools/macos/"
-cat > "$root/tools/macos/winmac.sh" <<'STUB'
+cat > "$root/tools/macos/silvex.sh" <<'STUB'
 #!/bin/sh
-printf '%s\n' "${WINMAC_METAL_PRESENT_FILTER-unset}"
+printf '%s\n' "${SVX_METAL_PRESENT_FILTER-unset}"
 STUB
-chmod +x "$root/tools/macos/winmac.sh"
+chmod +x "$root/tools/macos/silvex.sh"
 check() {
     expected=$1
     shift
-    actual=$(env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin WINMAC_GPU=metal RAYS=0 "$@" sh "$root/tools/macos/play-main-mac.sh" test.exe 2>/dev/null)
+    actual=$(env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin SVX_GPU=metal RAYS=0 "$@" sh "$root/tools/macos/play-main-mac.sh" test.exe 2>/dev/null)
     [ "$actual" = "$expected" ] || { echo "Expected $expected for family ${family:-unknown} '$*', got $actual" >&2; exit 1; }
 }
 # No family helper (an old build): the cheap filter.
@@ -24,7 +24,7 @@ for family in 1007 1008 1009 1010; do
     printf '#!/bin/sh\necho %s\n' "$family" > "$root/target/metal/gpu-family"
     chmod +x "$root/target/metal/gpu-family"
     if [ "$family" = 1010 ]; then check metalfx; else check linear; fi
-    for choice in nearest linear metalfx edge; do check "$choice" "WINMAC_METAL_PRESENT_FILTER=$choice"; done
+    for choice in nearest linear metalfx edge; do check "$choice" "SVX_METAL_PRESENT_FILTER=$choice"; done
 done
 
 {
@@ -86,7 +86,7 @@ static void draw(id<MTLCommandQueue> queue, const uint8_t (*plane)[4], uint8_t (
 int main(void)
 {
     @autoreleasepool {
-        setenv("WINMAC_METAL_PRESENT_FILTER", "edge", 1);
+        setenv("SVX_METAL_PRESENT_FILTER", "edge", 1);
         assert(present_filter() == 3);
         device = MTLCreateSystemDefaultDevice();
         if (!device) { puts("no GPU here: the edge filter is not checked"); return 0; }

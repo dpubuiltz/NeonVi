@@ -2,7 +2,7 @@
 set -eu
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 tool="$root/tools/macos/frame-replay.sh"
-work=$(mktemp -d "${TMPDIR:-/tmp}/winmac-frame.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/silvex-frame.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 cd "$work"
 "$tool" single single.wmf1
@@ -46,7 +46,7 @@ for mode in lighting reflection motion depth-motion; do
 done
 "$tool" compare lighting.wmf2 4 comparison
 "$tool" profile lighting.wmf2 3 profile
-WINMAC_REPLAY_WIDE_RAISE=1 "$tool" lighting wide.wmf2
+SVX_REPLAY_WIDE_RAISE=1 "$tool" lighting wide.wmf2
 "$tool" compare-raise lighting.wmf2 4 raise
 "$tool" profile-raise wide.wmf2 4 raiseProfile
 "$tool" replay wide.wmf2 2 wide
@@ -202,11 +202,11 @@ for name in ("exact", "aligned"):
 assert int(sys.argv[1]) == (0 if report["match"] else 2)
 PY
 if "$tool" compare-dxil aligned.wmf2 exact.wmf2 1; then exit 1; fi
-if [ -n "${WINMAC_TEST_MATMUL_CACHE:-}" ]; then
-    "$tool" compare-dxil "$WINMAC_TEST_MATMUL_CACHE" exact.wmf2 3 converted
+if [ -n "${SVX_TEST_MATMUL_CACHE:-}" ]; then
+    "$tool" compare-dxil "$SVX_TEST_MATMUL_CACHE" exact.wmf2 3 converted
     "$tool" matmul-wide matrix-wide.wmf2 128 768 128
     status=0
-    "$tool" compare-dxil "$WINMAC_TEST_MATMUL_CACHE" matrix-wide.wmf2 3 matrix-wide || status=$?
+    "$tool" compare-dxil "$SVX_TEST_MATMUL_CACHE" matrix-wide.wmf2 3 matrix-wide || status=$?
     python3 - "$status" <<'PY'
 import json
 import plistlib
@@ -234,9 +234,9 @@ for name, fixture in [("converted","exact"), ("matrix-wide","matrix-wide")]:
 assert int(sys.argv[1]) == (0 if report["match"] else 2)
 PY
     "$tool" matmul-wide native.wmf2 64 1536 128
-    "$tool" compare-mixed "$WINMAC_TEST_MATMUL_CACHE" native.wmf2 3 native
-    WINMAC_REPLAY_TEST_STRIDE=1 "$tool" compare-mixed "$WINMAC_TEST_MATMUL_CACHE" native.wmf2 3 stride
-    "$tool" compare-mixed "$WINMAC_TEST_MATMUL_CACHE" exact.wmf2 3 grid
+    "$tool" compare-mixed "$SVX_TEST_MATMUL_CACHE" native.wmf2 3 native
+    SVX_REPLAY_TEST_STRIDE=1 "$tool" compare-mixed "$SVX_TEST_MATMUL_CACHE" native.wmf2 3 stride
+    "$tool" compare-mixed "$SVX_TEST_MATMUL_CACHE" exact.wmf2 3 grid
     python3 - <<'PY'
 import json
 from pathlib import Path
@@ -256,9 +256,9 @@ if "$tool" shadow blur.wmf2 3; then exit 1; fi
 if "$tool" shadow invalid-radius.wmf2 nan; then exit 1; fi
 if "$tool" shadow invalid-size.wmf2 4 300; then exit 1; fi
 if "$tool" replay blur.wmf2 1; then exit 1; fi
-if [ -n "${WINMAC_TEST_SHADOW_CACHE:-}" ]; then
-    horizontal=$(find "$WINMAC_TEST_SHADOW_CACHE/f0" -name '79bd82084a62*' -type f -print -quit)
-    vertical=$(find "$WINMAC_TEST_SHADOW_CACHE/d3" -name '60034eea1ab4*' -type f -print -quit)
+if [ -n "${SVX_TEST_SHADOW_CACHE:-}" ]; then
+    horizontal=$(find "$SVX_TEST_SHADOW_CACHE/f0" -name '79bd82084a62*' -type f -print -quit)
+    vertical=$(find "$SVX_TEST_SHADOW_CACHE/d3" -name '60034eea1ab4*' -type f -print -quit)
     if "$tool" compare-shadow "$vertical" horizontal blur.wmf2 1; then exit 1; fi
     "$tool" shadow fractional.wmf2 2.5
     "$tool" shadow fallback.wmf2 3.25
@@ -308,9 +308,9 @@ record["flags"] = record["flags"][:-4]
 Path("short-mask.wmf2").write_bytes(plistlib.dumps(record,fmt=plistlib.FMT_BINARY))
 PY
 if "$tool" inspect short-mask.wmf2; then exit 1; fi
-if [ -n "${WINMAC_TEST_MASK_CACHE:-}" ]; then
-    hair=$(find "$WINMAC_TEST_MASK_CACHE/97" -name 'cc8861c77b19*' -type f -print -quit)
-    nohair=$(find "$WINMAC_TEST_MASK_CACHE/26" -name 'e7d5e671c11e*' -type f -print -quit)
+if [ -n "${SVX_TEST_MASK_CACHE:-}" ]; then
+    hair=$(find "$SVX_TEST_MASK_CACHE/97" -name 'cc8861c77b19*' -type f -print -quit)
+    nohair=$(find "$SVX_TEST_MASK_CACHE/26" -name 'e7d5e671c11e*' -type f -print -quit)
     if "$tool" compare-masks "$hair" nohair center.wmf2 1; then exit 1; fi
     "$tool" compare-masks "$hair" hair center.wmf2 70 mask-center
     "$tool" compare-masks "$hair" hair edge.wmf2 70 mask-edge

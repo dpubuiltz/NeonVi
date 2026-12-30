@@ -22,9 +22,7 @@ enum {
     ARCHIVE_KIND_COMPUTE = 1,
     ARCHIVE_KIND_MESH = 2,
     ARCHIVE_KIND_GEOM = 3,
-    ARCHIVE_KIND_FORM_C = 4, // the compute forms of mesh programs (WINMAC_FORMS_READY=1), in files of their own
-    ARCHIVE_KIND_FORM_V = 5, // and the vertex pipelines that draw from them
-    ARCHIVE_KINDS = 6
+    ARCHIVE_KINDS = 4
 };
 static NSArray<id<MTLBinaryArchive>> *read_archives_by_kind[ARCHIVE_KINDS];
 static _Atomic int write_shard_idx[ARCHIVE_KINDS];
@@ -99,7 +97,7 @@ static u64 archive_tail_max_bytes(void)
 {
     static u64 cap = 0;
     if (!cap) {
-        const char *e = getenv("WINMAC_METAL_ARCHIVE_SHARD_MB");
+        const char *e = getenv("SVX_METAL_ARCHIVE_SHARD_MB");
         long mb = (e && e[0]) ? strtol(e, NULL, 10) : 16;
         if (mb < 1) mb = 1;
         if (mb > 256) mb = 256;
@@ -113,39 +111,17 @@ static int prebuild_mode(void)
     if (prebuild_init_flag) return 1;
     static int env_on = -1;
     if (env_on < 0) {
-        const char *e = getenv("WINMAC_PREBUILD");
+        const char *e = getenv("SVX_PREBUILD");
         env_on = (e && strcmp(e, "1") == 0);
     }
     return env_on;
-}
-
-// WINMAC_FORMS_READY=1 (off unless set): the compute forms of mesh programs (WINMAC_MESH_COMPUTE=1) and the pipelines
-// that draw from them are looked for in archives of their own (forms-c-NN, forms-v-NN); one that is not there is made
-// as without the switch. WINMAC_PREPARE_FORMS=1 (tools/macos/prewarm-metal.sh): a preparation fills those archives.
-static int forms_prepare(void)
-{
-    static int on = -1;
-    if (on < 0) {
-        const char *e = getenv("WINMAC_PREPARE_FORMS");
-        on = e && strcmp(e, "1") == 0 && prebuild_mode();
-    }
-    return on;
-}
-static int forms_ready(void)
-{
-    static int on = -1;
-    if (on < 0) {
-        const char *e = getenv("WINMAC_FORMS_READY");
-        on = (e && strcmp(e, "1") == 0) || forms_prepare();
-    }
-    return on;
 }
 
 static int req_tpg_enabled(void)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_METAL_REQ_TPG");
+        const char *e = getenv("SVX_METAL_REQ_TPG");
         on = !(e && (strcmp(e, "0") == 0 || strcasecmp(e, "off") == 0));
     }
     return on;
@@ -155,7 +131,7 @@ static int compute_fwd_progress_mode(void)
 {
     static int mode = -1;
     if (mode < 0) {
-        const char *e = getenv("WINMAC_METAL_FWD_PROGRESS");
+        const char *e = getenv("SVX_METAL_FWD_PROGRESS");
         if (!e || !e[0] || strcmp(e, "0") == 0 || strcasecmp(e, "auto") == 0) mode = 0;
         else if (strcmp(e, "1") == 0 || strcasecmp(e, "weak") == 0) mode = 1;
         else if (strcmp(e, "2") == 0 || strcasecmp(e, "simd") == 0) mode = 2;
@@ -168,7 +144,7 @@ static int compute_contention_relief_mode(void)
 {
     static int mode = -1;
     if (mode < 0) {
-        const char *e = getenv("WINMAC_METAL_CONTENTION_RELIEF");
+        const char *e = getenv("SVX_METAL_CONTENTION_RELIEF");
         if (!e || !e[0] || strcmp(e, "0") == 0 || strcasecmp(e, "auto") == 0) mode = 0;
         else if (strcmp(e, "1") == 0 || strcasecmp(e, "none") == 0) mode = 1;
         else mode = 0;
@@ -221,7 +197,7 @@ static int mtl4_compiler_explicit(void)
 {
     static int set = -1;
     if (set < 0) {
-        const char *e = getenv("WINMAC_METAL_MTL4_COMPILER");
+        const char *e = getenv("SVX_METAL_MTL4_COMPILER");
         set = (e && e[0]) ? 1 : 0;
     }
     return set;
@@ -231,12 +207,12 @@ static int mtl4_compiler_enabled(void)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_METAL_MTL4_COMPILER");
+        const char *e = getenv("SVX_METAL_MTL4_COMPILER");
         if (e && (strcmp(e, "0") == 0 || strcasecmp(e, "off") == 0 || strcasecmp(e, "false") == 0)) {
             on = 0;
         } else {
             on = 0;
-#if WINMAC_HAVE_MTL4
+#if SVX_HAVE_MTL4
             if (@available(macOS 26.0, *)) {
                 // MTLGPUFamilyMetal4 = 5002
                 if (device && [device supportsFamily:(MTLGPUFamily)5002]) on = 1;
@@ -276,7 +252,7 @@ static u64 mtl4_flush_batch(void)
 {
     static u64 batch = 0;
     if (!batch) {
-        const char *e = getenv("WINMAC_METAL_MTL4_FLUSH_BATCH");
+        const char *e = getenv("SVX_METAL_MTL4_FLUSH_BATCH");
         long def = prebuild_mode() ? 512 : 256;
         long v = (e && e[0]) ? strtol(e, NULL, 10) : def;
         if (v < 1) v = 1;
@@ -322,11 +298,10 @@ static int mtl4_acquire_slot_rdlock(int kind)
 
 static int init_mtl4_compilers(int with_serializers)
 {
-#if WINMAC_HAVE_MTL4
+#if SVX_HAVE_MTL4
     if (@available(macOS 26.0, *)) {
         static const char *const k_labels[ARCHIVE_KINDS] = {
-            "winmac-mtl4-render", "winmac-mtl4-compute", "winmac-mtl4-mesh", "winmac-mtl4-geom",
-            "winmac-mtl4-form-c", "winmac-mtl4-form-v"
+            "silvex-mtl4-render", "silvex-mtl4-compute", "silvex-mtl4-mesh", "silvex-mtl4-geom"
         };
         int low_mem = host_is_low_mem(host_physical_mem_bytes(), device ? (u64)device.recommendedMaxWorkingSetSize : 0);
         int slots = !with_serializers ? 1 : (prebuild_mode() ? (low_mem ? 2 : MTL4_SLOTS) : 2);
@@ -341,7 +316,6 @@ static int init_mtl4_compilers(int with_serializers)
             }
         }
         for (int kind = 0; kind < ARCHIVE_KINDS; kind++) {
-            if (kind >= ARCHIVE_KIND_FORM_C && !forms_prepare()) continue;
             for (int s = 0; s < slots; s++) {
                 NSError *err = nil;
                 id<MTL4PipelineDataSetSerializer> ser = nil;
@@ -355,7 +329,7 @@ static int init_mtl4_compilers(int with_serializers)
                 cd.pipelineDataSetSerializer = ser;
                 id<MTL4Compiler> comp = [device newCompilerWithDescriptor:cd error:&err];
                 if (!comp) {
-                    fprintf(stderr, "winmac_metal: MTL4Compiler(%s-%d) creation failed (%s); falling back to Metal 3\n",
+                    fprintf(stderr, "silvex_metal: MTL4Compiler(%s-%d) creation failed (%s); falling back to Metal 3\n",
                             k_labels[kind], s, err.localizedDescription.UTF8String ?: "?");
                     for (int j = 0; j <= kind; j++) {
                         for (int k = 0; k < MTL4_SLOTS; k++) {
@@ -399,7 +373,7 @@ static int posix_folder(const char *raw, char *buf, size_t size)
 static u64 converter_id(void)
 {
     struct stat st;
-    const char *path = getenv("WINMAC_MSC_LIB");
+    const char *path = getenv("SVX_MSC_LIB");
     if (!path || stat(path, &st) != 0) return 0;
     u64 h = 0xcbf29ce484222325ull;
     u64 parts[3] = {(u64)st.st_size, (u64)st.st_mtimespec.tv_sec, (u64)st.st_mtimespec.tv_nsec};
@@ -419,10 +393,6 @@ static NSString *archive_shard_path(int kind, int idx)
     if (kind == ARCHIVE_KIND_GEOM) {
         return [archive_root stringByAppendingPathComponent:[NSString stringWithFormat:@"pipelines-g-%02d.metallib", idx]];
     }
-    if (kind == ARCHIVE_KIND_FORM_C || kind == ARCHIVE_KIND_FORM_V) {
-        return [archive_root stringByAppendingPathComponent:[NSString stringWithFormat:@"forms-%c-%02d.metallib",
-            kind == ARCHIVE_KIND_FORM_C ? 'c' : 'v', idx]];
-    }
     if (idx <= 0) return [archive_root stringByAppendingPathComponent:@"pipelines.metallib"];
     return [archive_root stringByAppendingPathComponent:[NSString stringWithFormat:@"pipelines-%02d.metallib", idx]];
 }
@@ -430,7 +400,7 @@ static NSString *archive_shard_path(int kind, int idx)
 static void archive_warn(_Atomic u64 *count, const char *what, NSString *path, const char *why)
 {
     if (atomic_fetch_add(count, 1) < 8)
-        fprintf(stderr, "winmac_metal: binary archive %s failed for %s (%s)\n",
+        fprintf(stderr, "silvex_metal: binary archive %s failed for %s (%s)\n",
                 what, path.lastPathComponent.UTF8String ?: "?", why ?: "?");
 }
 
@@ -476,8 +446,9 @@ static BOOL external_cache_path(NSString *path)
     for (NSString *part in tail) full = [full stringByAppendingPathComponent:part];
     NSString *ancestor = canon;
     while (ancestor.length) {
-        NSString *marker = [ancestor stringByAppendingPathComponent:@".winmac-root"];
-        if (lstat(marker.fileSystemRepresentation, &st) == 0) {
+        NSString *marker = [ancestor stringByAppendingPathComponent:@".silvex-root"];
+        NSString *earlier = [ancestor stringByAppendingPathComponent:@".silvex-root"];
+        if (lstat(marker.fileSystemRepresentation, &st) == 0 || lstat(earlier.fileSystemRepresentation, &st) == 0) {
             NSString *prefix = [ancestor hasSuffix:@"/"] ? ancestor : [ancestor stringByAppendingString:@"/"];
             BOOL allowed = NO;
             if ([full hasPrefix:prefix]) {
@@ -498,12 +469,12 @@ static BOOL external_cache_path(NSString *path)
 }
 
 // Transient MTLCompilerService XPC errors (interrupted/restarted service).
-// Enabled by default during prebuild or when WINMAC_METAL_COMPILE_RETRY != 0.
+// Enabled by default during prebuild or when SVX_METAL_COMPILE_RETRY != 0.
 static int is_transient_compiler_error(NSError *error)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_METAL_COMPILE_RETRY");
+        const char *e = getenv("SVX_METAL_COMPILE_RETRY");
         on = e ? (strcmp(e, "0") != 0) : 1;
     }
     if (!on || !error) return 0;
@@ -553,7 +524,7 @@ static dispatch_semaphore_t compiler_xpc_sem(void)
     static dispatch_semaphore_t sem;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        const char *v = getenv("WINMAC_METAL_COMPILER_JOBS");
+        const char *v = getenv("SVX_METAL_COMPILER_JOBS");
         long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
         u64 mem = host_physical_mem_bytes();
         u64 ws = device ? (u64)device.recommendedMaxWorkingSetSize : 0;
@@ -569,7 +540,7 @@ static dispatch_semaphore_t compiler_xpc_sem(void)
         }
         atomic_store_explicit(&compiler_xpc_cap, (int)n, memory_order_relaxed);
         if (prebuild_mode()) {
-            fprintf(stderr, "winmac_metal: prebuild compiler XPC jobs=%ld\n", n);
+            fprintf(stderr, "silvex_metal: prebuild compiler XPC jobs=%ld\n", n);
         }
         sem = dispatch_semaphore_create(n);
     });
@@ -603,7 +574,7 @@ static void compiler_xpc_note_interrupt(void)
     int prev = effective_cap;
     effective_cap -= drop;
     atomic_fetch_add_explicit(&compiler_xpc_debt, drop, memory_order_acq_rel);
-    fprintf(stderr, "winmac_metal: compiler XPC interrupt — stepping compiler jobs down %d -> %d\n", prev, effective_cap);
+    fprintf(stderr, "silvex_metal: compiler XPC interrupt — stepping compiler jobs down %d -> %d\n", prev, effective_cap);
 }
 
 static id compile_with_retry(const char *kind_name, NSError **out_error, id (^build)(NSError **))
@@ -618,7 +589,7 @@ static id compile_with_retry(const char *kind_name, NSError **out_error, id (^bu
         compiler_xpc_note_interrupt();
         static _Atomic u64 retry_logs;
         if (atomic_fetch_add(&retry_logs, 1) < 12)
-            fprintf(stderr, "winmac_metal: compiler service interrupted; retrying %s pipeline\n", kind_name);
+            fprintf(stderr, "silvex_metal: compiler service interrupted; retrying %s pipeline\n", kind_name);
         for (int attempt = 0; attempt < 2 && !obj; attempt++) {
             usleep(attempt == 0 ? 150000 : 500000);
             err = nil;
@@ -668,16 +639,10 @@ static BOOL parse_shard_filename(NSString *name, int *out_kind, int *out_idx)
         return YES;
     }
     const char *s = name.UTF8String;
-    int form = s && forms_ready() && strncmp(s, "forms-", 6) == 0;
-    if (!s || (!form && strncmp(s, "pipelines-", 10) != 0)) return NO;
-    const char *p = s + (form ? 6 : 10);
+    if (!s || strncmp(s, "pipelines-", 10) != 0) return NO;
+    const char *p = s + 10;
     int kind = ARCHIVE_KIND_RENDER;
-    if (form) {
-        if ((p[0] != 'c' && p[0] != 'v') || p[1] != '-') return NO;
-        kind = p[0] == 'c' ? ARCHIVE_KIND_FORM_C : ARCHIVE_KIND_FORM_V;
-        p += 2;
-    }
-    else if (p[0] == 'c' && p[1] == '-') { kind = ARCHIVE_KIND_COMPUTE; p += 2; }
+    if (p[0] == 'c' && p[1] == '-') { kind = ARCHIVE_KIND_COMPUTE; p += 2; }
     else if (p[0] == 'm' && p[1] == '-') { kind = ARCHIVE_KIND_MESH; p += 2; }
     else if (p[0] == 'g' && p[1] == '-') { kind = ARCHIVE_KIND_GEOM; p += 2; }
     int digits = 0;
@@ -736,7 +701,7 @@ static int mtl4_gpu_family(id<MTLDevice> gpu)
 
 static int is_shader_only_prewarm(void)
 {
-    const char *m = getenv("WINMAC_PREWARM");
+    const char *m = getenv("SVX_PREWARM");
     return m && (!strcmp(m, "auto") || !strcmp(m, "1") || !strcmp(m, "only"));
 }
 
@@ -747,17 +712,17 @@ static void init_cache(const char *given, BOOL archive_write)
     ir_cache = [NSMutableDictionary new];
     mtl4_compiler_active = mtl4_compiler_enabled();
     unsigned htag = compute_hint_tag();
-    if (getenv("WINMAC_METAL_NO_CACHE")) {
+    if (getenv("SVX_METAL_NO_CACHE")) {
         if (mtl4_compiler_active) mtl4_compiler_active = init_mtl4_compilers(0);
         return;
     }
-    const char *named = getenv("WINMAC_METAL_CACHE");
+    const char *named = getenv("SVX_METAL_CACHE");
     if (named && !strcmp(named, "0")) {
         if (mtl4_compiler_active) mtl4_compiler_active = init_mtl4_compilers(0);
         return;
     }
     char buf[1024];
-    if (!posix_folder(named, buf, sizeof buf) && !posix_folder(getenv("WINMAC_CACHE_DIR"), buf, sizeof buf)
+    if (!posix_folder(named, buf, sizeof buf) && !posix_folder(getenv("SVX_CACHE_DIR"), buf, sizeof buf)
         && !posix_folder(given, buf, sizeof buf)) {
         if (mtl4_compiler_active) mtl4_compiler_active = init_mtl4_compilers(0);
         return;
@@ -776,12 +741,12 @@ static void init_cache(const char *given, BOOL archive_write)
     // Apple families 9 and 10 (M3, M4, M5) move to Metal 4 instead: measured on an M5 Pro (family 10) with the same
     // frame rate and GPU time as Metal 3 and about 10 s faster loads; a tester's M3 Max (family 9) built 28,128 of
     // 28,164 pipelines with Metal 4 and no failures, with fewer freezes in play. Families 7 and 8 keep a warm Metal 3
-    // archive until it is measured there. WINMAC_METAL_MTL4_COMPILER=0 keeps Metal 3 on any family.
+    // archive until it is measured there. SVX_METAL_MTL4_COMPILER=0 keeps Metal 3 on any family.
     if (mtl4_compiler_active && !mtl4_compiler_explicit() && gpu_family >= 1009) {
         NSString *m4_dir = [base stringByAppendingPathComponent:m4_tag];
         NSString *m3_dir = [base stringByAppendingPathComponent:m3_tag];
         if (!dir_has_archive_shards(m4_dir) && dir_has_archive_shards(m3_dir))
-            fprintf(stderr, "winmac_metal: Apple family %d: moving from the Metal 3 pipeline archive to Metal 4 (one-time pipeline builds; WINMAC_METAL_MTL4_COMPILER=0 keeps Metal 3)\n", gpu_family - 1000);
+            fprintf(stderr, "silvex_metal: Apple family %d: moving from the Metal 3 pipeline archive to Metal 4 (one-time pipeline builds; SVX_METAL_MTL4_COMPILER=0 keeps Metal 3)\n", gpu_family - 1000);
     }
     if (mtl4_compiler_active && !mtl4_compiler_explicit() && gpu_family < 1009
         && (!prebuild_mode() || is_shader_only_prewarm())) {
@@ -789,7 +754,7 @@ static void init_cache(const char *given, BOOL archive_write)
         NSString *m3_dir = [base stringByAppendingPathComponent:m3_tag];
         if (!dir_has_archive_shards(m4_dir) && dir_has_archive_shards(m3_dir)) {
             mtl4_compiler_active = 0;
-            fprintf(stderr, "winmac_metal: preserving warm Metal 3 pipeline archive in %s (set WINMAC_METAL_MTL4_COMPILER=1 or run Prepare all pipelines to migrate to Metal 4)\n",
+            fprintf(stderr, "silvex_metal: preserving warm Metal 3 pipeline archive in %s (set SVX_METAL_MTL4_COMPILER=1 or run Prepare all pipelines to migrate to Metal 4)\n",
                     m3_dir.UTF8String ?: "?");
         }
     }
@@ -800,7 +765,7 @@ static void init_cache(const char *given, BOOL archive_write)
     NSFileManager *fm = [NSFileManager defaultManager];
     NSError *err = nil;
     if (!external_cache_path(ir_dir) || ![fm createDirectoryAtPath:ir_dir withIntermediateDirectories:YES attributes:nil error:&err]) {
-        fprintf(stderr, "winmac_metal: no shader cache at %s: %s\n",
+        fprintf(stderr, "silvex_metal: no shader cache at %s: %s\n",
                 root.UTF8String ?: "?", err ? err.localizedDescription.UTF8String ?: "?" : "inside the source tree");
         if (mtl4_compiler_active) mtl4_compiler_active = init_mtl4_compilers(0);
         return;
@@ -822,7 +787,7 @@ static void init_cache(const char *given, BOOL archive_write)
     dispatch_qos_class_t qos = prebuild_mode() ? QOS_CLASS_USER_INITIATED : QOS_CLASS_UTILITY;
     dispatch_queue_attr_t qa = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, qos, 0);
     archive_save_group = dispatch_group_create();
-    if (archive_write) archive_save_queue = dispatch_queue_create("winmac.metal.archive_save", qa);
+    if (archive_write) archive_save_queue = dispatch_queue_create("silvex.metal.archive_save", qa);
     atexit(save_archive_at_exit);
 
     // Single directory scan for shard discovery and stale-temp cleanup.
@@ -841,8 +806,7 @@ static void init_cache(const char *given, BOOL archive_write)
             if (external_cache_path(p)) unlink(p.UTF8String);
             continue;
         }
-        int form = forms_ready() && [name hasPrefix:@"forms-"];
-        if ((!form && ![name hasPrefix:@"pipelines"]) || ![name hasSuffix:@".metallib"]) continue;
+        if (![name hasPrefix:@"pipelines"] || ![name hasSuffix:@".metallib"]) continue;
         u64 sz = file_size_bytes(p);
         if (!sz) {
             if (external_cache_path(p)) unlink(p.UTF8String);
@@ -864,13 +828,13 @@ static void init_cache(const char *given, BOOL archive_write)
         }
     }
 
-#if WINMAC_HAVE_MTL4
+#if SVX_HAVE_MTL4
     if (mtl4_compiler_active) {
         if (@available(macOS 26.0, *)) {
             if (init_mtl4_compilers(archive_write_enabled())) {
                 if (archive_write && prebuild_mode()) {
                     dispatch_queue_attr_t cqa = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_CONCURRENT, qos, 0);
-                    archive_save_queue = dispatch_queue_create("winmac.metal.archive_save", cqa);
+                    archive_save_queue = dispatch_queue_create("silvex.metal.archive_save", cqa);
                 }
                 u64 total_loaded4 = 0, refused4 = 0;
                 for (int kind = 0; kind < ARCHIVE_KINDS; kind++) {
@@ -889,7 +853,7 @@ static void init_cache(const char *given, BOOL archive_write)
                         } else {
                             if (external_cache_path(p)) unlink(p.UTF8String);
                             refused4++;
-                            fprintf(stderr, "winmac_metal: binary archive %s reload failed (%s), removed\n",
+                            fprintf(stderr, "silvex_metal: binary archive %s reload failed (%s), removed\n",
                                     p.lastPathComponent.UTF8String ?: "?", err.localizedDescription.UTF8String ?: "?");
                         }
                     }
@@ -901,7 +865,7 @@ static void init_cache(const char *given, BOOL archive_write)
                     atomic_store(&mtl4_next_shard_idx[kind], max_idx[kind] + 1);
                     atomic_store(&write_shard_idx[kind], max_idx[kind] + 1);
                 }
-                fprintf(stderr, "winmac_metal: shader cache %s (compiler=metal4, %llu shards read%s, req_tpg=%d)\n",
+                fprintf(stderr, "silvex_metal: shader cache %s (compiler=metal4, %llu shards read%s, req_tpg=%d)\n",
                         root.UTF8String ?: "?", (unsigned long long)total_loaded4,
                         refused4 ? ", stale removed" : "", req_tpg_enabled());
                 return;
@@ -970,7 +934,7 @@ static void init_cache(const char *given, BOOL archive_write)
         }
     }
     prebuild_slots_inited = 1;
-    fprintf(stderr, "winmac_metal: shader cache %s (compiler=metal3, %llu pipeline archives read%s)\n",
+    fprintf(stderr, "silvex_metal: shader cache %s (compiler=metal3, %llu pipeline archives read%s)\n",
             root.UTF8String ?: "?", (unsigned long long)total_loaded,
             refused ? ", some made by another macOS removed" : "");
 }
@@ -986,7 +950,7 @@ static NSUInteger archive_write_batch(int kind, NSArray<archive_add_block> *adds
     int append_idx = atomic_load(&tail_shard_idx[kind]);
     if (append_idx < 0 && atomic_load(&write_shard_idx[kind]) > ARCHIVE_MAX_SHARDS) {
         if (!atomic_exchange(&archive_kind_off[kind], 1))
-            fprintf(stderr, "winmac_metal: binary archive: all %d shards of %s are used; no more of this kind are saved\n",
+            fprintf(stderr, "silvex_metal: binary archive: all %d shards of %s are used; no more of this kind are saved\n",
                     ARCHIVE_MAX_SHARDS + 1, archive_shard_path(kind, 0).lastPathComponent.UTF8String ?: "?");
         atomic_fetch_add(&archive_dropped, adds.count);
         return 0;
@@ -1029,7 +993,7 @@ static NSUInteger archive_write_batch(int kind, NSArray<archive_add_block> *adds
         err = nil;
         if (archive_fail_next_save) {
             archive_fail_next_save = 0;
-            err = [NSError errorWithDomain:@"winmac" code:1 userInfo:@{NSLocalizedDescriptionKey: @"injected save failure"}];
+            err = [NSError errorWithDomain:@"silvex" code:1 userInfo:@{NSLocalizedDescriptionKey: @"injected save failure"}];
         } else {
             saved = [archive serializeToURL:[NSURL fileURLWithPath:tmp] error:&err];
         }
@@ -1081,7 +1045,7 @@ static NSUInteger archive_write_batch(int kind, NSArray<archive_add_block> *adds
     return kept;
 }
 
-#if WINMAC_HAVE_MTL4
+#if SVX_HAVE_MTL4
 static void save_mtl4_slot_on_queue(int kind, int slot)
 {
     if (@available(macOS 26.0, *)) {
@@ -1157,7 +1121,7 @@ static void save_mtl4_slot_on_queue(int kind, int slot)
 
 static void save_archive_kind_on_queue_ex(int kind, int force)
 {
-#if WINMAC_HAVE_MTL4
+#if SVX_HAVE_MTL4
     if (mtl4_compiler_active) {
         int n = mtl4_slot_count > 0 ? mtl4_slot_count : 1;
         int cur = mtl4_double_buffered ? (atomic_load_explicit(&mtl4_active_slot[kind], memory_order_acquire) % n) : 0;
@@ -1233,7 +1197,7 @@ static void enqueue_archive_add(int kind, void (^add_fn)(id<MTLBinaryArchive>, N
     });
 }
 
-#if WINMAC_HAVE_MTL4
+#if SVX_HAVE_MTL4
 static void schedule_mtl4_archive_flush(int kind, int slot, u64 dirty_after)
 {
     if (!archive_write_enabled() || !mtl4_serializers[kind][slot]) return;
@@ -1321,7 +1285,7 @@ static id<MTLRenderPipelineState> mtl4_lookup_render_archive(int kind, MTL4Pipel
 }
 
 // Whether a pipeline that is in none of the archives is compiled with the archives handed to the compiler too
-// (WINMAC_METAL_LOOKUP_ARCHIVES=1; before, always). They were all searched for it just before, and for a pipeline
+// (SVX_METAL_LOOKUP_ARCHIVES=1; before, always). They were all searched for it just before, and for a pipeline
 // whose programs are there with other blending or another format the compiler is no faster with them. But its
 // first use of them opens every one: 0.2 to 0.3 s with 87 files, 0.9 to 1.7 s with 266 (3.8 GB) on an M5 Pro
 // (family 10, macOS 27), measured alone; in play the first new screen pass held the picture for 1.2 to 1.4 s.
@@ -1329,7 +1293,7 @@ static int compiler_reads_archives(void)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_METAL_LOOKUP_ARCHIVES");
+        const char *e = getenv("SVX_METAL_LOOKUP_ARCHIVES");
         on = e && strcmp(e, "1") == 0;
     }
     return on;
@@ -1350,7 +1314,7 @@ static void note_slow_compile(const char *label, const void *pipeline, u64 ms)
 {
     static _Atomic u64 lines;
     if (ms < 50 || prebuild_mode() || atomic_fetch_add(&lines, 1) >= 300) return;
-    fprintf(stderr, "winmac_metal: %s pipeline %p was in no archive: compiled in %llu ms\n", label, pipeline, (unsigned long long)ms);
+    fprintf(stderr, "silvex_metal: %s pipeline %p was in no archive: compiled in %llu ms\n", label, pipeline, (unsigned long long)ms);
 }
 
 API_AVAILABLE(macos(26.0))
@@ -1389,54 +1353,9 @@ static id<MTLRenderPipelineState> mtl4_build_render_pipeline(int archive_kind, c
     } else {
         static _Atomic u64 mtl4_g_fb;
         if (atomic_fetch_add(&mtl4_g_fb, 1) < 8)
-            fprintf(stderr, "winmac_metal: MTL4Compiler %s failed (%s); falling back to Metal 3\n",
+            fprintf(stderr, "silvex_metal: MTL4Compiler %s failed (%s); falling back to Metal 3\n",
                     label, err.localizedDescription.UTF8String ?: "?");
         if (out_err) *out_err = err;
-    }
-    return pipeline;
-}
-
-// The compute pipeline of a mesh program's form: out of the forms' archives (`found`), else nil in play; a preparation
-// compiles it and keeps it there.
-API_AVAILABLE(macos(26.0))
-static id<MTLComputePipelineState> mtl4_build_compute_form(MTL4ComputePipelineDescriptor *d4, uint32_t *found, NSError **out_err)
-{
-    const int kind = ARCHIVE_KIND_FORM_C;
-    NSArray *arcs = read_mtl4_archives_by_kind[kind];
-    NSUInteger n = binary_archives_enabled() ? arcs.count : 0;
-    NSUInteger start = atomic_load_explicit(&mtl4_last_hit_shard[kind], memory_order_relaxed);
-    if (start >= n) start = 0;
-    for (NSUInteger off = 0; off < n; off++) {
-        NSUInteger idx = (start + off) % n;
-        id<MTL4Archive> arc = arcs[idx];
-        id<MTLComputePipelineState> pso = [arc newComputePipelineStateWithDescriptor:d4 error:nil];
-        if (!pso) continue;
-        if (idx != start) atomic_store_explicit(&mtl4_last_hit_shard[kind], idx, memory_order_relaxed);
-        atomic_fetch_add(&archive_hits, 1);
-        *found = 1;
-        return pso;
-    }
-    if (n) atomic_fetch_add(&archive_misses, 1);
-    if (!forms_prepare()) return nil;
-    NSError *err = nil;
-    __block int compiled_slot = 0;
-    __block u64 dirty_after = 0;
-    id<MTLComputePipelineState> pipeline = compile_with_retry("form-compute", &err, ^id(NSError **e) {
-        int s = mtl4_acquire_slot_rdlock(kind);
-        id<MTL4Compiler> comp4 = mtl4_compilers[kind][s];
-        id<MTLComputePipelineState> pso = [comp4 newComputePipelineStateWithDescriptor:d4 compilerTaskOptions:nil error:e];
-        if (pso && mtl4_serializers[kind][s]) {
-            compiled_slot = s;
-            dirty_after = atomic_fetch_add_explicit(&mtl4_slot_dirty[kind][s], 1, memory_order_acq_rel) + 1;
-        }
-        pthread_rwlock_unlock(&mtl4_slot_rwlock[kind][s]);
-        return pso;
-    });
-    if (pipeline) {
-        atomic_fetch_add(&archive_added, 1);
-        if (dirty_after) schedule_mtl4_archive_flush(kind, compiled_slot, dirty_after);
-    } else if (out_err) {
-        *out_err = err;
     }
     return pipeline;
 }

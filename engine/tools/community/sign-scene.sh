@@ -4,5 +4,5 @@
 set -eu
 [ $# -eq 2 ] && [ -f "$1" ] && [ -f "$2" ] || { sed -n '2,3p' "$0" | sed 's/^# //' >&2; exit 2; }
 rm -f "$1.sig"
-ssh-keygen -Y sign -q -f "$2" -n winmac-scene "$1"
+ssh-keygen -Y sign -q -f "$2" -n silvex-scene "$1"
 echo "$1.sig"

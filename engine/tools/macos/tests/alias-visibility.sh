@@ -1,6 +1,6 @@
 #!/bin/sh
 # Two MTLBuffers over the same memory, as title memory often has: is a write through one seen through the other behind
-# the barriers the Metal 4 bridge makes (WINMAC_MTL4_ALIAS_VISIBILITY, tools/metal/bridge/mtl4-cmd-submit.h)? The
+# the barriers the Metal 4 bridge makes (SVX_MTL4_ALIAS_VISIBILITY, tools/metal/bridge/mtl4-cmd-submit.h)? The
 # reader's caches hold the old values first. Says how often plain Device visibility reads old ones, which depends on
 # the chip, and fails when ResourceAlias does. Needs macOS 26 and a Mac with Metal 4; takes about 3 seconds.
 set -e

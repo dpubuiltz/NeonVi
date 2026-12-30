@@ -246,7 +246,7 @@ int main(void)
     struct hdr_picture h;
     const char *headroom = getenv("HEADROOM"), *menu = getenv("MENU_HDR");
     // The menu's word wins over the launcher's.
-    assert(hdr_asked() == (getenv("WINMAC_HDR") && strcmp(getenv("WINMAC_HDR"), "0")));
+    assert(hdr_asked() == (getenv("SVX_HDR") && strcmp(getenv("SVX_HDR"), "0")));
     if (menu) {
         atomic_store(&hdr_menu[HDR_OUTPUT], atoi(menu) * 1000 + 1);
         assert(hdr_asked() == atoi(menu) && hdr_shown_off() == !atoi(menu));
@@ -267,36 +267,36 @@ check() {
     got=$(env "$@" "$TMP/set")
     case $got in "$want"*) echo "$* : $got" ;; *) echo "$*: got '$got', want '$want'" >&2; exit 1 ;; esac
 }
-check '0 cap=0' WINMAC_HDR=1
-check '1 cap=508' WINMAC_HDR_CAP=1
-check '1 cap=1624' WINMAC_HDR_CAP=1 HEADROOM=8
-check '1 cap=0' WINMAC_HDR_CAP=1 HEADROOM=0
-check '0 cap=0' WINMAC_HDR_CAP=0
-check '1 cap=0 tone=1000 to 508' WINMAC_HDR_TONE_MAP=1
-check '0 cap=0 tone=0 to 0 hud=200 x0.667' WINMAC_HDR_HUD=1
-check '0 cap=0 tone=0 to 0 hud=500 x1.000' WINMAC_HDR_HUD=500
-check '0 cap=0 tone=0 to 0 hud=200 x0.452' WINMAC_HDR_HUD=200 WINMAC_HDR_TITLE_WHITE=442
-check '1 cap=400 ' WINMAC_HDR_PEAK=400
-check '1 cap=508 ' WINMAC_HDR_PEAK=1000
-check '1 cap=0 tone=0 to 0 hud=200 x1.000 gain=0.667' WINMAC_HDR_HUD=200 WINMAC_HDR_SCENE_WHITE=200
+check '0 cap=0' SVX_HDR=1
+check '1 cap=508' SVX_HDR_CAP=1
+check '1 cap=1624' SVX_HDR_CAP=1 HEADROOM=8
+check '1 cap=0' SVX_HDR_CAP=1 HEADROOM=0
+check '0 cap=0' SVX_HDR_CAP=0
+check '1 cap=0 tone=1000 to 508' SVX_HDR_TONE_MAP=1
+check '0 cap=0 tone=0 to 0 hud=200 x0.667' SVX_HDR_HUD=1
+check '0 cap=0 tone=0 to 0 hud=500 x1.000' SVX_HDR_HUD=500
+check '0 cap=0 tone=0 to 0 hud=200 x0.452' SVX_HDR_HUD=200 SVX_HDR_TITLE_WHITE=442
+check '1 cap=400 ' SVX_HDR_PEAK=400
+check '1 cap=508 ' SVX_HDR_PEAK=1000
+check '1 cap=0 tone=0 to 0 hud=200 x1.000 gain=0.667' SVX_HDR_HUD=200 SVX_HDR_SCENE_WHITE=200
 # A brighter picture's brightest is brighter too: rolled off from 1000 nits, a screen of 1100 would get up to 1333.
-check '1 cap=0 tone=1333 to 1100 hud=0 x1.000 gain=1.333' WINMAC_HDR_TONE_MAP=1 WINMAC_HDR_SCENE_WHITE=400 HEADROOM=5.4187
-check '1 cap=0 tone=667 to 508' WINMAC_HDR_TONE_MAP=1 WINMAC_HDR_SCENE_WHITE=200
-check '1 cap=0 tone=0 to 0 hud=0 x1.000 gain=1.000 black=0.10 saturation=1.20' WINMAC_HDR_BLACK=0.1 WINMAC_HDR_SATURATION=120
-check '1 cap=508 tone=0 to 0 hud=200 x0.667 gain=1.000 black=0.00 saturation=1.00' WINMAC_HDR_PRESET=xdr
-check '1 cap=508 tone=1000 to 508 hud=200 x0.667' WINMAC_HDR_PRESET=oled
-check '1 cap=400 tone=1000 to 400 hud=200 x0.667 gain=1.000 black=0.10' WINMAC_HDR_PRESET=hdr400
-check '1 cap=600 tone=0 to 0 hud=0 ' WINMAC_HDR_PRESET=xdr WINMAC_HDR_HUD=0 WINMAC_HDR_PEAK=600 HEADROOM=4
-check '1 cap=508 tone=0 to 0 hud=0 x1.000 gain=1.000 black=0.00 saturation=1.00 split=1' WINMAC_HDR_CAP=1 WINMAC_HDR_SPLIT=1
-check '0 cap=0' WINMAC_HDR_SPLIT=1
-check '1 cap=0 tone=0 to 0 hud=0 x1.000 gain=1.000 black=0.00 saturation=1.00 split=0 shadows=1.50' WINMAC_HDR_SHADOWS=1.5
-check '1 cap=0 tone=0 to 0 hud=0 x1.000 gain=1.000 black=0.00 saturation=1.00 split=0 shadows=4.00' WINMAC_HDR_SHADOWS=9
+check '1 cap=0 tone=1333 to 1100 hud=0 x1.000 gain=1.333' SVX_HDR_TONE_MAP=1 SVX_HDR_SCENE_WHITE=400 HEADROOM=5.4187
+check '1 cap=0 tone=667 to 508' SVX_HDR_TONE_MAP=1 SVX_HDR_SCENE_WHITE=200
+check '1 cap=0 tone=0 to 0 hud=0 x1.000 gain=1.000 black=0.10 saturation=1.20' SVX_HDR_BLACK=0.1 SVX_HDR_SATURATION=120
+check '1 cap=508 tone=0 to 0 hud=200 x0.667 gain=1.000 black=0.00 saturation=1.00' SVX_HDR_PRESET=xdr
+check '1 cap=508 tone=1000 to 508 hud=200 x0.667' SVX_HDR_PRESET=oled
+check '1 cap=400 tone=1000 to 400 hud=200 x0.667 gain=1.000 black=0.10' SVX_HDR_PRESET=hdr400
+check '1 cap=600 tone=0 to 0 hud=0 ' SVX_HDR_PRESET=xdr SVX_HDR_HUD=0 SVX_HDR_PEAK=600 HEADROOM=4
+check '1 cap=508 tone=0 to 0 hud=0 x1.000 gain=1.000 black=0.00 saturation=1.00 split=1' SVX_HDR_CAP=1 SVX_HDR_SPLIT=1
+check '0 cap=0' SVX_HDR_SPLIT=1
+check '1 cap=0 tone=0 to 0 hud=0 x1.000 gain=1.000 black=0.00 saturation=1.00 split=0 shadows=1.50' SVX_HDR_SHADOWS=1.5
+check '1 cap=0 tone=0 to 0 hud=0 x1.000 gain=1.000 black=0.00 saturation=1.00 split=0 shadows=4.00' SVX_HDR_SHADOWS=9
 # HDR turned off in the menu while the title draws HDR10: its white is SDR white, nothing is brighter, and the HUD stays with the scene.
 check '1 cap=203 tone=437 to 203 hud=0 x1.000 gain=0.437 black=0.00 saturation=1.00 split=0 shadows=1.00' \
-    MENU_HDR=0 WINMAC_HDR=1 WINMAC_HDR_TITLE_WHITE=465 WINMAC_HDR_HUD=100 WINMAC_HDR_SATURATION=150 WINMAC_HDR_SHADOWS=1 WINMAC_HDR_SPLIT=1
-check '0 cap=0' MENU_HDR=1 WINMAC_HDR=0
+    MENU_HDR=0 SVX_HDR=1 SVX_HDR_TITLE_WHITE=465 SVX_HDR_HUD=100 SVX_HDR_SATURATION=150 SVX_HDR_SHADOWS=1 SVX_HDR_SPLIT=1
+check '0 cap=0' MENU_HDR=1 SVX_HDR=0
 
-check '1 cap=0 tone=0 to 0 hud=200 x0.667 gain=1.000 black=0.00 saturation=1.00 split=1' WINMAC_HDR_HUD=1 WINMAC_HDR_SPLIT=1
+check '1 cap=0 tone=0 to 0 hud=200 x0.667 gain=1.000 black=0.00 saturation=1.00 split=1' SVX_HDR_HUD=1 SVX_HDR_SPLIT=1
 
 # The HUD's layer in the title's passes: hdr_hud_pass as it is, on made-up command streams, with a texture that is a plain struct.
 {

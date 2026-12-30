@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # WinMac by sahib453 and the WinMac contributors, https://github.com/sahib453/WinMac. GPL-3.0-or-later, credit required: see NOTICE.
-"""Run and compare WinMac's benchmark scenes (docs/scenes.md).
+"""Run and compare Silvex's benchmark scenes (docs/scenes.md).
 
     benchmark.py scene <scene.json> --exe <game.exe> [--name baseline] [--from-env]
 
 A scene file describes a route. The game plays it by itself with a private copy of the saves folder, closes after the
 measured time, and a report is written outside the repository, under
-~/Library/Application Support/WinMac/Benchmarks/<scene id>/runs/.
+~/Library/Application Support/Silvex/Benchmarks/<scene id>/runs/.
 
-While it runs it prints "PHASE preparing|loading|measuring|done" and "PROGRESS <seconds> <of>" for WinMac.app.
+While it runs it prints "PHASE preparing|loading|measuring|done" and "PROGRESS <seconds> <of>" for Silvex.app.
 """
 from __future__ import annotations
 
@@ -27,18 +27,18 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SUPPORT = Path.home() / "Library" / "Application Support" / "WinMac"
+SUPPORT = Path.home() / "Library" / "Application Support" / "Silvex"
 DEFAULT_DIR = SUPPORT / "Benchmarks"
 SIGNERS = ROOT / "tools" / "macos" / "launcher" / "release-signers.txt"
 # What the run itself sets, so that nobody has to be at the keyboard. It is not part of the player's settings.
 OWN = {
-    "WINMAC_KEYS": "menu:Enter", "WINMAC_HOST_PADS": "0", "WINMAC_HOST_KEYS": "0", "WINMAC_DUALSENSE": "0",
-    "WINMAC_PAD_RUMBLE": "0", "WINMAC_KEYMAP": "pc", "WINMAC_METAL_STATS": "1", "WINMAC_METAL_HITCH_MS": "100",
-    "WINMAC_BENCHMARK": "1", "WINMAC_SAVES_FOLDER": "0",
+    "SVX_KEYS": "menu:Enter", "SVX_HOST_PADS": "0", "SVX_HOST_KEYS": "0", "SVX_DUALSENSE": "0",
+    "SVX_PAD_RUMBLE": "0", "SVX_KEYMAP": "pc", "SVX_METAL_STATS": "1", "SVX_METAL_HITCH_MS": "100",
+    "SVX_BENCHMARK": "1", "SVX_SAVES_FOLDER": "0",
 }
 PATHS = re.compile(r"_(DIR|PATH|FILE|ROOT|LOG|URL|EXE)$")
-NOT_SETTINGS = set(OWN) | {"WINMAC_SCENE", "WINMAC_SCENE_SIGNERS", "WINMAC_TITLE_PROFILE", "WINMAC_GPU", "WINMAC_CONFIG",
-                           "WINMAC_BENCHMARK_DIR", "WINMAC_FRAME_RATE"}
+NOT_SETTINGS = set(OWN) | {"SVX_SCENE", "SVX_SCENE_SIGNERS", "SVX_TITLE_PROFILE", "SVX_GPU", "SVX_CONFIG",
+                           "SVX_BENCHMARK_DIR", "SVX_FRAME_RATE"}
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 FIELD = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)=([^\s]+)")
 STAMP = re.compile(r"^(\d{4}-\d{2}-\d{2}T\S+)")
@@ -70,9 +70,9 @@ def mac_path(value: str) -> Path:
 
 
 def default_data_dir(env: dict[str, str]) -> Path | None:
-    if env.get("WINMAC_DATA_DIR"):
-        return mac_path(env["WINMAC_DATA_DIR"])
-    config = Path(env.get("WINMAC_CONFIG") or ROOT / "winmac.toml")
+    if env.get("SVX_DATA_DIR"):
+        return mac_path(env["SVX_DATA_DIR"])
+    config = Path(env.get("SVX_CONFIG") or ROOT / "silvex.toml")
     if config.is_file():
         try:
             import tomllib
@@ -109,7 +109,7 @@ def copy_tree(src: Path, dst: Path) -> None:
 
 
 def uncap_copy(data: Path) -> int:
-    """Set the F10 menu's saved frame-rate cap to default in the private copy: it wins over WINMAC_FRAME_RATE."""
+    """Set the F10 menu's saved frame-rate cap to default in the private copy: it wins over SVX_FRAME_RATE."""
     changed = 0
     for path in data.glob("*/settings.ini"):
         text = path.read_bytes()
@@ -323,7 +323,7 @@ def _number(value: str) -> float | int:
 
 
 def benchmark_dir(env: dict[str, str]) -> Path:
-    return Path(env.get("WINMAC_BENCHMARK_DIR") or DEFAULT_DIR)
+    return Path(env.get("SVX_BENCHMARK_DIR") or DEFAULT_DIR)
 
 
 def history_summary(base: Path) -> int:
@@ -353,12 +353,12 @@ def read_scene(path: Path, env: dict[str, str], unsigned: bool) -> dict:
         signature = Path(str(path) + ".sig")
         if not signature.is_file():
             raise ValueError(f"{path.name} has no signature beside it. For a scene of your own, add --unsigned")
-        signers = Path(env.get("WINMAC_SCENE_SIGNERS") or SIGNERS)
+        signers = Path(env.get("SVX_SCENE_SIGNERS") or SIGNERS)
         done = subprocess.run(["/usr/bin/ssh-keygen", "-Y", "verify", "-f", str(signers), "-I", "release",
-                               "-n", "winmac-scene", "-s", str(signature)], input=text, stdout=subprocess.DEVNULL,
+                               "-n", "silvex-scene", "-s", str(signature)], input=text, stdout=subprocess.DEVNULL,
                               stderr=subprocess.DEVNULL)
         if done.returncode != 0:
-            raise ValueError(f"the signature of {path.name} is not from WinMac's maintainer")
+            raise ValueError(f"the signature of {path.name} is not from Silvex's maintainer")
     try:
         scene = json.loads(text.decode("utf-8"))
         info = {"id": str(scene["id"]), "version": int(scene["version"]), "name": str(scene["name"]),
@@ -394,15 +394,15 @@ def app_version() -> str:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Run one of WinMac's benchmark scenes (docs/scenes.md).")
+    p = argparse.ArgumentParser(description="Run one of Silvex's benchmark scenes (docs/scenes.md).")
     p.add_argument("command", nargs="?", choices=["scene"], help="play a scene file")
     p.add_argument("scene", nargs="?", help="the scene file; its signature is <file>.sig")
     p.add_argument("--unsigned", action="store_true", help="play a scene of your own that has no signature")
-    p.add_argument("--exe", help="path to the user's title executable (or set WINMAC_GAME_EXE)")
+    p.add_argument("--exe", help="path to the user's title executable (or set SVX_GAME_EXE)")
     p.add_argument("--name", "--label", dest="name", default="run", help="name for this run (default: run)")
     p.add_argument("--comment", default="", help="free-form comment stored with the result")
     p.add_argument("--from-env", action="store_true",
-                   help="use the WINMAC_* switches and RAYS of the environment as they are, instead of the options below")
+                   help="use the SVX_* switches and RAYS of the environment as they are, instead of the options below")
     p.add_argument("--env", action="append", default=[], metavar="KEY=VALUE",
                    help="pass an environment variable to the launch; repeatable (later entries win)")
     p.add_argument("--output", default="1920x1080", help="native output size (default: 1920x1080)")
@@ -437,27 +437,27 @@ def build_env(args: argparse.Namespace, private_data: Path, scene_file: Path, ba
               overrides: dict[str, str]) -> dict[str, str]:
     env = base.copy()
     if not args.from_env:
-        for key in ("WINMAC_UPSCALER", "WINMAC_FSR4", "WINMAC_FSR4_MODE", "WINMAC_FSR4_ROOT",
-                    "WINMAC_SHADERS_DIR", "WINMAC_SHADER_REPLACE_DIR", "WINMAC_SHADER_REPLACE",
-                    "WINMAC_TITLE_PROFILE", "WINMAC_CONTROLS_FILE", "WINMAC_AB", "WINMAC_AB_SIDE", "WINMAC_SET"):
+        for key in ("SVX_UPSCALER", "SVX_FSR4", "SVX_FSR4_MODE", "SVX_FSR4_ROOT",
+                    "SVX_SHADERS_DIR", "SVX_SHADER_REPLACE_DIR", "SVX_SHADER_REPLACE",
+                    "SVX_TITLE_PROFILE", "SVX_CONTROLS_FILE", "SVX_AB", "SVX_AB_SIDE", "SVX_SET"):
             env.pop(key, None)
         env.update({
-            "WINMAC_GPU": "metal",
-            "WINMAC_CONSOLE": args.console,
-            "WINMAC_OUTPUT": args.output,
+            "SVX_GPU": "metal",
+            "SVX_CONSOLE": args.console,
+            "SVX_OUTPUT": args.output,
             "RAYS": args.rays,
-            "WINMAC_UPSCALER_MODE": args.render,
-            "WINMAC_FIDELITYFX_METALFX": "temporal",
-            "WINMAC_METALFX_FG": "1" if args.framegen else "0",
-            "WINMAC_PREWARM": "auto",
+            "SVX_UPSCALER_MODE": args.render,
+            "SVX_FIDELITYFX_METALFX": "temporal",
+            "SVX_METALFX_FG": "1" if args.framegen else "0",
+            "SVX_PREWARM": "auto",
         })
         if args.console == "series-x":
-            env["WINMAC_UPSCALER"] = "metalfx"
+            env["SVX_UPSCALER"] = "metalfx"
     env.update(OWN)
     env.update({
-        "WINMAC_FRAME_RATE": str(args.frame_rate),
-        "WINMAC_SCENE": windows_path(scene_file),
-        "WINMAC_DATA_DIR": windows_path(private_data),
+        "SVX_FRAME_RATE": str(args.frame_rate),
+        "SVX_SCENE": windows_path(scene_file),
+        "SVX_DATA_DIR": windows_path(private_data),
     })
     # Explicit --env entries are applied last so a user can test any switch.
     env.update(overrides)
@@ -467,21 +467,21 @@ def build_env(args: argparse.Namespace, private_data: Path, scene_file: Path, ba
 def switches(env: dict[str, str]) -> dict[str, str]:
     """The settings this run was given: every switch but paths and what the benchmark sets by itself."""
     return {k: v for k, v in sorted(env.items())
-            if (k.startswith("WINMAC_") or k in ("RAYS", "RAYS_PLUS", "WINEMSYNC"))
+            if (k.startswith(("SVX_", "SILVEX_AUDIO_")) or k in ("RAYS", "RAYS_PLUS", "WINEMSYNC"))
             and k not in NOT_SETTINGS and not PATHS.search(k) and "/" not in v and "\\" not in v and len(v) <= 64}
 
 
 def effective_settings(env: dict[str, str], seconds: int, clock: str) -> dict:
-    rate = env.get("WINMAC_FRAME_RATE", "")
-    own = env.get("WINMAC_UPSCALER", "").lower() == "own"
+    rate = env.get("SVX_FRAME_RATE", "")
+    own = env.get("SVX_UPSCALER", "").lower() == "own"
     return {
-        "console": "series-x" if env.get("WINMAC_CONSOLE", "").lower() == "series-x" else "series-s",
-        "output": env.get("WINMAC_OUTPUT") or "1920x1080",
+        "console": "series-x" if env.get("SVX_CONSOLE", "").lower() == "series-x" else "series-s",
+        "output": env.get("SVX_OUTPUT") or "1920x1080",
         "rays": env.get("RAYS") or "0",
-        "render": env.get("WINMAC_UPSCALER_MODE") or "balanced",
-        "upscaler": "own" if own else "fsr4" if env.get("WINMAC_FSR4") in ("1", "412") else "metalfx",
+        "render": env.get("SVX_UPSCALER_MODE") or "balanced",
+        "upscaler": "own" if own else "fsr4" if env.get("SVX_FSR4") in ("1", "412") else "metalfx",
         # play-main-mac.sh turns it on where macOS has it, unless told otherwise.
-        "framegen": env.get("WINMAC_METALFX_FG", "1") != "0",
+        "framegen": env.get("SVX_METALFX_FG", "1") != "0",
         "frame_rate": int(rate) if rate.isdigit() else 0,
         "duration_s": seconds,
         "clock": clock,
@@ -490,7 +490,7 @@ def effective_settings(env: dict[str, str], seconds: int, clock: str) -> dict:
 
 def environment_header(env: dict[str, str], settings: dict, scene: dict, name: str, comment: str) -> str:
     lines = [
-        "=== WinMac benchmark ===",
+        "=== Silvex benchmark ===",
         f"scene: {scene['id']} version {scene['version']}",
         f"name: {name}",
         f"comment: {comment}",
@@ -613,9 +613,9 @@ def main(argv: list[str] | None = None) -> int:
         scene = read_scene(scene_file, env_base, args.unsigned)
     except (OSError, ValueError) as exc:
         return refuse(str(exc))
-    exe_arg = args.exe or env_base.get("WINMAC_GAME_EXE")
+    exe_arg = args.exe or env_base.get("SVX_GAME_EXE")
     if not exe_arg:
-        return refuse("Give the title executable with --exe or WINMAC_GAME_EXE (use your own game files outside the repository).")
+        return refuse("Give the title executable with --exe or SVX_GAME_EXE (use your own game files outside the repository).")
     exe = mac_path(exe_arg).expanduser().resolve()
     if not exe.is_file() or exe.suffix.lower() != ".exe":
         return refuse(f"Not the title's .exe file: {exe}")
@@ -636,7 +636,7 @@ def main(argv: list[str] | None = None) -> int:
     env = build_env(args, private_data, played, env_base, overrides)
     settings = effective_settings(env, scene["seconds"], json.loads(played.read_text())["clock"])
     given = switches(env)
-    runtime = {k: env[k] for k in ("WINMAC_WINE_ARM64", "WINMAC_ARM64_TRANSLATOR", "WINEPREFIX", "WINE") if k in env}
+    runtime = {k: env[k] for k in ("SVX_WINE_ARM64", "SVX_ARM64_TRANSLATOR", "WINEPREFIX", "WINE") if k in env}
 
     print(f"{scene['name']}: {settings['output']}, {settings['console']}, rays {settings['rays']}, "
           f"{settings['upscaler']} {settings['render']}, frame generation {'on' if settings['framegen'] else 'off'}, "

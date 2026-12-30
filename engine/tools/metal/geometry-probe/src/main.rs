@@ -13,7 +13,7 @@ use objc2_metal::{
     MTLCreateSystemDefaultDevice, MTLDataType, MTLDevice, MTLFunctionConstantValues, MTLLibrary, MTLMeshRenderPipelineDescriptor,
     MTLPipelineOption, MTLPixelFormat,
 };
-use winmac_metal_host::msc::{self, NO_ROOT_SIGNATURE, STAGE_GEOMETRY};
+use silvex_metal_host::msc::{self, NO_ROOT_SIGNATURE, STAGE_GEOMETRY};
 
 const STAGE_VERTEX: u32 = 1;
 
@@ -22,7 +22,7 @@ fn main() {
     for path in std::env::args().skip(1) {
         let vs = std::fs::read(&path).expect("read");
         println!("== {path} ({} bytes)", vs.len());
-        let gs = match winmac_shader::emit::rectangle_gs(&vs) {
+        let gs = match silvex_shader::emit::rectangle_gs(&vs) {
             Ok(g) => g,
             Err(e) => {
                 println!("  rectangle_gs: {e}");

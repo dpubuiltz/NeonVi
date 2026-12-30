@@ -608,6 +608,179 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
+name = "silvex"
+version = "0.1.19"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "clap",
+ "memchr",
+ "silvex-core",
+ "silvex-game",
+ "silvex-gpu",
+ "silvex-hle",
+ "silvex-loader",
+ "silvex-pe",
+ "silvex-shader",
+ "silvex-ultrawide",
+ "tracing",
+ "walkdir",
+]
+
+[[package]]
+name = "silvex-core"
+version = "0.1.19"
+dependencies = [
+ "anyhow",
+ "serde",
+ "tempfile",
+ "thiserror",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "silvex-formats"
+version = "0.1.19"
+dependencies = [
+ "fast-bcpack",
+]
+
+[[package]]
+name = "silvex-game"
+version = "0.1.19"
+dependencies = [
+ "memchr",
+ "miniz_oxide",
+ "serde",
+ "silvex-core",
+ "silvex-formats",
+ "silvex-loader",
+ "thiserror",
+ "tracing",
+ "windows-sys",
+]
+
+[[package]]
+name = "silvex-gpu"
+version = "0.1.19"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "mimalloc",
+ "miniz_oxide",
+ "rayon",
+ "silvex-core",
+ "silvex-formats",
+ "silvex-gpu",
+ "silvex-metal-proto",
+ "silvex-pipeline",
+ "silvex-shader",
+ "tempfile",
+ "tracing",
+ "tracing-subscriber",
+ "windows",
+ "windows-sys",
+]
+
+[[package]]
+name = "silvex-hle"
+version = "0.1.19"
+dependencies = [
+ "blake3",
+ "fast-bcpack",
+ "miniz_oxide",
+ "opus-pure",
+ "silvex-core",
+ "silvex-formats",
+ "silvex-game",
+ "silvex-gpu",
+ "silvex-loader",
+ "silvex-pe",
+ "tempfile",
+ "tracing",
+ "windows",
+ "windows-core",
+ "windows-sys",
+ "zlib-rs",
+]
+
+[[package]]
+name = "silvex-loader"
+version = "0.1.19"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "iced-x86",
+ "silvex-core",
+ "silvex-pe",
+ "tempfile",
+ "thiserror",
+ "tracing",
+ "windows-sys",
+]
+
+[[package]]
+name = "silvex-metal-host"
+version = "0.1.19"
+dependencies = [
+ "blake3",
+ "block2",
+ "dispatch2",
+ "objc2",
+ "objc2-foundation",
+ "objc2-metal",
+ "silvex-metal-proto",
+]
+
+[[package]]
+name = "silvex-metal-proto"
+version = "0.1.19"
+dependencies = [
+ "windows",
+ "windows-sys",
+]
+
+[[package]]
+name = "silvex-pe"
+version = "0.1.19"
+dependencies = [
+ "object",
+ "thiserror",
+]
+
+[[package]]
+name = "silvex-pipeline"
+version = "0.1.19"
+dependencies = [
+ "anyhow",
+ "blake3",
+ "silvex-core",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "silvex-shader"
+version = "0.1.19"
+dependencies = [
+ "miniz_oxide",
+ "silvex-metal-host",
+ "silvex-metal-proto",
+ "thiserror",
+ "windows",
+ "windows-sys",
+]
+
+[[package]]
+name = "silvex-ultrawide"
+version = "0.1.19"
+dependencies = [
+ "miniz_oxide",
+]
+
+[[package]]
 name = "smallvec"
 version = "1.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -937,179 +1110,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3949bd5b99cafdf1c7ca86b43ca564028dfe27d66958f2470940f73d86d75b37"
 dependencies = [
  "windows-link",
-]
-
-[[package]]
-name = "winmac"
-version = "0.1.19"
-dependencies = [
- "anyhow",
- "blake3",
- "clap",
- "memchr",
- "tracing",
- "walkdir",
- "winmac-core",
- "winmac-game",
- "winmac-gpu",
- "winmac-hle",
- "winmac-loader",
- "winmac-pe",
- "winmac-shader",
- "winmac-ultrawide",
-]
-
-[[package]]
-name = "winmac-core"
-version = "0.1.19"
-dependencies = [
- "anyhow",
- "serde",
- "tempfile",
- "thiserror",
- "toml",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "winmac-formats"
-version = "0.1.19"
-dependencies = [
- "fast-bcpack",
-]
-
-[[package]]
-name = "winmac-game"
-version = "0.1.19"
-dependencies = [
- "memchr",
- "miniz_oxide",
- "serde",
- "thiserror",
- "tracing",
- "windows-sys",
- "winmac-core",
- "winmac-formats",
- "winmac-loader",
-]
-
-[[package]]
-name = "winmac-gpu"
-version = "0.1.19"
-dependencies = [
- "anyhow",
- "blake3",
- "mimalloc",
- "miniz_oxide",
- "rayon",
- "tempfile",
- "tracing",
- "tracing-subscriber",
- "windows",
- "windows-sys",
- "winmac-core",
- "winmac-formats",
- "winmac-gpu",
- "winmac-metal-proto",
- "winmac-pipeline",
- "winmac-shader",
-]
-
-[[package]]
-name = "winmac-hle"
-version = "0.1.19"
-dependencies = [
- "blake3",
- "fast-bcpack",
- "miniz_oxide",
- "opus-pure",
- "tempfile",
- "tracing",
- "windows",
- "windows-core",
- "windows-sys",
- "winmac-core",
- "winmac-formats",
- "winmac-game",
- "winmac-gpu",
- "winmac-loader",
- "winmac-pe",
- "zlib-rs",
-]
-
-[[package]]
-name = "winmac-loader"
-version = "0.1.19"
-dependencies = [
- "anyhow",
- "blake3",
- "iced-x86",
- "tempfile",
- "thiserror",
- "tracing",
- "windows-sys",
- "winmac-core",
- "winmac-pe",
-]
-
-[[package]]
-name = "winmac-metal-host"
-version = "0.1.19"
-dependencies = [
- "blake3",
- "block2",
- "dispatch2",
- "objc2",
- "objc2-foundation",
- "objc2-metal",
- "winmac-metal-proto",
-]
-
-[[package]]
-name = "winmac-metal-proto"
-version = "0.1.19"
-dependencies = [
- "windows",
- "windows-sys",
-]
-
-[[package]]
-name = "winmac-pe"
-version = "0.1.19"
-dependencies = [
- "object",
- "thiserror",
-]
-
-[[package]]
-name = "winmac-pipeline"
-version = "0.1.19"
-dependencies = [
- "anyhow",
- "blake3",
- "tempfile",
- "tracing",
- "winmac-core",
-]
-
-[[package]]
-name = "winmac-shader"
-version = "0.1.19"
-dependencies = [
- "miniz_oxide",
- "thiserror",
- "windows",
- "windows-sys",
- "winmac-metal-host",
- "winmac-metal-proto",
-]
-
-[[package]]
-name = "winmac-ultrawide"
-version = "0.1.19"
-dependencies = [
- "miniz_oxide",
 ]
 
 [[package]]

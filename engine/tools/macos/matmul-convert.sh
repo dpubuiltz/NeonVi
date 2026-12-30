@@ -3,9 +3,9 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cache=$1
 work=$2
-export WINMAC_MSC_LIB="${WINMAC_MSC_LIB:-$root/target/wine-cx/lib/external/D3DMetal.framework/Versions/A/Resources/libmetalirconverter.dylib}"
-if [[ ! -f "$WINMAC_MSC_LIB" ]]; then
-    echo "Set WINMAC_MSC_LIB to the local x86_64 Metal IR converter" >&2
+export SVX_MSC_LIB="${SVX_MSC_LIB:-$root/target/wine-cx/lib/external/D3DMetal.framework/Versions/A/Resources/libmetalirconverter.dylib}"
+if [[ ! -f "$SVX_MSC_LIB" ]]; then
+    echo "Set SVX_MSC_LIB to the local x86_64 Metal IR converter" >&2
     exit 1
 fi
 target=${3:-matmul}
@@ -71,13 +71,13 @@ int main(int argc, char **argv) {
 OBJC
 } | /usr/bin/clang -arch x86_64 -O2 -fobjc-arc -framework Foundation -framework Metal \
     -Wl,-stack_size,0x4000000 -x objective-c - -o "$work/convert"
-(cd "$root" && cargo run --quiet --locked --offline -p winmac-shader --example matmul_dxil -- "$target") < "$cache" |
+(cd "$root" && cargo run --quiet --locked --offline -p silvex-shader --example matmul_dxil -- "$target") < "$cache" |
     "$work/convert" "$work/original.metallib"
 if [[ "$target" == hair && ( "${4:-}" == exchange || "${4:-}" == ballot ) ]]; then
     variants=(uniform probe uniform-probe)
     if [[ "$4" == ballot ]]; then variants=(uniform ballot votes-before votes-after); fi
     for variant in "${variants[@]}"; do
-        (cd "$root" && cargo run --quiet --locked --offline -p winmac-shader --example matmul_dxil -- hair "$variant") < "$cache" |
+        (cd "$root" && cargo run --quiet --locked --offline -p silvex-shader --example matmul_dxil -- hair "$variant") < "$cache" |
             "$work/convert" "$work/$variant.metallib"
     done
 fi

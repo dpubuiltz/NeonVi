@@ -21,8 +21,8 @@ struct Controls: View {
 
     var body: some View {
         Panel {
-            if settings.xboxLayout {
-                Text("Xbox controls").font(.headline)
+            if settings.classicLayout {
+                Text("Classic controls").font(.headline)
                 Text("Shift or Enter → A    •    R or Backspace → B    •    Space → X    •    F → Y")
                 Text("WASD moves, arrows use the D-pad and the mouse controls the right stick. F8 or Option + Esc releases the mouse. F10 shows all keys.")
                 Text("Your custom mappings are saved and will apply again when you switch back to PC.")
@@ -51,7 +51,7 @@ struct Controls: View {
                     }
                 }
                 if !resetError.isEmpty { Text(resetError).foregroundStyle(warning) }
-                if settings.values["WINMAC_KEYMAP"] != "legacy" {
+                if settings.values["SVX_KEYMAP"] != "legacy" {
                     Text("WASD drives. Use the arrows to navigate the phone and Backspace to go back.")
                 }
                 Text("Click the game window to capture the mouse. F6 or Option + Esc releases it. Open settings with F10 or View + Menu.")

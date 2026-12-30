@@ -1,4 +1,4 @@
-// WINMAC_METALFX_FG_SETTLE (fg-settle-source.h) on the Metal 4 presenter: the optical flow between the two real
+// SVX_METALFX_FG_SETTLE (fg-settle-source.h) on the Metal 4 presenter: the optical flow between the two real
 // pictures, encoded before the projection it helps. Included by mtl4-fx.h; its caller holds submit_lock.
 enum { FG_FLOW_LEVELS = 6, FG_FLOW_WIDE = 8, FG_FLOW_FINE = 4 };
 enum { FG_BESIDE = 3 }; // steps of the projection that run beside the flow's
@@ -8,16 +8,16 @@ static id<MTLBuffer> fg_flow_field, fg_flow_scene, fg_flow_bins, fg_flow_around;
 static NSUInteger fg_flow_w, fg_flow_h, fg_flow_ow, fg_flow_oh, fg_flow_cells;
 static BOOL fg_flow_failed;
 
-// `WINMAC_METALFX_FG_FLOW_DIV=4` (2 unless set): the flow is looked for in pictures a quarter of the output's width in place
+// `SVX_METALFX_FG_FLOW_DIV=4` (2 unless set): the flow is looked for in pictures a quarter of the output's width in place
 // of half. It was 1.07 ms of the step's 1.5 at 2304x1440 on an M5 Pro, and only speaks where next to nothing moves and the
 // two real pictures still disagree (smoke, a wire in front of the sky, a reflection), and for hard cuts.
 static NSUInteger fg_flow_div(void)
 {
     static NSUInteger div;
     if (!div) {
-        const char *e = getenv("WINMAC_METALFX_FG_FLOW_DIV");
+        const char *e = getenv("SVX_METALFX_FG_FLOW_DIV");
         div = e && !strcmp(e, "4") ? 4 : 2;
-        if (div == 4) fprintf(stderr, "winmac_metal: FG settle: the flow in quarter size pictures (WINMAC_METALFX_FG_FLOW_DIV=4)\n");
+        if (div == 4) fprintf(stderr, "silvex_metal: FG settle: the flow in quarter size pictures (SVX_METALFX_FG_FLOW_DIV=4)\n");
     }
     return div;
 }
@@ -54,7 +54,7 @@ static id<MTLComputePipelineState> fg_flow_kernel(id<MTLLibrary> lib, NSString *
     id<MTLFunction> f = [lib newFunctionWithName:name constantValues:v error:&e];
     id<MTLComputePipelineState> p = f ? [device newComputePipelineStateWithFunction:f error:&e] : nil;
     if (!p) {
-        fprintf(stderr, "winmac_metal: FG settle: %s: %s\n", name.UTF8String, e.localizedDescription.UTF8String ?: "not made");
+        fprintf(stderr, "silvex_metal: FG settle: %s: %s\n", name.UTF8String, e.localizedDescription.UTF8String ?: "not made");
         fg_flow_failed = YES;
     }
     return p;
@@ -68,7 +68,7 @@ static BOOL fg_flow_init(NSUInteger outW, NSUInteger outH, NSUInteger cells)
         NSError *e = nil;
         id<MTLLibrary> lib = [device newLibraryWithSource:FG_FLOW_SOURCE options:nil error:&e];
         if (!lib) {
-            fprintf(stderr, "winmac_metal: FG settle: flow: %s\n", e.localizedDescription.UTF8String ?: "not compiled");
+            fprintf(stderr, "silvex_metal: FG settle: flow: %s\n", e.localizedDescription.UTF8String ?: "not compiled");
             fg_flow_failed = YES;
             return NO;
         }
@@ -125,7 +125,7 @@ static BOOL fg_flow_init(NSUInteger outW, NSUInteger outH, NSUInteger cells)
     if (!ok) {
         fg_flow_release();
         fg_flow_failed = YES;
-        fprintf(stderr, "winmac_metal: FG settle: no memory for the flow, going without it\n");
+        fprintf(stderr, "silvex_metal: FG settle: no memory for the flow, going without it\n");
         return NO;
     }
     fg_flow_ow = outW;

@@ -31,7 +31,7 @@ static id<MTLComputePipelineState> program(const char *path) {
   msc.set_root_signature(c, root);
   msc.set_gpu_family(c, 1010);
   msc.set_compat(c, 2 | 4 | 16 | 0x80 | 0x600);
-  msc.set_entry(c, "winmac_main");
+  msc.set_entry(c, "silvex_main");
   P output = msc.compile(c, NULL, input, &err);
   if (!output) {
     fprintf(stderr, "%s: MSC error %u\n", path, err ? msc.error_code(err) : 0);

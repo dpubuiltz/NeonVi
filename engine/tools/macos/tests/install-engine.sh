@@ -19,13 +19,13 @@ printf '#!/bin/sh\nexit 0\n' > "$tmp/bin/arch"
 chmod +x "$tmp/bin/arch"
 export PATH=$tmp/bin:$PATH
 
-root=$tmp/WinMac
+root=$tmp/Silvex
 mkdir -p "$root/tools/macos"
 cp "$repo/tools/macos/install-engine.sh" "$root/tools/macos/"
 printf '[workspace.package]\nversion = "9.8.7"\n' > "$root/Cargo.toml"
-echo x > "$root/winmac.example.toml"
+echo x > "$root/silvex.example.toml"
 # Stands in for the real start: the engine under test says whether it runs.
-printf '#!/bin/sh\ncat target/wine-cx/mark\n[ "$(cat target/wine-cx/mark)" != broken ]\n' > "$root/tools/macos/winmac.sh"
+printf '#!/bin/sh\ncat target/wine-cx/mark\n[ "$(cat target/wine-cx/mark)" != broken ]\n' > "$root/tools/macos/silvex.sh"
 chmod +x "$root/tools/macos/"*.sh
 
 engine() { # engine <mark> <version>
@@ -42,7 +42,7 @@ mark() { cat "$root/target/wine-cx/mark"; }
 clean() { [ -z "$(find "$root/target" -maxdepth 1 -name 'engine-new.*')" ] || fail "a work folder was left"; }
 
 run --archive "$tmp/one.tar.xz" || { cat "$tmp/log"; fail "first install"; }
-[ "$(mark)" = one ] && [ -f "$root/target/wine-cx/lib/external/D3DMetal.framework/D3DMetal" ] && [ -f "$root/winmac.toml" ] || fail "parts are missing"
+[ "$(mark)" = one ] && [ -f "$root/target/wine-cx/lib/external/D3DMetal.framework/D3DMetal" ] && [ -f "$root/silvex.toml" ] || fail "parts are missing"
 grep -q '^STEP 5 5 ' "$tmp/log" || fail "no steps for the app"
 clean
 
@@ -63,11 +63,11 @@ run --archive "$tmp/one.tar.xz" --replace && [ "$(mark)" = one ] || { cat "$tmp/
 [ "$(cat "$root/target/built-from-source/wine-cx/mark")" = mine ] || fail "the engine built here was not kept"
 
 # The download: checked against its checksum, and used again from the cache.
-mkdir "$tmp/www"; cp "$tmp/two.tar.xz" "$tmp/www/WinMac-engine-v9.8.7.tar.xz"
-(cd "$tmp/www" && shasum -a 256 *.xz > WinMac-engine-v9.8.7.tar.xz.sha256)
-export WINMAC_ENGINE_URL=file://$tmp/www
+mkdir "$tmp/www"; cp "$tmp/two.tar.xz" "$tmp/www/Silvex-engine-v9.8.7.tar.xz"
+(cd "$tmp/www" && shasum -a 256 *.xz > Silvex-engine-v9.8.7.tar.xz.sha256)
+export SVX_ENGINE_URL=file://$tmp/www
 run && [ "$(mark)" = two ] || { cat "$tmp/log"; fail "download"; }
-echo damaged >> "$tmp/www/WinMac-engine-v9.8.7.tar.xz"; rm -rf "${HOME:?}/Library"
+echo damaged >> "$tmp/www/Silvex-engine-v9.8.7.tar.xz"; rm -rf "${HOME:?}/Library"
 ! run || fail "a damaged download was accepted"
 grep -q 'checksum' "$tmp/log" && [ "$(mark)" = two ] || { cat "$tmp/log"; fail "damaged download"; }
 rm "$HOME"/Downloads/*.dmg

@@ -8,7 +8,7 @@
 set -eu
 
 ROOT="${0:A:h:h:h}"
-ALIAS="$HOME/Library/Caches/winmac-macos-arm64"
+ALIAS="$HOME/Library/Caches/silvex-macos-arm64"
 mkdir -p "$ALIAS" "$ROOT/target"
 ln -sfn "$ROOT/target" "$ALIAS/target"
 
@@ -16,7 +16,7 @@ FEX_DARWIN="${FEX_DARWIN:-$ALIAS/target/fex-darwin-src}"
 OUT="$FEX_DARWIN/build/hadron-plus-perf"
 SRC="$OUT/source"
 FILTERED_DIR="$OUT/patches-filtered"
-LLVM_MINGW="${LLVM_MINGW:-${WINMAC_LLVM_MINGW:-$ALIAS/target/llvm-mingw}}"
+LLVM_MINGW="${LLVM_MINGW:-${SVX_LLVM_MINGW:-$ALIAS/target/llvm-mingw}}"
 BREW="${BREW:-/opt/homebrew}"
 JOBS="$(sysctl -n hw.ncpu)"
 

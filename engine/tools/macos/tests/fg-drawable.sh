@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/../../.."
-work=$(mktemp -d "${TMPDIR:-/tmp}/winmac-drawable.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/silvex-drawable.XXXXXX")
 trap 'rm -f "$work/check"; rmdir "$work"' EXIT
 {
     cat <<'OBJC'
@@ -55,9 +55,9 @@ OBJC
 OBJC
 } | /usr/bin/clang -arch x86_64 -fobjc-arc -framework Foundation -framework QuartzCore \
     -x objective-c - -o "$work/check"
-unset WINMAC_METALFX_FG_FALLBACK
+unset SVX_METALFX_FG_FALLBACK
 "$work/check" 0
-WINMAC_METALFX_FG_FALLBACK=0 "$work/check" 0
-WINMAC_METALFX_FG_FALLBACK=1 "$work/check" 1
-WINMAC_METALFX_FG_FALLBACK=invalid "$work/check" 0
+SVX_METALFX_FG_FALLBACK=0 "$work/check" 0
+SVX_METALFX_FG_FALLBACK=1 "$work/check" 1
+SVX_METALFX_FG_FALLBACK=invalid "$work/check" 0
 echo 'Drawable fallback checks passed'

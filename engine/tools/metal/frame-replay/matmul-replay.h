@@ -34,7 +34,7 @@ static NSData *mmArgs(void)
 
 static void mmFixture(NSString *path)
 {
-    check(replay_outside_tree(path), @"Choose a matrix capture outside WinMac");
+    check(replay_outside_tree(path), @"Choose a matrix capture outside Silvex");
     NSMutableData *left = [NSMutableData dataWithLength:mmRows*mmInner*2];
     NSMutableData *right = [NSMutableData dataWithLength:mmJobs*mmInner*mmCols*2];
     NSMutableData *truth = [NSMutableData dataWithLength:mmRows*mmCols*4];

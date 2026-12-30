@@ -1,4 +1,4 @@
-// The title's HDR10 picture fitted to the screen it is on (WINMAC_HDR=1 and the options of hdr-options.h, all off unless
+// The title's HDR10 picture fitted to the screen it is on (SVX_HDR=1 and the options of hdr-options.h, all off unless
 // set). One pass, the present's own: with nothing asked the pipelines and shaders of layer-hud.h are used, as before.
 // Metal 4 presenter only (mtl4-fx.h). Included once, by mtl4-fx.h.
 #pragma once
@@ -146,16 +146,16 @@ static BOOL hdr_picture_ready(void)
         if (!hdr_picture_pipelines[i]) made = -1;
     }
     if (made < 0)
-        fprintf(stderr, "winmac_metal: HDR picture: no pipelines, shown as the title made it: %s\n", e.localizedDescription.UTF8String ?: "?");
+        fprintf(stderr, "silvex_metal: HDR picture: no pipelines, shown as the title made it: %s\n", e.localizedDescription.UTF8String ?: "?");
     return made > 0;
 }
 
-// The nits the title was told it may draw (hdr.rs): the screen's, or WINMAC_HDR_MAX_NITS.
+// The nits the title was told it may draw (hdr.rs): the screen's, or SVX_HDR_MAX_NITS.
 static float hdr_title_peak(void)
 {
     static float nits;
     if (nits > 0) return nits;
-    const char *e = getenv("WINMAC_HDR_MAX_NITS");
+    const char *e = getenv("SVX_HDR_MAX_NITS");
     float asked = e ? strtof(e, NULL) : 0;
     return nits = asked > 0 && isfinite(asked) ? fminf(fmaxf(asked, 200.0f), 10000.0f) : (float)(hdr_headroom() * HDR_REFERENCE_WHITE);
 }
@@ -187,7 +187,7 @@ static BOOL hdr_picture_asked(int pq, struct hdr_picture *h, __strong id<MTLRend
         lines++;
         said = now;
         said_headroom = headroom;
-        fprintf(stderr, "winmac_metal: HDR picture: screen headroom %.2fx now, cap %.0f nits, tone mapping %.0f to %.0f nits, "
+        fprintf(stderr, "silvex_metal: HDR picture: screen headroom %.2fx now, cap %.0f nits, tone mapping %.0f to %.0f nits, "
                         "HUD %.0f nits, paper white %.0f nits, black %.3f nits, saturation %.0f %%, shadows +%.2f%s\n",
                 headroom, h->cap * 10000, h->tone * 10000, h->peak * 10000, h->hud * 10000, hdr_shown_off() ? HDR_REFERENCE_WHITE : hdr_scene_white(),
                 h->black * 10000, h->saturation * 100, h->shadows, hdr_shown_off() ? "; HDR turned off in the menu" : "");

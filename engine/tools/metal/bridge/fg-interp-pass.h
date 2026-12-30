@@ -5,7 +5,7 @@ static BOOL fg_drawable_fallback(void)
     static dispatch_once_t once;
     static BOOL enabled;
     dispatch_once(&once, ^{
-        const char *value = getenv("WINMAC_METALFX_FG_FALLBACK");
+        const char *value = getenv("SVX_METALFX_FG_FALLBACK");
         enabled = value && !strcmp(value, "1");
     });
     return enabled;
@@ -51,7 +51,7 @@ static void fg_encode_interp_pass(
     if (fit) ipass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1);
     MTLViewport iviewport = picture_viewport(itarget.width, itarget.height, fit, src.width, src.height);
     // The made frame goes through the spatial scaler as the real one does below
-    // (WINMAC_METAL_PRESENT_FILTER=metalfx). Drawn nearest, every other frame was
+    // (SVX_METAL_PRESENT_FILTER=metalfx). Drawn nearest, every other frame was
     // scaled another way than the real ones.
     id<MTLTexture> iscaled = filter == 2
         ? fx_prepare(out_c, itarget.pixelFormat, iviewport.width, iviewport.height) : nil;
@@ -88,7 +88,7 @@ static void fg_encode_interp_pass(
             [ienc setFragmentBytes:params length:sizeof(params) atIndex:1];
             static dispatch_once_t notice;
             if (edge_guard) dispatch_once(&notice, ^{
-                fprintf(stderr, "winmac_metal: FG motion edge guard active\n");
+                fprintf(stderr, "silvex_metal: FG motion edge guard active\n");
             });
         } else if (split) {
             [ienc setFragmentTexture:src atIndex:3];

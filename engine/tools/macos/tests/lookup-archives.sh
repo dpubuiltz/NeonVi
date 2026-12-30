@@ -1,6 +1,6 @@
 #!/bin/sh
 # A pipeline that is in none of the saved pipeline files is compiled without them: the compiler's first use of the
-# files opens every one. WINMAC_METAL_LOOKUP_ARCHIVES=1 hands them over as before. Reads the two functions from the bridge.
+# files opens every one. SVX_METAL_LOOKUP_ARCHIVES=1 hands them over as before. Reads the two functions from the bridge.
 set -eu
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/lookup-archives.XXXXXX")
@@ -18,7 +18,7 @@ OBJC
         "$ROOT/tools/metal/bridge/mtl4-pipeline.h"
     cat <<'OBJC'
 int main(void) { @autoreleasepool {
-    int asked = getenv("WINMAC_METAL_LOOKUP_ARCHIVES") != NULL;
+    int asked = getenv("SVX_METAL_LOOKUP_ARCHIVES") != NULL;
     read_mtl4_archives_by_kind[ARCHIVE_KIND_RENDER] = @[[NSObject new]];
     MTL4CompilerTaskOptions *o = mtl4_lookup_options(ARCHIVE_KIND_RENDER);
     assert((o != nil) == asked);
@@ -30,5 +30,5 @@ int main(void) { @autoreleasepool {
 OBJC
 } > "$TMP/test.m"
 /usr/bin/clang -mmacosx-version-min=26.0 -fobjc-arc -Wall -Werror "$TMP/test.m" -framework Foundation -framework Metal -o "$TMP/test"
-env -u WINMAC_METAL_LOOKUP_ARCHIVES "$TMP/test"
-WINMAC_METAL_LOOKUP_ARCHIVES=1 "$TMP/test"
+env -u SVX_METAL_LOOKUP_ARCHIVES "$TMP/test"
+SVX_METAL_LOOKUP_ARCHIVES=1 "$TMP/test"

@@ -1,14 +1,14 @@
 #!/bin/sh
-# Verifies the opt-in Metal 4 live command path (WINMAC_METAL4_CMD=1):
+# Verifies the opt-in Metal 4 live command path (SVX_METAL4_CMD=1):
 # 1. Builds the full dual-arch bridge (x86_64 .so + arm64 .dylib).
-# 2. Compiles the bridge with -DWINMAC_HAVE_MTL4=0 at macOS 15.0 on both arches.
-# 3. On macOS 26+ Apple Silicon, loads arm64-unix/winmac_metal.dylib with
-#    WINMAC_METAL4_CMD=1 and WINMAC_METAL_GPU_TIMES=1 and runs live GPU
+# 2. Compiles the bridge with -DSVX_HAVE_MTL4=0 at macOS 15.0 on both arches.
+# 3. On macOS 26+ Apple Silicon, loads arm64-unix/silvex_metal.dylib with
+#    SVX_METAL4_CMD=1 and SVX_METAL_GPU_TIMES=1 and runs live GPU
 #    command streams exercising K_FILL, K_COPY, K_BARRIER, K_CLEAR_UAV,
 #    K_UPLOAD, K_COPY_TEXTURE, K_CLEAR_RECT, K_PASS/K_END_PASS, K_RESOLVE,
 #    K_DOWNLOAD, K_DRAIN, and wait_serial(), in two submissions.
 # 4. Runs the same program with the main queue replaced between its submissions
-#    (WINMAC_MTL4_TEST_QUEUE_REPLACE=1).
+#    (SVX_MTL4_TEST_QUEUE_REPLACE=1).
 # 5. Checks how a lost queue is handled (tools/metal/bridge/mtl4-lifeline.h) from
 #    inside the bridge: requests, epochs, fault reports and what follows from a
 #    test, without the GPU.
@@ -28,16 +28,16 @@ fi
 
 # 1. Full dual-arch bridge build.
 sh "$ROOT/tools/macos/metal-bridge.sh" "$TMP/out" "$MINGW_CC"
-test -f "$TMP/out/x86_64-unix/winmac_metal.so"
-test -f "$TMP/out/arm64-unix/winmac_metal.dylib"
-nm -gU "$TMP/out/x86_64-unix/winmac_metal.so" | grep -q ___wine_unix_call_funcs
-nm -gU "$TMP/out/arm64-unix/winmac_metal.dylib" | grep -q ___wine_unix_call_funcs
+test -f "$TMP/out/x86_64-unix/silvex_metal.so"
+test -f "$TMP/out/arm64-unix/silvex_metal.dylib"
+nm -gU "$TMP/out/x86_64-unix/silvex_metal.so" | grep -q ___wine_unix_call_funcs
+nm -gU "$TMP/out/arm64-unix/silvex_metal.dylib" | grep -q ___wine_unix_call_funcs
 
-# 2. Verify -DWINMAC_HAVE_MTL4=0 compiles cleanly on both x86_64 and arm64 at macOS 15.0.
+# 2. Verify -DSVX_HAVE_MTL4=0 compiles cleanly on both x86_64 and arm64 at macOS 15.0.
 sed -n '/^#import <AppKit\/AppKit.h>/,/^OBJC$/p' "$ROOT/tools/macos/metal-bridge.sh" | sed '$d' > "$TMP/bridge.m"
 for arch in x86_64 arm64; do
-    /usr/bin/clang -include "$TMP/out/winmac-family.h" -arch "$arch" \
-        -mmacosx-version-min=15.0 -DWINMAC_HAVE_MTL4=0 -O2 -fobjc-arc -Wall -Wno-unused-function \
+    /usr/bin/clang -include "$TMP/out/silvex-family.h" -arch "$arch" \
+        -mmacosx-version-min=15.0 -DSVX_HAVE_MTL4=0 -O2 -fobjc-arc -Wall -Wno-unused-function \
         -Werror=unguarded-availability-new \
         -iquote "$ROOT/tools/metal/frame-replay" -iquote "$ROOT/tools/metal/bridge" \
         -I"$ROOT" -c -x objective-c "$TMP/bridge.m" -o "$TMP/bridge-$arch.o"
@@ -218,7 +218,7 @@ int main(int argc, char **argv) {
             return 16;
         }
 
-        // A second submission, on a new queue when WINMAC_MTL4_TEST_QUEUE_REPLACE=1: new bytes through A to B, and the
+        // A second submission, on a new queue when SVX_MTL4_TEST_QUEUE_REPLACE=1: new bytes through A to B, and the
         // texture of the first one to C again.
         memset((void *)(uintptr_t)bb.cpu, 0, 65536);
         memset((void *)(uintptr_t)bc.cpu, 0, 65536);
@@ -269,8 +269,8 @@ OBJC
 /usr/bin/clang -arch arm64 -O2 -fobjc-arc -framework Foundation -framework Metal -framework IOKit \
     -x objective-c "$TMP/smoke.m" -o "$TMP/smoke"
 
-WINMAC_METAL4_CMD=1 WINMAC_METAL_GPU_TIMES=1 WINMAC_METAL_NO_CACHE=1 \
-    "$TMP/smoke" "$TMP/out/arm64-unix/winmac_metal.dylib" > "$TMP/smoke.log" 2>&1 || {
+SVX_METAL4_CMD=1 SVX_METAL_GPU_TIMES=1 SVX_METAL_NO_CACHE=1 \
+    "$TMP/smoke" "$TMP/out/arm64-unix/silvex_metal.dylib" > "$TMP/smoke.log" 2>&1 || {
     cat "$TMP/smoke.log"
     exit 1
 }
@@ -288,12 +288,12 @@ if grep -q 'mtl4 main queue replaced' "$TMP/smoke.log"; then
 fi
 
 # 4. The same program, its second submission on a new queue.
-WINMAC_MTL4_TEST_QUEUE_REPLACE=1 WINMAC_METAL4_CMD=1 WINMAC_METAL_GPU_TIMES=1 WINMAC_METAL_NO_CACHE=1 \
-    "$TMP/smoke" "$TMP/out/arm64-unix/winmac_metal.dylib" > "$TMP/replace.log" 2>&1 || {
+SVX_MTL4_TEST_QUEUE_REPLACE=1 SVX_METAL4_CMD=1 SVX_METAL_GPU_TIMES=1 SVX_METAL_NO_CACHE=1 \
+    "$TMP/smoke" "$TMP/out/arm64-unix/silvex_metal.dylib" > "$TMP/replace.log" 2>&1 || {
     cat "$TMP/replace.log"
     exit 1
 }
-if [ "$(grep -c 'mtl4 main queue replaced (1 so far.*WINMAC_MTL4_TEST_QUEUE_REPLACE; now epoch 2; its test ran' "$TMP/replace.log")" != 1 ] \
+if [ "$(grep -c 'mtl4 main queue replaced (1 so far.*SVX_MTL4_TEST_QUEUE_REPLACE; now epoch 2; its test ran' "$TMP/replace.log")" != 1 ] \
     || grep -qE 'mtl4 .* failed|MTL4CommandQueueError|mtl4 trail|did not run' "$TMP/replace.log"; then
     cat "$TMP/replace.log"
     exit 1
@@ -303,7 +303,7 @@ fi
 {
     cat "$TMP/bridge.m"
     cat <<'OBJC'
-#if !WINMAC_HAVE_MTL4 || !WINMAC_HAVE_MTL4FX
+#if !SVX_HAVE_MTL4 || !SVX_HAVE_MTL4FX
 int main(void) { puts("mtl4-lifeline: no Metal 4 in this SDK"); return 0; }
 #else
 #define CHECK(x) do { if (!(x)) { printf("mtl4-lifeline: line %d: %s\n", __LINE__, #x); exit(1); } } while (0)
@@ -415,7 +415,7 @@ static int reported(int serial)
 {
     char text[64];
     snprintf(text, sizeof(text), "serial %d failed", serial);
-    return said(text, "winmac_metal: mtl4 ");
+    return said(text, "silvex_metal: mtl4 ");
 }
 
 static void check_faults(void) API_AVAILABLE(macos(26.0))
@@ -663,7 +663,7 @@ int main(int argc, char **argv)
 #endif
 OBJC
 } > "$TMP/lifeline.m"
-/usr/bin/clang -include "$TMP/out/winmac-family.h" -arch arm64 -mmacosx-version-min=15.0 -O1 -w -fobjc-arc \
+/usr/bin/clang -include "$TMP/out/silvex-family.h" -arch arm64 -mmacosx-version-min=15.0 -O1 -w -fobjc-arc \
     -Werror=unguarded-availability-new -iquote "$ROOT/tools/metal/frame-replay" -iquote "$ROOT/tools/metal/bridge" \
     -I"$ROOT" -x objective-c "$TMP/lifeline.m" "$ROOT/tools/metal/bridge/dualsense.m" -framework CoreAudio \
     -framework GameController -framework CoreHaptics -framework Metal -framework IOKit -framework MetalFX -framework QuartzCore \
@@ -679,10 +679,10 @@ lifeline() { # name, mode, then the environment
     }
 }
 # 5. Without the GPU deciding anything.
-lifeline notes-on plain WINMAC_MTL4_GPU_TRAIL=1
-lifeline notes-off plain WINMAC_MTL4_GPU_TRAIL=0
-lifeline recovery-off off WINMAC_MTL4_QUEUE_RECOVERY=0
+lifeline notes-on plain SVX_MTL4_GPU_TRAIL=1
+lifeline notes-off plain SVX_MTL4_GPU_TRAIL=0
+lifeline recovery-off off SVX_MTL4_QUEUE_RECOVERY=0
 # 6. On the GPU.
-lifeline live live WINMAC_METAL4_CMD=1 WINMAC_METAL_NO_CACHE=1
+lifeline live live SVX_METAL4_CMD=1 SVX_METAL_NO_CACHE=1
 
-echo "mtl4-cmd.sh: dual-arch build, WINMAC_HAVE_MTL4=0 check, live Metal 4 GPU smoke test and queue replacement passed"
+echo "mtl4-cmd.sh: dual-arch build, SVX_HAVE_MTL4=0 check, live Metal 4 GPU smoke test and queue replacement passed"

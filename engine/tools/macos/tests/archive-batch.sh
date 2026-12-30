@@ -4,8 +4,8 @@
 set -eu
 cd "$(dirname "$0")/../../.."
 REPO="$PWD"
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/winmac-archive-m3.XXXXXXXX")
-tmp2=$(mktemp -d "${TMPDIR:-/tmp}/winmac-archive-m4.XXXXXXXX")
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/silvex-archive-m3.XXXXXXXX")
+tmp2=$(mktemp -d "${TMPDIR:-/tmp}/silvex-archive-m4.XXXXXXXX")
 trap 'rm -rf "$tmp" "$tmp2"' EXIT
 
 cat > "$tmp/check.m" <<'OBJC'
@@ -25,7 +25,7 @@ cat > "$tmp/check.m" <<'OBJC'
 
 typedef unsigned long long u64;
 static id<MTLDevice> device;
-static int winmac_family(id<MTLDevice> d)
+static int silvex_family(id<MTLDevice> d)
 {
     (void)d;
     return 1009;
@@ -46,27 +46,27 @@ int main(int argc, char **argv)
 
         NSString *inside = [@(repo_dir) stringByAppendingPathComponent:@"target/should-not-write"];
         assert(!external_cache_path(inside));
-        NSString *wine_cache = [@(repo_dir) stringByAppendingPathComponent:@"target/wineprefix-play/drive_c/users/crossover/AppData/Local/winmac/cache/metal"];
+        NSString *wine_cache = [@(repo_dir) stringByAppendingPathComponent:@"target/wineprefix-play/drive_c/users/crossover/AppData/Local/silvex/cache/metal"];
         assert(external_cache_path(wine_cache));
         NSString *wine_other = [@(repo_dir) stringByAppendingPathComponent:@"target/wineprefix-play/not-drive-c"];
         assert(!external_cache_path(wine_other));
         assert(external_cache_path(@(cache_dir)));
 
-        // Nested .winmac-root checks: inner checkout's wineprefix drive_c is allowed,
+        // Nested .silvex-root checks: inner checkout's wineprefix drive_c is allowed,
         // while non-drive_c paths and clones inside drive_c are rejected.
         NSFileManager *fm = [NSFileManager defaultManager];
         NSString *nested_outer = [@(cache_dir) stringByAppendingPathComponent:@"nested-outer"];
         NSString *nested_inner = [nested_outer stringByAppendingPathComponent:@"nested-inner"];
         [fm createDirectoryAtPath:nested_inner withIntermediateDirectories:YES attributes:nil error:nil];
-        [fm createFileAtPath:[nested_outer stringByAppendingPathComponent:@".winmac-root"] contents:[NSData data] attributes:nil];
-        [fm createFileAtPath:[nested_inner stringByAppendingPathComponent:@".winmac-root"] contents:[NSData data] attributes:nil];
-        NSString *nested_ok = [nested_inner stringByAppendingPathComponent:@"target/wineprefix-play/drive_c/users/crossover/AppData/Local/winmac/cache/metal"];
+        [fm createFileAtPath:[nested_outer stringByAppendingPathComponent:@".silvex-root"] contents:[NSData data] attributes:nil];
+        [fm createFileAtPath:[nested_inner stringByAppendingPathComponent:@".silvex-root"] contents:[NSData data] attributes:nil];
+        NSString *nested_ok = [nested_inner stringByAppendingPathComponent:@"target/wineprefix-play/drive_c/users/crossover/AppData/Local/silvex/cache/metal"];
         assert(external_cache_path(nested_ok));
         assert(!external_cache_path([nested_inner stringByAppendingPathComponent:@"target/should-not-write"]));
         assert(!external_cache_path([nested_inner stringByAppendingPathComponent:@"cache"]));
         NSString *sneaky_repo = [nested_outer stringByAppendingPathComponent:@"target/wineprefix-play/drive_c/inner-repo"];
         [fm createDirectoryAtPath:sneaky_repo withIntermediateDirectories:YES attributes:nil error:nil];
-        [fm createFileAtPath:[sneaky_repo stringByAppendingPathComponent:@".winmac-root"] contents:[NSData data] attributes:nil];
+        [fm createFileAtPath:[sneaky_repo stringByAppendingPathComponent:@".silvex-root"] contents:[NSData data] attributes:nil];
         assert(!external_cache_path([sneaky_repo stringByAppendingPathComponent:@"cache"]));
 
         // RAM-scaled compiler XPC concurrency defaults across 16 GB, 24 GB, and 64 GB tiers.
@@ -137,7 +137,7 @@ int main(int argc, char **argv)
 
         if (strcmp(mode, "m3_preserve") == 0) {
             init_cache(cache_dir, YES);
-            const char *asked = getenv("WINMAC_METAL_MTL4_COMPILER");
+            const char *asked = getenv("SVX_METAL_MTL4_COMPILER");
             if (asked && !strcmp(asked, "0")) assert(mtl4_compiler_active == 0);
             // Apple families 9 and 10 move to Metal 4 where they can; families 7 and 8 keep the warm Metal 3 archive.
             else if (gpu_family >= 1009) assert(mtl4_compiler_active == mtl4_compiler_enabled());
@@ -145,7 +145,7 @@ int main(int argc, char **argv)
             return 0;
         }
 
-#if WINMAC_HAVE_MTL4
+#if SVX_HAVE_MTL4
         if (@available(macOS 26.0, *)) {
             if (![device supportsFamily:(MTLGPUFamily)5002]) return 0;
 
@@ -197,13 +197,13 @@ int main(int argc, char **argv)
 }
 OBJC
 
-clang -fobjc-arc -DWINMAC_HAVE_MTL4=1 -iquote tools/metal/bridge \
+clang -fobjc-arc -DSVX_HAVE_MTL4=1 -iquote tools/metal/bridge \
     -framework Foundation -framework Metal "$tmp/check.m" -o "$tmp/check"
 
-WINMAC_METAL_MTL4_COMPILER=0 "$tmp/check" m3 "$tmp" "$REPO"
-WINMAC_METAL_MTL4_COMPILER=0 "$tmp/check" m3_append "$tmp" "$REPO"
-WINMAC_PREBUILD=1 WINMAC_PREWARM=auto "$tmp/check" m3_preserve "$tmp" "$REPO"
-WINMAC_METAL_MTL4_COMPILER=0 WINMAC_PREBUILD=1 WINMAC_PREWARM=auto "$tmp/check" m3_preserve "$tmp" "$REPO"
-WINMAC_PREBUILD=1 WINMAC_PREWARM=pipelines "$tmp/check" m4_write "$tmp" "$REPO"
-WINMAC_PREBUILD=1 "$tmp/check" m4_write "$tmp2" "$REPO"
+SVX_METAL_MTL4_COMPILER=0 "$tmp/check" m3 "$tmp" "$REPO"
+SVX_METAL_MTL4_COMPILER=0 "$tmp/check" m3_append "$tmp" "$REPO"
+SVX_PREBUILD=1 SVX_PREWARM=auto "$tmp/check" m3_preserve "$tmp" "$REPO"
+SVX_METAL_MTL4_COMPILER=0 SVX_PREBUILD=1 SVX_PREWARM=auto "$tmp/check" m3_preserve "$tmp" "$REPO"
+SVX_PREBUILD=1 SVX_PREWARM=pipelines "$tmp/check" m4_write "$tmp" "$REPO"
+SVX_PREBUILD=1 "$tmp/check" m4_write "$tmp2" "$REPO"
 "$tmp/check" m4_read "$tmp2" "$REPO"

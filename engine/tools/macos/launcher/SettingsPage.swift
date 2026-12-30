@@ -77,7 +77,7 @@ struct SettingsPage: View {
             Panel {
                 Toggle(isOn: $s.settings.keepLog) {
                     Text("Keep a log of each session")
-                    Text("Saved in bench-logs in the WinMac folder. Turn it on to look into a crash.").foregroundStyle(.secondary)
+                    Text("Saved in bench-logs in the Silvex folder. Turn it on to look into a crash.").foregroundStyle(.secondary)
                 }.toggleStyle(.switch)
             }
         case .world: EmptyView()
@@ -157,7 +157,7 @@ struct OptionPicker: View {
                      ? s.settings.runtimeLabel(value, label, arm64Installed: s.arm64Installed, crossArch: s.arm64CrossArch)
                      : s.settings.upscalerLabel(value, label, fsrInstalled: fsr, reducedGrid: grid))
                     .tag(Optional(value))
-                    .disabled((option.id == "WINMAC_OUTPUT" && !s.settings.supportsOutput(value))
+                    .disabled((option.id == "SVX_OUTPUT" && !s.settings.supportsOutput(value))
                               || (!fsr && value.hasPrefix("fsr4-"))
                               || (!grid && Settings.needsReducedGrid(value))
                               || (option.id == wineRuntime.id && (!s.arm64Installed || (value == "arm64-crossarch" && !s.arm64CrossArch))))
@@ -193,12 +193,12 @@ struct F10Note: View {
                 }
                 Spacer(minLength: 8)
                 Button(wins.count == 1 ? "Clear it" : "Clear them") { s.clearF10(wins) }.disabled(s.running)
-                    .help(s.running ? "Quit the game first." : "The game then uses the settings of WinMac. Your other F10 choices stay.")
+                    .help(s.running ? "Quit the game first." : "The game then uses the settings of Silvex. Your other F10 choices stay.")
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
                 .background(warning.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
         } else if !s.f10Cleared.isEmpty {
             HStack {
-                Text("Cleared. The game uses the settings of WinMac from the next start.").wraps()
+                Text("Cleared. The game uses the settings of Silvex from the next start.").wraps()
                 Spacer(minLength: 8)
                 Button("Undo") { s.undoF10() }.disabled(s.running)
                 Button("OK") { s.forgetF10() }
@@ -333,13 +333,13 @@ private struct FramePath: View {
     }
 
     static func output(_ settings: Settings) -> CGSize {
-        let parts = (settings.values["WINMAC_OUTPUT"] ?? "1920x1080").split(separator: "x").compactMap { Double($0) }
+        let parts = (settings.values["SVX_OUTPUT"] ?? "1920x1080").split(separator: "x").compactMap { Double($0) }
         return parts.count == 2 ? CGSize(width: parts[0], height: parts[1]) : CGSize(width: 1920, height: 1080)
     }
 
     /// Near the engine's own size, which moves it to a 16-pixel grid and past a few sizes that draw wrongly.
     static func drawn(_ settings: Settings) -> CGSize {
-        let mode = settings.values["WINMAC_UPSCALER_MODE"] ?? "balanced"
+        let mode = settings.values["SVX_UPSCALER_MODE"] ?? "balanced"
         let scale = mode == "quality" ? 2.0 / 3 : mode.hasSuffix("%") ? (Double(mode.dropLast()) ?? 58) / 100 : 0.58
         let full = output(settings)
         return CGSize(width: (full.width * scale / 16).rounded() * 16, height: (full.height * scale / 16).rounded() * 16)

@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # tools/metal/bridge/native-batch.h and native-position-tiles.h (Texasforever48, github.com/zidhuship/silvex, pull request 10):
 # 1. on the CPU, that joined fills write the same bytes, repeated clears end at a barrier, raster changes are complete, and
-#    a run of positions ends at the first command that is not proven to fit;
-# 2. on the GPU, through the bridge's own submit: the positions of many geometries, with the tiles and without, against
+#    a run of positions or indices ends at the first command that is not proven to fit;
+# 2. on the GPU, through the bridge's own submit: the positions and decoded indices of many geometries against
 #    what the CPU works out. The first argument is a bridge folder (default target/metal).
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -17,6 +17,7 @@ cat > "$tmp/cpu.c" <<'C'
 enum { K_BARRIER = 2, K_DRAW = 14, K_DRAW_INDEXED = 15, K_DRAW_MESH = 16 };
 #include "native-batch.h"
 #include "native-position-tiles.h"
+#include "native-index-tiles.h"
 enum { FILL = 4 + (5 << 16), CLEAR = 25 + (8 << 16), BARRIER = K_BARRIER + (1 << 16), POS = 33 + (20 << 16), POOL = 1 << 22 };
 static unsigned seed = 137;
 static unsigned next(void) { return (seed = 1664525u * seed + 1013904223u) >> 8; }
@@ -104,7 +105,28 @@ static void positions(void)
     for (int n = 0; n <= 60; n++) assert((int)native_position_plan(w, n, POOL, t, resolve).jobs == n / 20);
     assert(!native_position_plan(w, 60, 36 * 512 - 1, t, resolve).jobs);
 }
-int main(void) { fills(); others(); positions(); puts("native-batch: CPU checks passed"); }
+static void indices(void)
+{
+    enum { D = 32 | 10 << 16, FULL = NativeIndexCapacity * NativeIndexWidth };
+    assert(native_index_pair_fits(FULL - 512, 512) && !native_index_pair_fits(FULL - 511, 1));
+    uint64_t w[] = {D, 2, 1, 2, 3, 0, 513, 0, 42, 0, D, 2, 1, 0, 3, 3084, 1, 0, 0, 0};
+    NativeIndexTile t[NativeIndexCapacity];
+    NativeIndexPlan p = native_index_plan(w, 20, 3082, 3096, t);
+    assert(p.jobs == 2 && p.groups == 3 && p.width == 512 && p.end == 3096);
+    assert(t[1].src == 3074 && t[1].dst == 3072 && t[1].count == 1 && t[1].most == 42);
+    const struct { unsigned word; uint64_t value; } bad[] = {
+        {0, BARRIER}, {1, 3}, {2, 2}, {3, 1}, {3, 3076}, {4, 1}, {5, 3080}, {5, UINT64_MAX},
+        {6, 0}, {6, UINT64_MAX}, {9, 1}
+    };
+    for (unsigned i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        uint64_t *v = w + 10 + bad[i].word, saved = *v;
+        *v = bad[i].value;
+        assert(native_index_plan(w, 20, 3082, 3096, t).jobs == 1);
+        *v = saved;
+    }
+    assert(native_index_plan(w, 19, 3082, 3096, t).jobs == 1);
+}
+int main(void) { fills(); others(); positions(); indices(); puts("native-batch: CPU checks passed"); }
 C
 cc -std=c11 -O1 -fsanitize=address,undefined -Wall -Wno-unused-function -I"$root/tools/metal/bridge" "$tmp/cpu.c" -o "$tmp/cpu"
 "$tmp/cpu"
@@ -174,6 +196,23 @@ int main(int argc, char **argv)
         us[r] = send(w, n);
         if (memcmp(BYTES(pool), want, POOL)) fail("the positions differ from the CPU's");
     }
+    // A tiled run and then a single decode of the same pass from a different buffer.
+    for (int pass = 2; pass <= 3; ++pass) {
+        unsigned size = pass == 2 ? 2 : 4;
+        memset(BYTES(pool), 0x55, POOL);
+        memset(want, 0x55, POOL);
+        for (unsigned j = 0; j < 3; ++j) {
+            unsigned count = j == 0 ? 513 : 1, dst = 4 + j * STEP, stride = 3 * size;
+            struct new_buffer_args src = j == 2 ? vb : ib;
+            u64 c[] = {32 | 10 << 16, pass, src.handle, size, pool.handle, dst, count, 0, j == 1 ? 1 : 0, 0};
+            memcpy(w + 10 * j, c, sizeof c);
+            if (pass == 2) memset(want + dst + stride * count, 0, stride);
+            if (j == 1) memset(want + dst, 0, stride);
+            else memcpy(want + dst, BYTES(src) + size, stride * count);
+        }
+        send(w, 30);
+        if (memcmp(BYTES(pool), want, POOL)) fail("decoded indices or padding differ");
+    }
     // Joined fills through the same way in.
     u64 f[] = {4 | 5 << 16, pool.handle, 64, 64, 5, 4 | 5 << 16, pool.handle, 0, 64, 5, 4 | 5 << 16, pool.handle, 128, 4, 5, 4 | 5 << 16, pool.handle, 100, 8, 9};
     memset(BYTES(pool), 0, 256);
@@ -187,8 +226,8 @@ C
 } > "$tmp/gpu.m"
 /usr/bin/clang -arch arm64 -O1 -w -fobjc-arc -framework Foundation "$tmp/gpu.m" -o "$tmp/gpu"
 for tiles in 0 1 0 1; do
-    WINMAC_RT_POS_TILES=$tiles WINMAC_METAL4_CMD=1 WINMAC_METAL_NO_CACHE=1 \
-        "$tmp/gpu" "$bridge/arm64-unix/winmac_metal.dylib" "$([ $tiles = 1 ] && echo tiles || echo 'one by one')" 2> "$tmp/log" || { cat "$tmp/log"; exit 1; }
+    SVX_RT_POS_TILES=$tiles SVX_METAL4_CMD=1 SVX_METAL_NO_CACHE=1 \
+        "$tmp/gpu" "$bridge/arm64-unix/silvex_metal.dylib" "$([ $tiles = 1 ] && echo tiles || echo 'one by one')" 2> "$tmp/log" || { cat "$tmp/log"; exit 1; }
     ! grep -qE 'mtl4 .* failed|MTL4CommandQueueError|unavailable' "$tmp/log" || { cat "$tmp/log"; exit 1; }
     [ $tiles = 0 ] || {
         grep 'ray tracing positions:' "$tmp/log" || {

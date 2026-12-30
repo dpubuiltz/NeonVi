@@ -107,10 +107,10 @@ struct PadPanel: View {
                 Label(status.title, systemImage: status.count == 0 ? "gamecontroller" : "gamecontroller.fill")
                     .font(.headline).foregroundStyle(status.count == 0 ? Color.secondary : mint)
                 Text(status.detail).foregroundStyle(.secondary)
-                if settings.padValue("WINMAC_HOST_PADS") == "0" {
+                if settings.padValue("SVX_HOST_PADS") == "0" {
                     Label("Return to Controls and turn on Game controllers.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(warning)
-                } else if settings.padValue("WINMAC_DUALSENSE") == "1" && settings.padValue("WINMAC_DUALSENSE_FEEDBACK") == "0" {
+                } else if settings.padValue("SVX_DUALSENSE") == "1" && settings.padValue("SVX_DUALSENSE_FEEDBACK") == "0" {
                     Label("Turn on Native feedback under Advanced → Input and prompts.", systemImage: "info.circle")
                 }
                 if let problem = settings.padProblem {
@@ -162,8 +162,8 @@ struct PadPanel: View {
     }
 
     private func hint(_ option: Option) -> String {
-        if option.id == "WINMAC_DUALSENSE_CONTROLLER_SPEAKER" { return settings.speakerHint }
-        if option.id == "WINMAC_DUALSENSE_SCANNER" && settings.padValue("WINMAC_DUALSENSE_CONTROLLER_SPEAKER") == "0" {
+        if option.id == "SVX_DUALSENSE_CONTROLLER_SPEAKER" { return settings.speakerHint }
+        if option.id == "SVX_DUALSENSE_SCANNER" && settings.padValue("SVX_DUALSENSE_CONTROLLER_SPEAKER") == "0" {
             return "Turn on Controller speaker under Basic to hear the police scanner."
         }
         return option.hint

@@ -1,5 +1,5 @@
 //! `cargo xtask wide-stores <image>`: lists the title's 256-bit vector stores
-//! for `WINMAC_PATCH_WIDE` (`winmac-loader/src/wide.rs`).
+//! for `SVX_PATCH_WIDE` (`silvex-loader/src/wide.rs`).
 //!
 //! Rosetta 2 stops ("unexpectedly need to EmulateForward on a synchronous
 //! exception") when a 32-byte store begins in writable memory and faults in
@@ -10,7 +10,7 @@
 //! list; nothing of the title is in it but offsets and lengths.
 //!
 //! The image is the mapped copy WinMac writes to its cache
-//! (`<cache_dir>/images/winmac-image-<hash>.dll`), whose bytes are the
+//! (`<cache_dir>/images/silvex-image-<hash>.dll`), whose bytes are the
 //! title's.
 //!
 //! A store of 5 bytes or more becomes a 5-byte jump in place. A 4-byte store
@@ -102,7 +102,7 @@ fn is_masked(text: &str) -> bool {
     text.starts_with("vmaskmov") || text.starts_with("vpmaskmov")
 }
 
-/// What cannot be moved out of place (or is patched by `WINMAC_PATCH_MASKED`).
+/// What cannot be moved out of place (or is patched by `SVX_PATCH_MASKED`).
 fn is_fixed(text: &str) -> bool {
     const PREFIXES: [&str; 19] = [
         "vextract",

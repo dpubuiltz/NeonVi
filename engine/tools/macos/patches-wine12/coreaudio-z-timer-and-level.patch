@@ -3,8 +3,8 @@ winecoreaudio: the stream timer on the real-time policy, and a level that comes 
 With every core busy the timer of an event-driven stream woke later than the cushion lasts and the stream ran dry.
 Afterwards it made up for the missed ticks, the client wrote more than the device had room for, and since both then run
 at the same rate the buffer stayed full for good: each period waited about 10 ms for room, the title's mixer fell from
-187.5 to about 172 blocks a second and the sound crackled until the stream was closed. WINMAC_AUDIO_TIMER_RT=0 and
-WINMAC_AUDIO_LEVEL=0 turn the two halves off.
+187.5 to about 172 blocks a second and the sound crackled until the stream was closed. SVX_AUDIO_TIMER_RT=0 and
+SVX_AUDIO_LEVEL=0 turn the two halves off.
 
 --- a/dlls/winecoreaudio.drv/coreaudio.c
 +++ b/dlls/winecoreaudio.drv/coreaudio.c
@@ -34,8 +34,8 @@ WINMAC_AUDIO_LEVEL=0 turn the two halves off.
      return on;
 +}
 +
-+/* WINMAC_AUDIO_TIMER_RT=0: the stream's timer thread stays at an ordinary thread's priority.
-+ * WINMAC_AUDIO_LEVEL=0: no tick is left out when the buffer holds too much. Both are on unless set to 0. */
++/* SVX_AUDIO_TIMER_RT=0: the stream's timer thread stays at an ordinary thread's priority.
++ * SVX_AUDIO_LEVEL=0: no tick is left out when the buffer holds too much. Both are on unless set to 0. */
 +static BOOL not_off(const char *name)
 +{
 +    const char *env = getenv(name);
@@ -100,14 +100,14 @@ WINMAC_AUDIO_LEVEL=0 turn the two halves off.
  {
      struct coreaudio_stream *stream = args;
      LARGE_INTEGER delay, next, last;
-+    BOOL level = not_off("WINMAC_AUDIO_LEVEL");
++    BOOL level = not_off("SVX_AUDIO_LEVEL");
      int adjust;
  
      /* Only event-driven streams have an event for this timer to signal. */
      if (!(stream->flags & AUDCLNT_STREAMFLAGS_EVENTCALLBACK))
          return;
  
-+    if(not_off("WINMAC_AUDIO_TIMER_RT")) timer_thread_realtime(stream->period);
++    if(not_off("SVX_AUDIO_TIMER_RT")) timer_thread_realtime(stream->period);
 +
      delay.QuadPart = -stream->period;
      NtQueryPerformanceCounter(&last, NULL);
@@ -124,10 +124,10 @@ WINMAC_AUDIO_LEVEL=0 turn the two halves off.
  
          if(audio_diag() && stream->written_frames >= stream->report_at_frames){
 +            if(stream->skipped_ticks != stream->reported_skips)
-+                fprintf(stderr, "winmac_coreaudio: stream %p left out %u ticks in the last 5 s to bring its level down "
++                fprintf(stderr, "silvex_coreaudio: stream %p left out %u ticks in the last 5 s to bring its level down "
 +                        "(%u in all), held %u\n", stream, stream->skipped_ticks - stream->reported_skips,
 +                        stream->skipped_ticks, stream->held_frames);
 +            stream->reported_skips = stream->skipped_ticks;
              if(stream->underruns != stream->reported_underruns)
-                 fprintf(stderr, "winmac_coreaudio: stream %p ran dry %u times in the last 5 s (%u in all, %u frames of silence), "
+                 fprintf(stderr, "silvex_coreaudio: stream %p ran dry %u times in the last 5 s (%u in all, %u frames of silence), "
                          "held %u, callback %u, period %u, cushion %u, waits %u, event-driven %d\n",

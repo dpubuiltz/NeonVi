@@ -28,7 +28,7 @@ static int m4q_revive_on(void)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_MTL4_QUEUE_RECOVERY");
+        const char *e = getenv("SVX_MTL4_QUEUE_RECOVERY");
         on = !(e && !strcmp(e, "0"));
     }
     return on;
@@ -38,7 +38,7 @@ static int m4q_notes_on(void)
 {
     static int on = -1;
     if (on < 0) {
-        const char *e = getenv("WINMAC_MTL4_GPU_TRAIL");
+        const char *e = getenv("SVX_MTL4_GPU_TRAIL");
         on = !(e && !strcmp(e, "0"));
     }
     return on;
@@ -236,7 +236,7 @@ static void m4q_trail_say(const char *why, const char *what, const struct m4q_tr
     uint32_t n = t->pipe_n < M4Q_TRAIL_PIPES ? t->pipe_n : M4Q_TRAIL_PIPES;
     for (uint32_t i = 0, at = 0; i < n; i++)
         at += (uint32_t)snprintf(pipes + at, sizeof(pipes) - at, " %llx", t->pipes[(t->pipe_n - n + i) % M4Q_TRAIL_PIPES]);
-    fprintf(stderr, "winmac_metal: mtl4 trail (%s): %s %llu: %u dispatches, %u draws, %u structure builds, %u pipeline changes, last pipelines:%s\n",
+    fprintf(stderr, "silvex_metal: mtl4 trail (%s): %s %llu: %u dispatches, %u draws, %u structure builds, %u pipeline changes, last pipelines:%s\n",
             why ?: "?", what, t->serial, t->dispatches, t->draws, t->builds, t->pipe_n, n ? pipes : " none");
 }
 
@@ -255,7 +255,7 @@ static void m4q_note_print(const char *why, u64 serial)
     int ran = named.serial && m4q_landed(&named);
     os_unfair_lock_unlock(&m4q_trail_lock);
     if (missing.serial) m4q_trail_say(why, "first submission the GPU has not finished is", &missing);
-    else fprintf(stderr, "winmac_metal: mtl4 trail (%s): the GPU finished every submission it was sent\n", why ?: "?");
+    else fprintf(stderr, "silvex_metal: mtl4 trail (%s): the GPU finished every submission it was sent\n", why ?: "?");
     if (named.serial) m4q_trail_say(why, ran ? "named, and finished:" : "named, and not finished:", &named);
 }
 
@@ -379,7 +379,7 @@ static const char *m4q_cause_text(enum m4q_cause cause)
     case M4Q_REVOKED: return "macOS revoked it";
     case M4Q_TIMEOUTS: return "repeated timeouts";
     case M4Q_SKIPPED: return "macOS skipped its work";
-    case M4Q_FORCED: return "WINMAC_MTL4_TEST_QUEUE_REPLACE";
+    case M4Q_FORCED: return "SVX_MTL4_TEST_QUEUE_REPLACE";
     }
     return "?";
 }
@@ -439,7 +439,7 @@ static int m4q_replace(int which, struct m4q_place at, enum m4q_cause cause, int
     // An event of its own: a late signal on a shared one could come after a higher value.
     id<MTLSharedEvent> baton = abandon ? nil : [device newSharedEvent];
     if (!new_queue || !fence4 || (at.rfence && !rfence4) || (!abandon && !baton)) {
-        fprintf(stderr, "winmac_metal: mtl4 %s cannot be replaced (%s): Metal made no new one; the next try is in %llu s\n",
+        fprintf(stderr, "silvex_metal: mtl4 %s cannot be replaced (%s): Metal made no new one; the next try is in %llu s\n",
                 q->name, m4q_cause_text(cause), M4Q_PAUSE_NS / 1000000000ull);
         q->pause_until = now_ns() + M4Q_PAUSE_NS;
         return 0;
@@ -480,7 +480,7 @@ static int m4q_replace(int which, struct m4q_place at, enum m4q_cause cause, int
 
     double ms;
     enum m4q_answer answer = m4q_try(new_queue, &ms);
-    fprintf(stderr, "winmac_metal: mtl4 %s replaced (%u so far, at most %d): %s; now epoch %u; its test %s (%.1f ms)\n",
+    fprintf(stderr, "silvex_metal: mtl4 %s replaced (%u so far, at most %d): %s; now epoch %u; its test %s (%.1f ms)\n",
             q->name, epoch - 1, M4Q_LIMIT, m4q_cause_text(cause), epoch, m4q_answer_text(answer), ms);
     return 1;
 }
@@ -494,7 +494,7 @@ static enum m4q_step m4q_look_after(int which, struct m4q_place at, enum m4q_cau
         double ms;
         enum m4q_answer answer = m4q_try((id<MTL4CommandQueue>)*at.queue, &ms);
         step = m4q_decide(cause, answer);
-        fprintf(stderr, "winmac_metal: mtl4 %s tested (%s): the test %s (%.1f ms)%s\n",
+        fprintf(stderr, "silvex_metal: mtl4 %s tested (%s): the test %s (%.1f ms)%s\n",
                 q->name, m4q_cause_text(cause), m4q_answer_text(answer), ms,
                 step == M4Q_KEEP ? "; keeping the queue" : step == M4Q_ONE_OFF ? "; a one-off, keeping the queue"
                 : step == M4Q_LEAVE ? "; looking again in 10 s at the earliest" : "");
@@ -510,7 +510,7 @@ static enum m4q_step m4q_look_after(int which, struct m4q_place at, enum m4q_cau
     if (cause != M4Q_FORCED && m4q_used_up(q, atomic_load(&q->epoch))) {
         atomic_store(&m4q_ended, 1);
         if (!atomic_exchange(&mtl4_gpu_halted, 1))
-            fprintf(stderr, "winmac_metal: mtl4 halting further submissions: the %s was replaced %d times\n", q->name, M4Q_LIMIT);
+            fprintf(stderr, "silvex_metal: mtl4 halting further submissions: the %s was replaced %d times\n", q->name, M4Q_LIMIT);
         mtl4_wake_all_waiters();
         return step;
     }
@@ -538,7 +538,7 @@ static void m4q_look_for_skipped(struct m4q_place at) API_AVAILABLE(macos(26.0))
     if (!missing) return;
     u64 now = now_ns();
     if (now < pause_until || now < m4q_lives[M4Q_MAIN].pause_until) return;
-    fprintf(stderr, "winmac_metal: mtl4 submission %llu counts as done, but the GPU did not run it to its end\n", missing);
+    fprintf(stderr, "silvex_metal: mtl4 submission %llu counts as done, but the GPU did not run it to its end\n", missing);
     m4q_note_print("skipped work", missing);
     enum m4q_step step = m4q_revive_on() ? m4q_look_after(M4Q_MAIN, at, M4Q_SKIPPED) : M4Q_ONE_OFF;
     if (step == M4Q_LEAVE) pause_until = now_ns() + M4Q_PAUSE_NS;
@@ -548,7 +548,7 @@ static void m4q_look_for_skipped(struct m4q_place at) API_AVAILABLE(macos(26.0))
     os_unfair_lock_unlock(&m4q_trail_lock);
 }
 
-static u64 m4q_force_at; // WINMAC_MTL4_TEST_QUEUE_REPLACE, 0 once done
+static u64 m4q_force_at; // SVX_MTL4_TEST_QUEUE_REPLACE, 0 once done
 
 static void m4q_tend(void) API_AVAILABLE(macos(26.0))
 {
@@ -578,7 +578,7 @@ static void m4q_start(void)
     m4q_kept = [NSMutableArray new];
     m4q_rings[M4Q_MAIN] = (struct m4q_ring){ MTL4_CMD_RING, mtl4_alloc, mtl4_cb, mtl4_sem, mtl4_tlab_buf, 0 };
     if (m4q_notes_on()) m4q_trail_restart(last_serial, m4q_kept);
-    const char *e = getenv("WINMAC_MTL4_TEST_QUEUE_REPLACE");
+    const char *e = getenv("SVX_MTL4_TEST_QUEUE_REPLACE");
     long long n = e ? atoll(e) : 0;
     m4q_force_at = n > 0 ? (u64)n : 0;
 }

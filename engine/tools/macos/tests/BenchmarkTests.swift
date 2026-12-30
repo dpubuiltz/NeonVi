@@ -6,7 +6,7 @@ import Foundation
 struct BenchmarkTests {
     static func main() throws {
         let fm = FileManager.default
-        let temp = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("winmac-bench-\(UUID().uuidString)")
+        let temp = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("silvex-bench-\(UUID().uuidString)")
         defer { try? fm.removeItem(at: temp) }
 
         // Results as the runner writes them, an older one with less in it, and a file that is not a result.
@@ -64,8 +64,8 @@ struct BenchmarkTests {
         try sh(["-q", "-t", "ed25519", "-N", "", "-C", "test", "-f", key.path])
         try Data(#"{"id":"one"}"#.utf8).write(to: scene)
         let pub = try String(contentsOf: key.appendingPathExtension("pub"), encoding: .utf8)
-        try Data("# a comment\nrelease namespaces=\"git,winmac-scene\" \(pub)".utf8).write(to: signers)
-        try sh(["-Y", "sign", "-f", key.path, "-n", "winmac-scene", scene.path])
+        try Data("# a comment\nrelease namespaces=\"git,silvex-scene\" \(pub)".utf8).write(to: signers)
+        try sh(["-Y", "sign", "-f", key.path, "-n", "silvex-scene", scene.path])
         let signature = try String(contentsOf: scene.appendingPathExtension("sig"), encoding: .utf8)
         let text = try Data(contentsOf: scene)
         let client = SceneClient(signers: signers, folder: temp.appendingPathComponent("scenes"))

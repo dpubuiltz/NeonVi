@@ -13,27 +13,27 @@ const SOURCES: &[&str] = &[
     "tools/macos/play-main-mac.sh",
     "tools/macos/rays.sh",
     "tools/macos/rays-compute.sh",
-    "tools/macos/winmac.sh",
+    "tools/macos/silvex.sh",
     "tools/macos/launcher/CommunityModel.swift",
     "tools/macos/sets/16gb.txt",
     "docs/tuning.md",
     "docs/macos.md",
     "docs/macos-arm64.md",
-    "winmac.example.toml",
+    "silvex.example.toml",
 ];
 const CATALOGUE: &str = "tools/macos/launcher/data/switches.json";
 const APP: &str = "tools/macos/launcher/Catalogue.swift";
 
-/// Every `WINMAC_NAME` in a text. A name that ends in `_` stands for a group ("`WINMAC_X_*`") and is no switch.
+/// Every `SVX_NAME` in a text. A name that ends in `_` stands for a group ("`SVX_X_*`") and is no switch.
 fn names(text: &str) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
-    for (at, _) in text.match_indices("WINMAC_") {
+    for (at, _) in text.match_indices("SVX_") {
         if text[..at].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_') {
             continue;
         }
         let name: String =
             text[at..].chars().take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_').collect();
-        if name.len() > "WINMAC_".len() && !name.ends_with('_') {
+        if name.len() > "SVX_".len() && !name.ends_with('_') {
             found.insert(name);
         }
     }
@@ -118,15 +118,15 @@ fn the_app_knows_every_status_and_group() {
     let (status, groups) = known(&app);
     assert!(status.contains("stable") && status.contains("opt-in") && status.contains("internal"), "{status:?}");
     assert!(groups.contains("Picture") && groups.contains("Setup"), "{groups:?}");
-    let entry = " {\"key\": \"WINMAC_A\", \"group\": \"Picture\", \"status\": \"opt-in\"},";
+    let entry = " {\"key\": \"SVX_A\", \"group\": \"Picture\", \"status\": \"opt-in\"},";
     assert_eq!(unknown(entry, &app), [""; 0]);
-    let entry = " {\"key\": \"WINMAC_A\", \"group\": \"Pictures\", \"status\": \"experimental\"},";
-    assert_eq!(unknown(entry, &app), ["WINMAC_A: status \"experimental\"", "WINMAC_A: group \"Pictures\""]);
+    let entry = " {\"key\": \"SVX_A\", \"group\": \"Pictures\", \"status\": \"experimental\"},";
+    assert_eq!(unknown(entry, &app), ["SVX_A: status \"experimental\"", "SVX_A: group \"Pictures\""]);
 }
 
 #[test]
 fn finds_whole_names_only() {
-    let text = "d WINMAC_A 1; `WINMAC_B_*` MY_WINMAC_C \"WINMAC_D2=x\" WINMAC_";
-    assert_eq!(names(text).into_iter().collect::<Vec<_>>(), ["WINMAC_A", "WINMAC_D2"]);
+    let text = "d SVX_A 1; `SVX_B_*` MY_SVX_C \"SVX_D2=x\" SVX_";
+    assert_eq!(names(text).into_iter().collect::<Vec<_>>(), ["SVX_A", "SVX_D2"]);
     assert_eq!(keys("[\n {\"key\": \"RAYS\", \"name\": \"x\"},\n]"), ["RAYS"]);
 }

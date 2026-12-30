@@ -308,7 +308,7 @@ static const char *AMBIENT_SOURCE =
     "        float3 n = normalize(cross(dy, dx) + float3(0.0f, 0.0f, -1e-9f));\n"
     "        if (dot(n, c) > 0.0f) n = -n;\n"
     "        float px = min(s.radius * size.y / (2.0f * s.tan_y * c.z), 128.0f);\n"
-    // tick: WINMAC_AMBIENT_NOISE_MOVES=1, another pattern in every frame, which the upscaler blends away; 0 keeps it still.
+    // tick: SVX_AMBIENT_NOISE_MOVES=1, another pattern in every frame, which the upscaler blends away; 0 keeps it still.
     "        float noise = fract(52.9829189f * fract(dot(float2(p) + 5.588238f * float(s.tick), float2(0.06711056f, 0.00583715f))));\n"
     "#if AMBIENT_SMOOTH\n"
     "        open = smoothed(opened, p, c, dx, dy, int2(size));\n"

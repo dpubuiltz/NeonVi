@@ -57,7 +57,7 @@ private struct Prerequisites: Sendable {
             return n.contains("metal") && n.contains("shader") && n.contains("converter")
                 && (n.hasSuffix(".pkg") || n.hasSuffix(".dmg"))
         }
-        let cfgLoader = home.appendingPathComponent(".config/winmac-macos/wine.app")
+        let cfgLoader = home.appendingPathComponent(".config/silvex-macos/wine.app")
         var isDir: ObjCBool = false
         let autoLoader: URL? = (FileManager.default.fileExists(atPath: cfgLoader.path, isDirectory: &isDir) && isDir.boolValue)
             ? cfgLoader
@@ -97,7 +97,7 @@ private struct Prerequisites: Sendable {
                 sys.exit(0)
             cands = []
             for pat in (
-                os.path.expanduser("~/.config/winmac-macos/*.provisionprofile"),
+                os.path.expanduser("~/.config/silvex-macos/*.provisionprofile"),
                 os.path.expanduser("~/Downloads/*.provisionprofile"),
                 os.path.expanduser("~/Library/MobileDevice/Provisioning Profiles/*.provisionprofile"),
                 os.path.expanduser("~/Library/Developer/Xcode/UserData/Provisioning Profiles/*.provisionprofile"),
@@ -279,7 +279,7 @@ struct SetupGuide: View {
             } else if arm64Skipped {
                 Text("Skipped. Rosetta 2 runs the game until you install Native ARM64 Wine.").foregroundStyle(.secondary)
             } else {
-                Text("Runs WinMac’s Wine host, GPU translation and Metal bridge natively on Apple Silicon without Rosetta 2, lowering CPU overhead and frame-time spikes. First setup takes about 20 minutes and 20 GB free. Rosetta 2 stays intact and remains the default.")
+                Text("Runs Silvex’s Wine host, GPU translation and Metal bridge natively on Apple Silicon without Rosetta 2, lowering CPU overhead and frame-time spikes. First setup takes about 20 minutes and 20 GB free. Rosetta 2 stays intact and remains the default.")
                     .fixedSize(horizontal: false, vertical: true)
                 if let info = prerequisites {
                     let space = (info.freeGB ?? 20) >= 20 || installed
@@ -372,7 +372,7 @@ struct SetupGuide: View {
             Button("Cancel", role: .cancel) {}
             Button(installed ? "Run setup" : "Install and build") { arm64Skipped = false; s.installARM64(); showSession() }
         } message: {
-            Text("This runs tools/macos/setup-arm64.sh from \(root.path). It installs Homebrew build tools, downloads llvm-mingw and the ARM64EC SDK, builds native ARM64 Wine 12 + FEX and the ARM64 Metal bridge, and leaves Rosetta 2 untouched. Allow about 20 minutes and 20 GB on the first run. If self-signing, allow the macOS Keychain prompt. Keep WinMac open.")
+            Text("This runs tools/macos/setup-arm64.sh from \(root.path). It installs Homebrew build tools, downloads llvm-mingw and the ARM64EC SDK, builds native ARM64 Wine 12 + FEX and the ARM64 Metal bridge, and leaves Rosetta 2 untouched. Allow about 20 minutes and 20 GB on the first run. If self-signing, allow the macOS Keychain prompt. Keep Silvex open.")
         }
     }
 
@@ -430,7 +430,7 @@ struct SetupGuide: View {
             Button("Cancel", role: .cancel) {}
             Button("Download and install") { fsrSkipped = false; s.installFSR(); showSession() }
         } message: {
-            Text("This runs tools/macos/fsr4/install.sh from \(root.path). It downloads the FSR 4 Metal port’s v4.7 release from GitHub, which includes AMD’s model data, into \(Settings.fsrDownload.path), compiles it for this Mac and builds a second Metal bridge. Quit the game first. Keep WinMac open.")
+            Text("This runs tools/macos/fsr4/install.sh from \(root.path). It downloads the FSR 4 Metal port’s v4.7 release from GitHub, which includes AMD’s model data, into \(Settings.fsrDownload.path), compiles it for this Mac and builds a second Metal bridge. Quit the game first. Keep Silvex open.")
         }
     }
 
@@ -447,17 +447,17 @@ struct SetupGuide: View {
                 Button("Check again") { revision += 1 }
             }
             if root.path.contains("/AppTranslocation/") {
-                Text("macOS is running a temporary copy of WinMac because the downloaded folder is still quarantined, so WinMac can’t see setup.sh. Quit WinMac, run this in Terminal (adjust the path if you extracted the folder elsewhere), then open WinMac.app again:")
-                command("xattr -dr com.apple.quarantine \(originalFolder ?? "~/Downloads/WinMac")")
+                Text("macOS is running a temporary copy of Silvex because the downloaded folder is still quarantined, so Silvex can’t see setup.sh. Quit Silvex, run this in Terminal (adjust the path if you extracted the folder elsewhere), then open Silvex.app again:")
+                command("xattr -dr com.apple.quarantine \(originalFolder ?? "~/Downloads/Silvex")")
             } else if !source {
-                Text("WinMac can’t find its source files. Extract the entire WinMac folder to a writable location. Keep WinMac.app beside setup.sh. If you only have the app, download the complete project.")
+                Text("Silvex can’t find its source files. Extract the entire Silvex folder to a writable location. Keep Silvex.app beside setup.sh. If you only have the app, download the complete project.")
                 Link("Get WinMac on GitHub ↗", destination: URL(string: "https://github.com/sahib453/WinMac")!)
             } else {
                 ForEach(files, id: \.0) { name, ok in
                     row(name, ok)
                 }
                 HStack {
-                    Button("Show WinMac folder") { NSWorkspace.shared.open(root) }
+                    Button("Show Silvex folder") { NSWorkspace.shared.open(root) }
                     Button("Read setup guide") { NSWorkspace.shared.open(root.appendingPathComponent("README.md")) }
                     if !missing { Button(expand ? "Hide setup" : "Review setup") { expand.toggle() } }
                 }
@@ -478,7 +478,7 @@ struct SetupGuide: View {
                         if needsToolkit {
                             Divider()
                             Text("Apple Game Porting Toolkit").font(.headline)
-                            Text("Sign in on Apple’s website and download the latest Game Porting Toolkit .dmg. Leave it unopened and select it here. WinMac needs its shader tools for native Metal.")
+                            Text("Sign in on Apple’s website and download the latest Game Porting Toolkit .dmg. Leave it unopened and select it here. Silvex needs its shader tools for native Metal.")
                             Link("Download from Apple ↗", destination: URL(string: "https://developer.apple.com/games/game-porting-toolkit/")!)
                             HStack {
                                 Button("Choose .dmg…") { s.choose("dmg") }
@@ -498,7 +498,7 @@ struct SetupGuide: View {
             Button("Cancel", role: .cancel) {}
             Button("Install and build") { s.setup(); showSession() }
         } message: {
-            Text("This runs setup.sh from \(root.path). Only continue if you trust this folder. Setup installs missing Homebrew packages and Rust tools, downloads and builds Wine, and installs the required toolkit components. Allow about an hour and 15 GB for the first build. Keep WinMac open.")
+            Text("This runs setup.sh from \(root.path). Only continue if you trust this folder. Setup installs missing Homebrew packages and Rust tools, downloads and builds Wine, and installs the required toolkit components. Allow about an hour and 15 GB for the first build. Keep Silvex open.")
         }
     }
 

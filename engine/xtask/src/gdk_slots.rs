@@ -35,7 +35,7 @@ struct Spec {
 
 const SPECS: &[Spec] = &[
     Spec {
-        file: "crates/winmac-gpu/src/queue.rs",
+        file: "crates/silvex-gpu/src/queue.rs",
         blocks: &["const METHODS:"],
         shifted: &[0],
         size_from: "static NEWER_FUNCTIONS:",
@@ -43,7 +43,7 @@ const SPECS: &[Spec] = &[
         header: "D3D12CommandQueue",
     },
     Spec {
-        file: "crates/winmac-gpu/src/list.rs",
+        file: "crates/silvex-gpu/src/list.rs",
         blocks: &[
             "const METHODS:",
             "const MORE_METHODS:",
@@ -55,7 +55,7 @@ const SPECS: &[Spec] = &[
         header: "D3D12GraphicsCommandList8",
     },
     Spec {
-        file: "crates/winmac-gpu/src/list.rs",
+        file: "crates/silvex-gpu/src/list.rs",
         blocks: &["static ALLOCATOR_FUNCTIONS:"],
         shifted: &[],
         size_from: "static ALLOCATOR_FUNCTIONS:",
@@ -63,7 +63,7 @@ const SPECS: &[Spec] = &[
         header: "D3D12CommandAllocator",
     },
     Spec {
-        file: "crates/winmac-gpu/src/device.rs",
+        file: "crates/silvex-gpu/src/device.rs",
         blocks: &["static FUNCTIONS:"],
         shifted: &[],
         size_from: "static FUNCTIONS:",
@@ -71,7 +71,7 @@ const SPECS: &[Spec] = &[
         header: "D3D12Device11",
     },
     Spec {
-        file: "crates/winmac-gpu/src/fence.rs",
+        file: "crates/silvex-gpu/src/fence.rs",
         blocks: &["static FUNCTIONS:"],
         shifted: &[],
         size_from: "static FUNCTIONS:",
@@ -79,7 +79,7 @@ const SPECS: &[Spec] = &[
         header: "D3D12Fence1",
     },
     Spec {
-        file: "crates/winmac-gpu/src/descriptor.rs",
+        file: "crates/silvex-gpu/src/descriptor.rs",
         blocks: &["static FUNCTIONS:"],
         shifted: &[],
         size_from: "static FUNCTIONS:",
@@ -87,7 +87,7 @@ const SPECS: &[Spec] = &[
         header: "D3D12DescriptorHeap",
     },
     Spec {
-        file: "crates/winmac-gpu/src/pipeline.rs",
+        file: "crates/silvex-gpu/src/pipeline.rs",
         blocks: &["static FUNCTIONS:"],
         shifted: &[],
         size_from: "static FUNCTIONS:",
@@ -95,7 +95,7 @@ const SPECS: &[Spec] = &[
         header: "D3D12PipelineState",
     },
     Spec {
-        file: "crates/winmac-gpu/src/query.rs",
+        file: "crates/silvex-gpu/src/query.rs",
         blocks: &["static FUNCTIONS:"],
         shifted: &[],
         size_from: "static FUNCTIONS:",
@@ -103,7 +103,7 @@ const SPECS: &[Spec] = &[
         header: "D3D12QueryHeap",
     },
     Spec {
-        file: "crates/winmac-gpu/src/root.rs",
+        file: "crates/silvex-gpu/src/root.rs",
         blocks: &["static FUNCTIONS:"],
         shifted: &[],
         size_from: "static FUNCTIONS:",
@@ -111,7 +111,7 @@ const SPECS: &[Spec] = &[
         header: "D3D12RootSignature",
     },
     Spec {
-        file: "crates/winmac-gpu/src/signature.rs",
+        file: "crates/silvex-gpu/src/signature.rs",
         blocks: &["static FUNCTIONS:"],
         shifted: &[],
         size_from: "static FUNCTIONS:",
@@ -119,7 +119,7 @@ const SPECS: &[Spec] = &[
         header: "D3D12CommandSignature",
     },
     Spec {
-        file: "crates/winmac-gpu/src/resource.rs",
+        file: "crates/silvex-gpu/src/resource.rs",
         blocks: &["static HEAP_FUNCTIONS:"],
         shifted: &[],
         size_from: "static HEAP_FUNCTIONS:",
@@ -127,7 +127,7 @@ const SPECS: &[Spec] = &[
         header: "D3D12Heap1",
     },
     Spec {
-        file: "crates/winmac-gpu/src/resource.rs",
+        file: "crates/silvex-gpu/src/resource.rs",
         blocks: &["static RESOURCE_FUNCTIONS:"],
         shifted: &[],
         size_from: "static RESOURCE_FUNCTIONS:",
@@ -135,7 +135,7 @@ const SPECS: &[Spec] = &[
         header: "D3D12Resource2",
     },
     Spec {
-        file: "crates/winmac-gpu/src/dxgi.rs",
+        file: "crates/silvex-gpu/src/dxgi.rs",
         blocks: &["static DEVICE_FUNCTIONS:"],
         shifted: &[],
         size_from: "static DEVICE_FUNCTIONS:",
@@ -143,7 +143,7 @@ const SPECS: &[Spec] = &[
         header: "DXGIDevice2",
     },
     Spec {
-        file: "crates/winmac-gpu/src/dxgi.rs",
+        file: "crates/silvex-gpu/src/dxgi.rs",
         blocks: &["static ADAPTER_FUNCTIONS:"],
         shifted: &[],
         size_from: "static ADAPTER_FUNCTIONS:",
@@ -151,7 +151,7 @@ const SPECS: &[Spec] = &[
         header: "DXGIAdapter2",
     },
     Spec {
-        file: "crates/winmac-gpu/src/dxgi.rs",
+        file: "crates/silvex-gpu/src/dxgi.rs",
         blocks: &["static FACTORY_FUNCTIONS:"],
         shifted: &[],
         size_from: "static FACTORY_FUNCTIONS:",
@@ -159,7 +159,7 @@ const SPECS: &[Spec] = &[
         header: "DXGIFactory2",
     },
     Spec {
-        file: "crates/winmac-gpu/src/dxgi.rs",
+        file: "crates/silvex-gpu/src/dxgi.rs",
         blocks: &["static OUTPUT_FUNCTIONS:"],
         shifted: &[],
         size_from: "static OUTPUT_FUNCTIONS:",

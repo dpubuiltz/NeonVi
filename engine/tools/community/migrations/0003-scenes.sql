@@ -1,6 +1,6 @@
 -- Benchmark scenes (docs/scenes.md), and the measured result of a config. Only adds. Apply once to the live database,
 -- after 0002 and BEFORE deploying the worker that reads them:
---   npx wrangler d1 execute winmac-community --remote --file migrations/0003-scenes.sql
+--   npx wrangler d1 execute silvex-community --remote --file migrations/0003-scenes.sql
 -- schema.sql has both already.
 ALTER TABLE configs ADD COLUMN result TEXT; -- JSON: scene, sceneVersion, fps, low, p99, gpuMs, hitches, seconds
 CREATE TABLE IF NOT EXISTS scenes (

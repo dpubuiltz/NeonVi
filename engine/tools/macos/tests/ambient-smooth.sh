@@ -1,5 +1,5 @@
 #!/bin/sh
-# WINMAC_METAL_AMBIENT_SMOOTH (tools/metal/bridge/ambient-source.h): a box 0.3 m above a road, as a car stands on it. The shade in
+# SVX_METAL_AMBIENT_SMOOTH (tools/metal/bridge/ambient-source.h): a box 0.3 m above a road, as a car stands on it. The shade in
 # front of it has far less grain with the smoothing in a single frame, is as dark on the whole, and the open road stays as it was.
 set -eu
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)

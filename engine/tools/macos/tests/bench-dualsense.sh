@@ -1,7 +1,7 @@
 #!/bin/bash
 # From the repository root. Optional first argument is a text file of peaks.
 set -euo pipefail
-work=$(mktemp -d /private/tmp/winmac-measure.XXXXXXXX)
+work=$(mktemp -d /private/tmp/silvex-measure.XXXXXXXX)
 trap 'rm -f "$work"/{pad,settings}; rmdir "$work"' EXIT
 /usr/bin/clang -arch arm64 -arch x86_64 -mmacosx-version-min=15.0 -O2 -fobjc-arc -Wall -Werror \
     tools/metal/bridge/bench-dualsense.m -framework AppKit -framework QuartzCore \

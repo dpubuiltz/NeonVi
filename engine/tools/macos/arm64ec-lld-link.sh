@@ -4,15 +4,15 @@
 # (see tools/macos/fetch-arm64ec-sdk.sh).
 set -e
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-SDK_DIR="${WINMAC_ARM64EC_SDK:-$HOME/Library/Caches/winmac-macos-arm64/arm64ec-sdk}"
-if [ -n "${WINMAC_LLD_LINK:-}" ]; then
-    LLD_LINK="$WINMAC_LLD_LINK"
-elif [ -n "${WINMAC_LLVM_MINGW:-}" ] && [ -x "$WINMAC_LLVM_MINGW/bin/lld-link" ]; then
-    LLD_LINK="$WINMAC_LLVM_MINGW/bin/lld-link"
+SDK_DIR="${SVX_ARM64EC_SDK:-$HOME/Library/Caches/silvex-macos-arm64/arm64ec-sdk}"
+if [ -n "${SVX_LLD_LINK:-}" ]; then
+    LLD_LINK="$SVX_LLD_LINK"
+elif [ -n "${SVX_LLVM_MINGW:-}" ] && [ -x "$SVX_LLVM_MINGW/bin/lld-link" ]; then
+    LLD_LINK="$SVX_LLVM_MINGW/bin/lld-link"
 elif [ -x "$ROOT/target/llvm-mingw/bin/lld-link" ]; then
     LLD_LINK="$ROOT/target/llvm-mingw/bin/lld-link"
-elif [ -x "$HOME/Library/Caches/winmac-macos-arm64/target/llvm-mingw/bin/lld-link" ]; then
-    LLD_LINK="$HOME/Library/Caches/winmac-macos-arm64/target/llvm-mingw/bin/lld-link"
+elif [ -x "$HOME/Library/Caches/silvex-macos-arm64/target/llvm-mingw/bin/lld-link" ]; then
+    LLD_LINK="$HOME/Library/Caches/silvex-macos-arm64/target/llvm-mingw/bin/lld-link"
 elif [ -x /opt/homebrew/opt/lld/bin/lld-link ]; then
     LLD_LINK=/opt/homebrew/opt/lld/bin/lld-link
 elif [ -x /opt/homebrew/bin/lld-link ]; then

@@ -12,7 +12,7 @@ static id<MTLLibrary> v2Library(id<MTLDevice> gpu, NSString *kernel)
         options.mathMode = MTLMathModeSafe;
         options.preprocessorMacros = @{@"GRID_WIDTH":@96, @"GRID_HEIGHT":@54};
         source = lightingSource;
-    } else if ([NSProcessInfo.processInfo.environment[@"WINMAC_METALFX_FG_TILED"] isEqual:@"1"]) {
+    } else if ([NSProcessInfo.processInfo.environment[@"SVX_METALFX_FG_TILED"] isEqual:@"1"]) {
         options = [MTLCompileOptions new];
         options.preprocessorMacros = @{@"FG_TILED": @1};
     }
@@ -257,7 +257,7 @@ static void v2Fixture(NSString *path, id<MTLCommandQueue> queue, id<MTLLibrary> 
         inputs[name] = @{@"bytes":bytes, @"format":@(format), @"source":@(source)};
     }
     NSDictionary *resources = v2Resources(queue,kernel,width,height,inputs);
-    BOOL wide = v2IsLighting(kernel) && [NSProcessInfo.processInfo.environment[@"WINMAC_REPLAY_WIDE_RAISE"] isEqual:@"1"];
+    BOOL wide = v2IsLighting(kernel) && [NSProcessInfo.processInfo.environment[@"SVX_REPLAY_WIDE_RAISE"] isEqual:@"1"];
     NSArray *passes = v2Dispatch(kernel,width,height,wide)[@"passes"];
     NSDictionary *states = v2States(library, passes);
     id<MTLCommandBuffer> commands = [queue commandBuffer];
@@ -266,7 +266,7 @@ static void v2Fixture(NSString *path, id<MTLCommandQueue> queue, id<MTLLibrary> 
     [seed updateFence:fence];
     [seed endEncoding];
     NSDictionary *job = v2Begin(path,42,kernel,args,[resources dictionaryWithValuesForKeys:v2Inputs(kernel)],commands,fence,wide);
-    check(job != nil, @"Choose a new capture path outside WinMac");
+    check(job != nil, @"Choose a new capture path outside Silvex");
     v2Encode(commands,passes,states,resources,args,fence);
     check(v2End(job,[resources dictionaryWithValuesForKeys:v2Outputs(kernel)],commands,fence,YES), @"Readback unavailable");
     finish(commands);

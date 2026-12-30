@@ -34,7 +34,7 @@ jobs:
         run: cargo test -p xtask --locked
       # Texture layouts and codecs, BCPack among them.
       - name: Format tests
-        run: cargo test -p winmac-formats --lib --locked
+        run: cargo test -p silvex-formats --lib --locked
 
   # The Mac app, with the same Xcode as the release job, so that a tag is never the first time it is built there. The
   # package script also runs the app's own tests on the extracted ZIP.

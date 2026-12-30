@@ -1,10 +1,10 @@
-"""Count reported CoreAudio underruns in one WINMAC_AUDIO_DIAG log on stdin."""
+"""Count reported CoreAudio underruns in one SILVEX_AUDIO_DIAG log on stdin."""
 
 import re
 import sys
 
 report = re.compile(
-    rb"winmac_coreaudio: stream (\S+) ran dry (\d+) times in the last 5 s "
+    rb"silvex_coreaudio: stream (\S+) ran dry (\d+) times in the last 5 s "
     rb"\(\d+ in all, \d+ frames of silence\)"
 )
 streams = set()

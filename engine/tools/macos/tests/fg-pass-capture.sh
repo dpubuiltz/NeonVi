@@ -1,6 +1,6 @@
 #!/bin/sh
 # Verifies Metal 3 render-pass depth/MV capture for MetalFX Frame Generation
-# (WINMAC_METALFX_FG_PASS_CAPTURE=1): full bridge build + live Metal 3 pass-tracking
+# (SVX_METALFX_FG_PASS_CAPTURE=1): full bridge build + live Metal 3 pass-tracking
 # and pre-overwrite detection test without title files.
 set -eu
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -22,8 +22,8 @@ cat > "$TMP/fg_pass_test.m" <<'OBJC'
 #include <string.h>
 
 typedef uint64_t u64;
-#ifndef WINMAC_HAVE_MTL4
-#define WINMAC_HAVE_MTL4 0
+#ifndef SVX_HAVE_MTL4
+#define SVX_HAVE_MTL4 0
 #endif
 static id<MTLDevice> device;
 static id<MTLCommandQueue> queue;
@@ -108,7 +108,7 @@ int main(void) {
             fprintf(stderr, "fg_pass_reset_frame did not clear state\n");
             return 6;
         }
-#if WINMAC_HAVE_MTL4
+#if SVX_HAVE_MTL4
         if (@available(macOS 26.0, *)) {
             MTL4RenderPassDescriptor *p4 = [MTL4RenderPassDescriptor new];
             p4.colorAttachments[0].texture = mtex;
@@ -146,10 +146,10 @@ OBJC
     -Werror=unguarded-availability-new -iquote "$ROOT/tools/metal/bridge" \
     -framework Foundation -framework Metal -x objective-c "$TMP/fg_pass_test.m" -o "$TMP/fg_pass_test"
 
-WINMAC_METALFX_FG_PASS_CAPTURE=1 "$TMP/fg_pass_test"
+SVX_METALFX_FG_PASS_CAPTURE=1 "$TMP/fg_pass_test"
 
-/usr/bin/clang -arch arm64 -mmacosx-version-min=15.0 -DWINMAC_HAVE_MTL4=1 -O2 -fobjc-arc -Wall -Wno-unused-function \
+/usr/bin/clang -arch arm64 -mmacosx-version-min=15.0 -DSVX_HAVE_MTL4=1 -O2 -fobjc-arc -Wall -Wno-unused-function \
     -Werror=unguarded-availability-new -iquote "$ROOT/tools/metal/bridge" \
     -framework Foundation -framework Metal -x objective-c "$TMP/fg_pass_test.m" -o "$TMP/fg_pass_test_m4"
-WINMAC_METALFX_FG_PASS_CAPTURE=1 "$TMP/fg_pass_test_m4"
+SVX_METALFX_FG_PASS_CAPTURE=1 "$TMP/fg_pass_test_m4"
 echo "FG render-pass capture checks passed"

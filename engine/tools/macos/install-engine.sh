@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the ready-built engine: Wine, WinMac and the Metal bridges, in a few minutes and without developer tools.
-#   tools/macos/install-engine.sh [--archive <WinMac-engine-v….tar.xz>] [--dmg <Game Porting Toolkit .dmg>] [--replace]
+#   tools/macos/install-engine.sh [--archive <Silvex-engine-v….tar.xz>] [--dmg <Game Porting Toolkit .dmg>] [--replace]
 # WinMac.app runs this from Setup. Without --archive it downloads the engine of this version from the release on GitHub
 # and checks it against the release's checksum. Apple's files come from the .dmg you downloaded yourself.
 # Everything is unpacked beside the old engine and changes places at the end, so a run that stops changes nothing.
@@ -22,10 +22,10 @@ step() { echo "STEP $1 5 $2"; }
 version=$(awk -F'"' '/^version = "/ {print $2; exit}' Cargo.toml)
 
 step 1 "Checking this Mac"
-[ "$(uname -m)" = arm64 ] || fail "WinMac needs a Mac with Apple Silicon."
-[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 15 ] || fail "WinMac needs macOS 15 or newer."
+[ "$(uname -m)" = arm64 ] || fail "Silvex needs a Mac with Apple Silicon."
+[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 15 ] || fail "Silvex needs macOS 15 or newer."
 arch -x86_64 /usr/bin/true 2>/dev/null || fail "Rosetta 2 is missing. Install it with: softwareupdate --install-rosetta"
-! pgrep -f 'winmac[.]exe run' >/dev/null || fail "Quit the game first."
+! pgrep -f 'silvex[.]exe run' >/dev/null || fail "Quit the game first."
 free=$(df -Pk "$root" | awk 'NR == 2 {print int($4 / 1048576)}')
 [ "$free" -ge 4 ] || fail "The engine needs 4 GB of free space, and this disk has $free GB."
 if [ -z "$dmg" ]; then dmg=$(ls -t "$HOME"/Downloads/Game_Porting_Toolkit*.dmg 2>/dev/null | head -1 || true); fi
@@ -49,9 +49,9 @@ trap cleanup EXIT
 
 step 2 "Downloading the engine"
 if [ -z "$archive" ]; then
-    name=WinMac-engine-v$version.tar.xz
-    base=${WINMAC_ENGINE_URL:-https://github.com/sahib453/WinMac/releases/download/v$version}
-    cache=$HOME/Library/Caches/WinMac
+    name=Silvex-engine-v$version.tar.xz
+    base=${SVX_ENGINE_URL:-https://github.com/sahib453/WinMac/releases/download/v$version}
+    cache=$HOME/Library/Caches/Silvex
     archive=$cache/$name
     mkdir -p "$cache"
     want=$(curl -fsSL --retry 3 "$base/$name.sha256" | cut -c1-64) ||
@@ -80,9 +80,9 @@ fi
 step 3 "Unpacking"
 tar -xf "$archive" -C "$work" || fail "The engine could not be unpacked."
 new=$work/target
-[ -f "$new/engine/engine.json" ] && [ -x "$new/wine-cx/bin/wine" ] || fail "This is not a WinMac engine."
+[ -f "$new/engine/engine.json" ] && [ -x "$new/wine-cx/bin/wine" ] || fail "This is not a Silvex engine."
 got=$(plutil -extract version raw -o - "$new/engine/engine.json")
-[ "$got" = "$version" ] || fail "This engine is for WinMac v$got, and this is v$version."
+[ "$got" = "$version" ] || fail "This engine is for Silvex v$got, and this is v$version."
 
 step 4 "Adding Apple's graphics files"
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$outer" "$dmg" || fail "$(basename "$dmg") could not be opened. It may be an incomplete download."
@@ -108,8 +108,8 @@ for p in $parts; do
     mv "$new/$p" "target/$p"
     swapped="$swapped $p"
 done
-[ -f winmac.toml ] || cp winmac.example.toml winmac.toml
-if ! tools/macos/winmac.sh --version; then
+[ -f silvex.toml ] || cp silvex.example.toml silvex.toml
+if ! tools/macos/silvex.sh --version; then
     mkdir "$work/failed"
     for p in $swapped; do
         mv "target/$p" "$work/failed/$p"
@@ -123,4 +123,4 @@ if [ $built = yes ]; then
     mv "$old" "$kept"
     echo "The engine you built is kept in $kept."
 fi
-echo "The engine of WinMac v$version is ready."
+echo "The engine of Silvex v$version is ready."

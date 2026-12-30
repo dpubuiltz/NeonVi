@@ -77,7 +77,7 @@ struct PlayPage: View {
 
     private func answerHDR(_ on: Bool, thenPlay: Bool = false) {
         hdrSeen = true
-        if on { s.settings.choose("WINMAC_HDR", "1") }
+        if on { s.settings.choose("SVX_HDR", "1") }
         // The next question can only show once this one has closed.
         if thenPlay { DispatchQueue.main.async { play() } }
     }
@@ -104,12 +104,12 @@ struct PlayPage: View {
             Spacer(minLength: 0)
             Text(game).font(.system(size: 34, weight: .bold)).lineLimit(1).truncationMode(.middle).foregroundStyle(.white)
             Text(s.running ? s.status : s.needsSetup ? "Finish the setup first. It is a one-time job."
-                 : s.settings.exe.isEmpty ? "WinMac plays a copy of the game that you own."
+                 : s.settings.exe.isEmpty ? "Silvex plays a copy of the game that you own."
                  : "Ready to play with \(Goal.current(s.settings).map { "the goal “\($0.name)”" } ?? "your own settings").")
                 .foregroundStyle(.white.opacity(0.85))
             HStack(spacing: 14) {
                 Button(action: play) {
-                    Label(s.running ? "View log" : s.needsSetup ? "Set up WinMac" : s.settings.exe.isEmpty ? "Choose .exe" : "Play",
+                    Label(s.running ? "View log" : s.needsSetup ? "Set up Silvex" : s.settings.exe.isEmpty ? "Choose .exe" : "Play",
                           systemImage: s.running ? "text.alignleft" : s.needsSetup ? "arrow.down.circle" : s.settings.exe.isEmpty ? "folder.fill" : "play.fill")
                 }.buttonStyle(Primary()).keyboardShortcut(.return, modifiers: .command)
                 if !s.settings.exe.isEmpty && !s.running {
@@ -239,7 +239,7 @@ struct PlayPage: View {
     private var tips: some View {
         Panel(spacing: 10) {
             Text("In the game").font(.headline)
-            if s.settings.values["WINMAC_SETTINGS_MENU"] != "0" { tip("F10", "Quick settings. On a MacBook, fn + F10") }
+            if s.settings.values["SVX_SETTINGS_MENU"] != "0" { tip("F10", "Quick settings. On a MacBook, fn + F10") }
             tip("F6", "Frees the mouse. Click the window to catch it again")
             tip("View + Menu", "Quick settings on a controller")
             Text("Quit from the game’s own menu, or close its window.").font(.callout).foregroundStyle(.secondary).wraps()

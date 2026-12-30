@@ -1,5 +1,5 @@
 // Parent-side multi-process MSC worker pool, single-flight IR deduplication,
-// and reusable 16 MiB stack helper for winmac_metal.so.
+// and reusable 16 MiB stack helper for silvex_metal.so.
 #include <sys/sysctl.h>
 extern char **environ;
 
@@ -44,7 +44,7 @@ static int big_stack_busy;
 static void *big_stack_worker(void *unused)
 {
     (void)unused;
-    pthread_setname_np("winmac-msc-stack");
+    pthread_setname_np("silvex-msc-stack");
     pthread_mutex_lock(&big_stack_mu);
     for (;;) {
         while (!big_stack_fn && !big_stack_stop) {
@@ -205,7 +205,7 @@ static int msc_pool_compute_workers(long ncpu, u64 mem_bytes, u64 ws_bytes, int 
 
 static int msc_pool_target_workers(void)
 {
-    const char *v = getenv("WINMAC_MSC_WORKERS");
+    const char *v = getenv("SVX_MSC_WORKERS");
     if (v && v[0]) {
         if (strcmp(v, "0") == 0 || strcasecmp(v, "off") == 0) return 0;
         long n = strtol(v, NULL, 10);
@@ -233,18 +233,18 @@ static int msc_pool_ensure_init(void)
     dispatch_once(&once, ^{
         int target = msc_pool_target_workers();
         if (target <= 0) return;
-        const char *lib = getenv("WINMAC_MSC_LIB");
+        const char *lib = getenv("SVX_MSC_LIB");
         if (!lib || !lib[0] || access(lib, R_OK) != 0) return;
         Dl_info info;
         if (!dladdr((const void *)load_converter, &info) || !info.dli_fname) return;
         const char *slash = strrchr(info.dli_fname, '/');
         if (!slash) return;
         size_t dir_len = (size_t)(slash - info.dli_fname);
-        if (dir_len + sizeof("/winmac-msc-worker") >= sizeof(msc_worker_bin)) return;
+        if (dir_len + sizeof("/silvex-msc-worker") >= sizeof(msc_worker_bin)) return;
         memcpy(msc_worker_bin, info.dli_fname, dir_len);
-        memcpy(msc_worker_bin + dir_len, "/winmac-msc-worker", sizeof("/winmac-msc-worker"));
+        memcpy(msc_worker_bin + dir_len, "/silvex-msc-worker", sizeof("/silvex-msc-worker"));
         if (access(msc_worker_bin, X_OK) != 0) {
-            // When loaded from arm64-unix/winmac_metal.dylib, look beside it in ../x86_64-unix/.
+            // When loaded from arm64-unix/silvex_metal.dylib, look beside it in ../x86_64-unix/.
             const char *parent_slash = NULL;
             for (size_t i = dir_len; i > 0; --i) {
                 if (info.dli_fname[i - 1] == '/') {
@@ -254,7 +254,7 @@ static int msc_pool_ensure_init(void)
             }
             if (!parent_slash) return;
             size_t parent_len = (size_t)(parent_slash - info.dli_fname);
-            const char *rel = "/x86_64-unix/winmac-msc-worker";
+            const char *rel = "/x86_64-unix/silvex-msc-worker";
             if (parent_len + strlen(rel) + 1 >= sizeof(msc_worker_bin)) return;
             memcpy(msc_worker_bin, info.dli_fname, parent_len);
             strcpy(msc_worker_bin + parent_len, rel);
@@ -273,7 +273,7 @@ static int msc_pool_ensure_init(void)
         msc_pool_sem = dispatch_semaphore_create(target);
         msc_pool_ready = 1;
         atexit(msc_pool_shutdown);
-        fprintf(stderr, "winmac_metal: MSC worker pool enabled (workers=%d, bin=%s)\n",
+        fprintf(stderr, "silvex_metal: MSC worker pool enabled (workers=%d, bin=%s)\n",
                 msc_pool_count, msc_worker_bin);
     });
     return msc_pool_ready && !atomic_load_explicit(&msc_pool_stopping, memory_order_acquire);

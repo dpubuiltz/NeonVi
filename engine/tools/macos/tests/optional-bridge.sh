@@ -29,12 +29,12 @@ cat > tools/macos/metal-bridge.sh <<'SH'
 set -eu
 echo "$1" >> builds
 mkdir -p "$1/x86_64-windows" "$1/x86_64-unix" "$1/arm64-unix"
-echo partial > "$1/x86_64-windows/winmac_metal.dll"
+echo partial > "$1/x86_64-windows/silvex_metal.dll"
 if [ "${3:-}" = --speaker-trial ] && [ "$FAIL" = speaker ]; then exit 1; fi
 if [ "$1" = target/metal ] && [ "$FAIL" = metal ]; then exit 1; fi
-echo complete > "$1/x86_64-unix/winmac_metal.so"
-echo complete > "$1/arm64-unix/winmac_metal.dylib"
-echo complete > "$1/x86_64-windows/winmac_metal.dll"
+echo complete > "$1/x86_64-unix/silvex_metal.so"
+echo complete > "$1/arm64-unix/silvex_metal.dylib"
+echo complete > "$1/x86_64-windows/silvex_metal.dll"
 SH
 echo 'sh tools/macos/metal-bridge.sh target/metal-fsr4' > tools/macos/fsr4/install.sh
 run_setup() {
@@ -43,8 +43,8 @@ run_setup() {
 }
 if run_setup metal; then exit 1; fi
 run_setup speaker
-test "$(cat target/metal/x86_64-windows/winmac_metal.dll)" = complete
-test ! -e target/metal-speaker-trial/x86_64-windows/winmac_metal.dll
+test "$(cat target/metal/x86_64-windows/silvex_metal.dll)" = complete
+test ! -e target/metal-speaker-trial/x86_64-windows/silvex_metal.dll
 grep -q 'optional DualSense speaker bridge failed' error
 run_setup ok
 test "$(cat builds)" = target/metal-speaker-trial
@@ -52,11 +52,11 @@ FAIL=ok sh tools/macos/fsr4/install.sh
 touch tools/metal/bridge/test-dualsense.m
 run_setup ok
 test ! -s builds
-touch -t 200001010000 target/metal-fsr4/x86_64-unix/winmac_metal.so
+touch -t 200001010000 target/metal-fsr4/x86_64-unix/silvex_metal.so
 run_setup ok
 test "$(cat builds)" = target/metal-fsr4
 # An old library of the native shader preparation alone is reason enough (#664).
-touch -t 200001010000 target/metal-speaker-trial/arm64-unix/winmac_metal.dylib
+touch -t 200001010000 target/metal-speaker-trial/arm64-unix/silvex_metal.dylib
 run_setup ok
 test "$(cat builds)" = target/metal-speaker-trial
 touch -t 203501010000 tools/metal/fg-projection/projected.h

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Packs the ready-built engine that WinMac.app installs in place of an hour of building (tools/macos/install-engine.sh):
 #   tools/macos/package-engine.sh [--from <checkout set up with setup.sh>] [--dmg <Game Porting Toolkit .dmg>] [--sources]
-# It holds Wine, winmac.exe, the native shader preparation, the Metal bridges and the progress window, for the version in
-# Cargo.toml, as target/engine-assets/WinMac-engine-v<version>.tar.xz with its .sha256. For the maintainer: it needs the
+# It holds Wine, silvex.exe, the native shader preparation, the Metal bridges and the progress window, for the version in
+# Cargo.toml, as target/engine-assets/Silvex-engine-v<version>.tar.xz with its .sha256. For the maintainer: it needs the
 # developer tools setup.sh installs. Upload both files to the release of the same version.
 #
 # Nothing of Apple's goes in. The .dmg is only read for the list of files it supplies: those are left out, and the
@@ -26,7 +26,7 @@ wine=$from/target/wine-cx
 [ -x "$wine/bin/wine" ] || fail "no built Wine in $from/target/wine-cx: run setup.sh there first"
 [ -n "$dmg" ] || dmg=$(ls -t "$HOME"/Downloads/Game_Porting_Toolkit*.dmg 2>/dev/null | head -1)
 [ -f "$dmg" ] || fail "name Apple's Game Porting Toolkit with --dmg"
-[ "$(cat "$wine/.winmac-patches" 2>/dev/null)" = "$(tools/macos/build-crossover-wine.sh --stamp)" ] ||
+[ "$(cat "$wine/.silvex-patches" 2>/dev/null)" = "$(tools/macos/build-crossover-wine.sh --stamp)" ] ||
     fail "that Wine was built with other patches than this checkout has: run setup.sh there again"
 llvm=$(brew --prefix)/opt/llvm/bin
 [ -x "$llvm/llvm-strip" ] || fail "no llvm-strip: brew install llvm"
@@ -34,21 +34,21 @@ llvm=$(brew --prefix)/opt/llvm/bin
 # 1. WinMac, with the paths of this Mac left out of its messages.
 export PATH="$(brew --prefix)/opt/rustup/bin:$PATH"
 export DXC_LIB="$wine/lib/external/D3DMetal.framework/Versions/A/Resources/libdxcompiler.dylib"
-if [ -z "${WINMAC_HELPER_DXC:-}" ]; then
-    export WINMAC_HELPER_DXC="$root/target/dxc-d3dmetal"
-    [ -x "$WINMAC_HELPER_DXC" ] || { mkdir -p target; sh tools/macos/dxc-d3dmetal.sh "$WINMAC_HELPER_DXC"; }
+if [ -z "${SVX_HELPER_DXC:-}" ]; then
+    export SVX_HELPER_DXC="$root/target/dxc-d3dmetal"
+    [ -x "$SVX_HELPER_DXC" ] || { mkdir -p target; sh tools/macos/dxc-d3dmetal.sh "$SVX_HELPER_DXC"; }
 fi
-export RUSTFLAGS="--remap-path-prefix=$root=/winmac --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$(rustc --print sysroot)=/rust"
-echo "building WinMac v$version"
-cargo build --quiet --release -p winmac --target x86_64-pc-windows-gnullvm --target-dir target/engine-build
-cargo build --quiet --release -p winmac --target-dir target/engine-build
+export RUSTFLAGS="--remap-path-prefix=$root=/silvex --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$(rustc --print sysroot)=/rust"
+echo "building Silvex v$version"
+cargo build --quiet --release -p silvex --target x86_64-pc-windows-gnullvm --target-dir target/engine-build
+cargo build --quiet --release -p silvex --target-dir target/engine-build
 
 # 2. The Metal bridges.
 mingw=$(brew --prefix)/bin/x86_64-w64-mingw32-gcc
 echo "building the Metal bridges"
 fresh() {
-    [ -s "$1/arm64-unix/winmac_metal.dylib" ] &&
-        [ -z "$(find tools/macos/metal-bridge.sh tools/metal -newer "$1/arm64-unix/winmac_metal.dylib" -type f | head -1)" ]
+    [ -s "$1/arm64-unix/silvex_metal.dylib" ] &&
+        [ -z "$(find tools/macos/metal-bridge.sh tools/metal -newer "$1/arm64-unix/silvex_metal.dylib" -type f | head -1)" ]
 }
 # metal-bridge.sh builds the speaker bridge under its usual name only, so both go where a build from source has them.
 fresh target/metal || sh tools/macos/metal-bridge.sh target/metal "$mingw" >/dev/null
@@ -71,7 +71,7 @@ mkdir -p "$t"/engine/release "$t"/engine/x86_64-pc-windows-gnullvm/release "$t"/
 # 3. Wine without what only builds programs, and without every file Apple's toolkit supplies.
 echo "collecting Wine"
 cp "$wine/bin/wine" "$wine/bin/wineserver" "$t/wine-cx/bin/"
-cp "$wine/.winmac-patches" "$t/wine-cx/"
+cp "$wine/.silvex-patches" "$t/wine-cx/"
 cp "$wine"/lib/*.dylib "$t/wine-cx/lib/"
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$outer" "$dmg" || fail "could not open $dmg"
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$inner" "$outer"/Evaluation*.dmg || fail "no evaluation image in $dmg"
@@ -81,8 +81,8 @@ hdiutil attach -quiet -nobrowse -readonly -mountpoint "$inner" "$outer"/Evaluati
 rsync -a --exclude-from="$stage/apple-names" --exclude='aarch64-*' --exclude='*.a' --exclude='wine.unsigned' "$wine/lib/wine/" "$t/wine-cx/lib/wine/"
 rsync -a --exclude='man' "$wine/share/" "$t/wine-cx/share/"
 
-cp target/engine-build/x86_64-pc-windows-gnullvm/release/winmac.exe "$t/engine/x86_64-pc-windows-gnullvm/release/"
-cp target/engine-build/release/winmac "$t/engine/release/"
+cp target/engine-build/x86_64-pc-windows-gnullvm/release/silvex.exe "$t/engine/x86_64-pc-windows-gnullvm/release/"
+cp target/engine-build/release/silvex "$t/engine/release/"
 for name in metal metal-speaker-trial; do
     rsync -a --exclude='*.dSYM' --exclude='*-test' --exclude='*.tmp*' --exclude='*.h' "target/$name/" "$t/$name/"
 done
@@ -107,7 +107,7 @@ done
 python3 - "$t" "$HOME" <<'P'
 import os, subprocess, sys
 top, home = sys.argv[1], sys.argv[2].encode()
-stand_in = b'/winmac'.ljust(len(home), b'_')[:len(home)]
+stand_in = b'/silvex'.ljust(len(home), b'_')[:len(home)]
 for folder, _, files in os.walk(top):
     for name in files:
         path = os.path.join(folder, name)
@@ -153,7 +153,7 @@ T
 cp LICENSE "$t/engine/LICENSE.txt"
 printf '{"version": "%s", "commit": "%s", "format": 1}\n' "$version" "$commit" > "$t/engine/engine.json"
 
-name=WinMac-engine-v$version.tar.xz
+name=Silvex-engine-v$version.tar.xz
 echo "packing"
 tar -C "$stage" --no-mac-metadata --uid 0 --gid 0 --uname root --gname wheel -cJf "target/engine-assets/$name" --options xz:compression-level=6,xz:threads=0 target
 (cd target/engine-assets && shasum -a 256 "$name" > "$name.sha256")

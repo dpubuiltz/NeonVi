@@ -1,11 +1,11 @@
 #!/bin/sh
-# Runs the bridge's own present() at 2x, 3x and 4x frame generation (WINMAC_FG_MULTIPLIER) on the Metal 3 and, on
+# Runs the bridge's own present() at 2x, 3x and 4x frame generation (SVX_FG_MULTIPLIER) on the Metal 3 and, on
 # macOS 26 or newer, the Metal 4 path, into a layer without a window. A bar moves 24 pixels a frame. Checks that each
 # real frame takes as many drawables as the multiplier says, that every made frame of 3x and 4x has the bar where its
 # time puts it, that a change of the multiplier while running works, and that the GPU reports no error. No game.
 set -eu
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/winmac-fg-multi.XXXXXX")"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/silvex-fg-multi.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 sh "$root/tools/macos/metal-bridge.sh" "$tmp/out" none >/dev/null
 sed -n '/^#import <AppKit\/AppKit.h>/,/^OBJC$/p' "$root/tools/macos/metal-bridge.sh" | sed '$d' > "$tmp/check.m"
@@ -151,7 +151,7 @@ static void check_share(void)
             shown = at[i];
         }
     }
-    CHECK(fg_target() == (getenv("WINMAC_FG_TARGET") ? atoi(getenv("WINMAC_FG_TARGET")) : 0));
+    CHECK(fg_target() == (getenv("SVX_FG_TARGET") ? atoi(getenv("SVX_FG_TARGET")) : 0));
     if (fg_target()) { // 40 a second from whatever is rendered, each an even share of refreshes
         for (double fps = 7; fps <= 20; fps += 0.41) {
             struct fg_beat b = {0};
@@ -191,7 +191,7 @@ static void check_share(void)
     }
 }
 
-// WINMAC_METALFX_FG_FILL: over time a picture for each refresh, whatever a frame takes.
+// SVX_METALFX_FG_FILL: over time a picture for each refresh, whatever a frame takes.
 static void check_fill(void)
 {
     for (double fps = 8; fps <= 30; fps += 0.37) {
@@ -295,7 +295,7 @@ int main(int argc, char **argv)
         fg_motion_snap = shared(MTLPixelFormatRG16Float, IW, IH, mv, IW * 4);
 
         if (getenv("TEST_UPSCALE")) upscale_inputs(z, mv);
-        if (getenv("WINMAC_FG_AHEAD") && atoi(getenv("WINMAC_FG_AHEAD")) && mult < 4) CHECK(fg_many() && fg_ahead_exact());
+        if (getenv("SVX_FG_AHEAD") && atoi(getenv("SVX_FG_AHEAD")) && mult < 4) CHECK(fg_many() && fg_ahead_exact());
         const BOOL between = getenv("TEST_BETWEEN") != NULL; // 3x as it was: how late its real frames are
         if (fg_fill_on() || between) {
             // 100 ms a frame: six pictures for each, the made ones in their places.
@@ -343,8 +343,8 @@ int main(int argc, char **argv)
             if (mult == 2) continue;
             if (getenv("TEST_TEXT")) {
                 int n = torn(fg_interp_out);
-                if (i == 8 || (getenv("WINMAC_FG_TEXT") && n >= 384)) fprintf(i == 8 ? stdout : stderr, "fg-multi: %dx on Metal %d, letters torn: %.1f %%\n", mult, metal4 ? 4 : 3, n / 384.0), fflush(stdout);
-                CHECK(getenv("WINMAC_FG_TEXT") ? n < 384 : n > 3840);
+                if (i == 8 || (getenv("SVX_FG_TEXT") && n >= 384)) fprintf(i == 8 ? stdout : stderr, "fg-multi: %dx on Metal %d, letters torn: %.1f %%\n", mult, metal4 ? 4 : 3, n / 384.0), fflush(stdout);
+                CHECK(getenv("SVX_FG_TEXT") ? n < 384 : n > 3840);
             }
             // Metal 3 makes them one after the other in one texture: the last is left. Metal 4 has one for each.
             for (int k = metal4 ? 1 : mult - 1; k < mult; k++) {
@@ -375,7 +375,7 @@ int main(int argc, char **argv)
     }
 }
 OBJC
-/usr/bin/clang -include "$tmp/out/winmac-family.h" -arch arm64 -mmacosx-version-min=15.0 -O1 -g -fobjc-arc -fvisibility=hidden \
+/usr/bin/clang -include "$tmp/out/silvex-family.h" -arch arm64 -mmacosx-version-min=15.0 -O1 -g -fobjc-arc -fvisibility=hidden \
     -Wall -Wno-unused-function -DWM_USB_AUDIO_TRIAL -framework IOKit \
     -iquote "$root/tools/metal/frame-replay" -iquote "$root/tools/metal/bridge" -I"$root/tools/metal/bridge" -I"$root" \
     "$root/tools/metal/bridge/dualsense.m" -x objective-c "$tmp/check.m" -framework CoreAudio -framework GameController \
@@ -385,10 +385,10 @@ part="${1:-all}"   # frames, letters, target, ahead, hdr or upscale alone
 if [ "$part" = all ] || [ "$part" = frames ]; then
 for metal4 in 0 1; do
     for mult in 2 3 4; do
-        if ! MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" WINMAC_METAL4_CMD=$metal4 WINMAC_METALFX_FG=1 WINMAC_FG_MULTIPLIER=$mult \
+        if ! MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" SVX_METAL4_CMD=$metal4 SVX_METALFX_FG=1 SVX_FG_MULTIPLIER=$mult \
             "$tmp/check" "$mult" "$metal4" 2> "$tmp/log"; then
             tail -n 25 "$tmp/log" >&2
-            echo "fg-multi: ${mult}x failed (WINMAC_METAL4_CMD=$metal4)" >&2
+            echo "fg-multi: ${mult}x failed (SVX_METAL4_CMD=$metal4)" >&2
             exit 1
         fi
         # Which present made them: Metal 4 falls back to Metal 3 without a word otherwise.
@@ -399,35 +399,35 @@ for metal4 in 0 1; do
         fi
     done
 done
-if ! MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" WINMAC_METAL4_CMD=1 WINMAC_METALFX_FG=1 WINMAC_FG_MULTIPLIER=4 WINMAC_METALFX_FG_LINE=1 \
-    WINMAC_METALFX_FG_FILL=1 "$tmp/check" 4 1 2> "$tmp/log"; then
+if ! MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" SVX_METAL4_CMD=1 SVX_METALFX_FG=1 SVX_FG_MULTIPLIER=4 SVX_METALFX_FG_LINE=1 \
+    SVX_METALFX_FG_FILL=1 "$tmp/check" 4 1 2> "$tmp/log"; then
     tail -n 25 "$tmp/log" >&2
     echo "fg-multi: filling the screen failed" >&2
     exit 1
 fi
-if ! MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" TEST_PANEL=1 WINMAC_METAL_PRESENT_FILTER=metalfx WINMAC_METALFX_FG_GUARD=1 WINMAC_METAL4_CMD=1 \
-    WINMAC_METALFX_FG=1 WINMAC_FG_MULTIPLIER=4 WINMAC_METALFX_FG_LINE=1 WINMAC_METALFX_FG_FILL=1 "$tmp/check" 4 1 2> "$tmp/log"; then
+if ! MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" TEST_PANEL=1 SVX_METAL_PRESENT_FILTER=metalfx SVX_METALFX_FG_GUARD=1 SVX_METAL4_CMD=1 \
+    SVX_METALFX_FG=1 SVX_FG_MULTIPLIER=4 SVX_METALFX_FG_LINE=1 SVX_METALFX_FG_FILL=1 "$tmp/check" 4 1 2> "$tmp/log"; then
     tail -n 25 "$tmp/log" >&2
     echo "fg-multi: changing the scaling failed" >&2
     exit 1
 fi
 fi
 if [ "$part" = all ] || [ "$part" = letters ]; then
-# Letters that stand still while the world moves: torn without WINMAC_FG_TEXT, whole with it.
+# Letters that stand still while the world moves: torn without SVX_FG_TEXT, whole with it.
 for metal4 in 0 1; do
     for text in "" 1; do
-        if ! env ${text:+WINMAC_FG_TEXT=1} TEST_TEXT=1 MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" WINMAC_METAL4_CMD=$metal4 WINMAC_METALFX_FG=1 \
-            WINMAC_FG_MULTIPLIER=4 "$tmp/check" 4 "$metal4" 2> "$tmp/log"; then
+        if ! env ${text:+SVX_FG_TEXT=1} TEST_TEXT=1 MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" SVX_METAL4_CMD=$metal4 SVX_METALFX_FG=1 \
+            SVX_FG_MULTIPLIER=4 "$tmp/check" 4 "$metal4" 2> "$tmp/log"; then
             tail -n 25 "$tmp/log" >&2
-            echo "fg-multi: letters failed (Metal 4: $metal4, WINMAC_FG_TEXT: ${text:-off})" >&2
+            echo "fg-multi: letters failed (Metal 4: $metal4, SVX_FG_TEXT: ${text:-off})" >&2
             exit 1
         fi
     done
 done
 fi
 if [ "$part" = all ] || [ "$part" = target ]; then
-    if ! WINMAC_FG_TARGET=40 WINMAC_FG_TEXT=1 MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" WINMAC_METAL4_CMD=1 WINMAC_METALFX_FG=1 WINMAC_FG_MULTIPLIER=4 \
-        WINMAC_METALFX_FG_LINE=1 WINMAC_METALFX_FG_FILL=1 "$tmp/check" 4 1 2> "$tmp/log"; then
+    if ! SVX_FG_TARGET=40 SVX_FG_TEXT=1 MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" SVX_METAL4_CMD=1 SVX_METALFX_FG=1 SVX_FG_MULTIPLIER=4 \
+        SVX_METALFX_FG_LINE=1 SVX_METALFX_FG_FILL=1 "$tmp/check" 4 1 2> "$tmp/log"; then
         tail -n 25 "$tmp/log" >&2
         echo "fg-multi: a set number of frames failed" >&2
         exit 1
@@ -435,8 +435,8 @@ if [ "$part" = all ] || [ "$part" = target ]; then
 fi
 if [ "$part" = all ] || [ "$part" = ahead ]; then
     for target in 0 40; do
-        if ! WINMAC_FG_AHEAD=1 WINMAC_FG_TARGET=$target WINMAC_FG_TEXT=1 MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" WINMAC_METAL4_CMD=1 WINMAC_METALFX_FG=1 \
-            WINMAC_FG_MULTIPLIER=4 WINMAC_METALFX_FG_LINE=1 WINMAC_METALFX_FG_FILL=1 "$tmp/check" 4 1 2> "$tmp/log"; then
+        if ! SVX_FG_AHEAD=1 SVX_FG_TARGET=$target SVX_FG_TEXT=1 MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" SVX_METAL4_CMD=1 SVX_METALFX_FG=1 \
+            SVX_FG_MULTIPLIER=4 SVX_METALFX_FG_LINE=1 SVX_METALFX_FG_FILL=1 "$tmp/check" 4 1 2> "$tmp/log"; then
             tail -n 25 "$tmp/log" >&2
             echo "fg-multi: pictures ahead of the real frame failed (target $target)" >&2
             exit 1
@@ -446,8 +446,8 @@ if [ "$part" = all ] || [ "$part" = ahead ]; then
     # 2x and 3x: that many for each real frame. First 3x between two real ones, to compare.
     for way in 3between 2 3; do
         between=; ahead=1; case $way in *between) between=1; ahead=0 ;; esac
-        if ! env ${between:+TEST_BETWEEN=1} WINMAC_FG_AHEAD=$ahead WINMAC_FG_TEXT=1 MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" WINMAC_METAL4_CMD=1 \
-            WINMAC_METALFX_FG=1 WINMAC_FG_MULTIPLIER=${way%between} WINMAC_METALFX_FG_LINE=1 WINMAC_METALFX_FG_FILL=1 "$tmp/check" "${way%between}" 1 2> "$tmp/log"; then
+        if ! env ${between:+TEST_BETWEEN=1} SVX_FG_AHEAD=$ahead SVX_FG_TEXT=1 MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" SVX_METAL4_CMD=1 \
+            SVX_METALFX_FG=1 SVX_FG_MULTIPLIER=${way%between} SVX_METALFX_FG_LINE=1 SVX_METALFX_FG_FILL=1 "$tmp/check" "${way%between}" 1 2> "$tmp/log"; then
             tail -n 25 "$tmp/log" >&2
             echo "fg-multi: pictures ahead of the real frame failed (${way}x)" >&2
             exit 1
@@ -457,9 +457,9 @@ fi
 # HDR10 output: the same made frames, from a 10-bit picture, fitted to what the screen shows.
 if [ "$part" = all ] || [ "$part" = hdr ]; then
     for ahead in 0 1; do
-        if ! TEST_HDR=1 WINMAC_HDR=1 WINMAC_HDR_CAP=1 WINMAC_HDR_TONE_MAP=1 WINMAC_FG_AHEAD=$ahead WINMAC_FG_TEXT=1 TEST_PANEL=1 \
-            WINMAC_METAL_PRESENT_FILTER=edge MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" WINMAC_METAL4_CMD=1 WINMAC_METALFX_FG=1 \
-            WINMAC_FG_MULTIPLIER=4 WINMAC_METALFX_FG_LINE=1 WINMAC_METALFX_FG_FILL=1 "$tmp/check" 4 1 2> "$tmp/log"; then
+        if ! TEST_HDR=1 SVX_HDR=1 SVX_HDR_CAP=1 SVX_HDR_TONE_MAP=1 SVX_FG_AHEAD=$ahead SVX_FG_TEXT=1 TEST_PANEL=1 \
+            SVX_METAL_PRESENT_FILTER=edge MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" SVX_METAL4_CMD=1 SVX_METALFX_FG=1 \
+            SVX_FG_MULTIPLIER=4 SVX_METALFX_FG_LINE=1 SVX_METALFX_FG_FILL=1 "$tmp/check" 4 1 2> "$tmp/log"; then
             tail -n 25 "$tmp/log" >&2
             echo "fg-multi: made frames of an HDR picture failed (ahead: $ahead)" >&2
             exit 1
@@ -472,8 +472,8 @@ if [ "$part" = all ] || [ "$part" = upscale ]; then
     for way in metalfx fsr3 fsr1 bicubic bilinear fsr3+cas; do
         cas=0; case $way in *+cas) cas=1 ;; esac
         echo "fg-multi: upscaled by $way"
-        if ! TEST_UPSCALE=1 SILVEX_UPSCALER="${way%+cas}" SILVEX_CAS=$cas WINMAC_FG_AHEAD=1 WINMAC_FG_TEXT=1 MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" \
-            WINMAC_METAL4_CMD=1 WINMAC_METALFX_FG=1 WINMAC_FG_MULTIPLIER=4 WINMAC_METALFX_FG_LINE=1 WINMAC_METALFX_FG_FILL=1 \
+        if ! TEST_UPSCALE=1 SILVEX_UPSCALER="${way%+cas}" SILVEX_CAS=$cas SVX_FG_AHEAD=1 SVX_FG_TEXT=1 MTL_DEBUG_LAYER="${MTL_DEBUG_LAYER:-1}" \
+            SVX_METAL4_CMD=1 SVX_METALFX_FG=1 SVX_FG_MULTIPLIER=4 SVX_METALFX_FG_LINE=1 SVX_METALFX_FG_FILL=1 \
             "$tmp/check" 4 1 2> "$tmp/log"; then
             tail -n 25 "$tmp/log" >&2
             echo "fg-multi: pictures ahead of the upscaled frame failed ($way)" >&2

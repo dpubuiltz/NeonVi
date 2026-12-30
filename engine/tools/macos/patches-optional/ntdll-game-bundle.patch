@@ -2,7 +2,7 @@ ntdll: run each Wine process from a game app bundle, so that macOS can turn Game
 
 macOS gives Game Mode only to a bundled app whose Info.plist names it a game, while it is full screen. CrossOver runs
 every process as a hard link to the loader in a winetemp directory; the link now sits in <exe>.app/Contents/MacOS with
-such an Info.plist (WINMAC_GAME_MODE=0: the plain link). Adapted from an earlier GPL-3.0-or-later project (see NOTICE).
+such an Info.plist (SVX_GAME_MODE=0: the plain link). Adapted from an earlier GPL-3.0-or-later project (see NOTICE).
 
 --- a/dlls/ntdll/unix/loader.c
 +++ b/dlls/ntdll/unix/loader.c
@@ -14,12 +14,12 @@ such an Info.plist (WINMAC_GAME_MODE=0: the plain link). Adapted from an earlier
 +/* WinMac: the link is made as <exe>.app/Contents/MacOS/<exe>, beside an Info.plist that names the
 + * app a game: macOS turns Game Mode on only for a bundled app it knows as a game, and every Wine
 + * process runs as such a link. The loader finds ntdll.so beside itself, so a link to it goes into
-+ * Contents/MacOS too. WINMAC_GAME_MODE=0 makes the plain link again. */
++ * Contents/MacOS too. SVX_GAME_MODE=0 makes the plain link again. */
 +static void make_game_bundle(char *linkpath, const char *wineloader_path, const char *exe_name)
 +{
 +    char *dir, *str, *ntdll, *p;
 +    FILE *f;
-+    const char *env = getenv("WINMAC_GAME_MODE");
++    const char *env = getenv("SVX_GAME_MODE");
  
 +    if (env && !strcmp(env, "0")) return;
 +    if (asprintf(&dir, "%s%s.app", linkpath, exe_name) < 0) return;
@@ -34,7 +34,7 @@ such an Info.plist (WINMAC_GAME_MODE=0: the plain link). Adapted from an earlier
 +                   "<plist version=\"1.0\"><dict>\n"
 +                   "<key>CFBundleExecutable</key><string>%s</string>\n"
 +                   "<key>CFBundleIdentifier</key><string>com.sahib453.winmac.game</string>\n"
-+                   "<key>CFBundleName</key><string>WinMac</string>\n"
++                   "<key>CFBundleName</key><string>Silvex</string>\n"
 +                   "<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>\n"
 +                   "<key>CFBundlePackageType</key><string>APPL</string>\n"
 +                   "<key>CFBundleShortVersionString</key><string>1.0</string>\n"

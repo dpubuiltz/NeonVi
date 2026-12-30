@@ -1,4 +1,4 @@
--- Community launcher configs. Apply with: npx wrangler d1 execute winmac-community --remote --file schema.sql
+-- Community launcher configs. Apply with: npx wrangler d1 execute silvex-community --remote --file schema.sql
 CREATE TABLE IF NOT EXISTS configs (
   id         TEXT PRIMARY KEY,
   name       TEXT NOT NULL,

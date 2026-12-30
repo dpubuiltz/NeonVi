@@ -6,11 +6,11 @@ cd "$(dirname "$0")/../../.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 {
-    sed -n "/^cat > .*winmac-family.h.*'HEADER'$/,/^HEADER$/ {/^cat >/d; /^HEADER$/!p; }" tools/macos/metal-bridge.sh
+    sed -n "/^cat > .*silvex-family.h.*'HEADER'$/,/^HEADER$/ {/^cat >/d; /^HEADER$/!p; }" tools/macos/metal-bridge.sh
     sed -n '/^#import <AppKit\/AppKit.h>/,/^OBJC$/ { /^OBJC$/!p; }' tools/macos/metal-bridge.sh
     cat <<'TEST'
 #include <assert.h>
-#if WINMAC_HAVE_MTL4
+#if SVX_HAVE_MTL4
 enum { FIRST = 20, W = 2560, H = 1440, IW = 1728, IH = 972 };
 static int LS = 1; // the HUD layer over the output: 1, or 2 as where the title's UI is larger than the output
 static uint32_t hash(int x, int y) { uint32_t h = x * 374761393u + y * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
@@ -274,7 +274,7 @@ int main(int argc, char **argv)
                 fg_snap_depth_rev = 1;
                 fg_snap_reset = f == -FIRST;
                 atomic_store(&fg_snap_valid, 1);
-                // The test draws slowly; the game would not. One frame of 60 ms: WINMAC_METALFX_FG_HITCH_SKIP is on.
+                // The test draws slowly; the game would not. One frame of 60 ms: SVX_METALFX_FG_HITCH_SKIP is on.
                 fg_prev_time_ns = f == -FIRST ? 0 : now_ns() - (f == -1 ? 60000000ull : 33000000ull);
                 show(layer, pipe, src);
                 // Neither the first frame after a gap nor the one after a slow frame is MetalFX's, and none is left out.
@@ -306,8 +306,8 @@ TEST
 /usr/bin/clang -O1 -w -mmacosx-version-min=15.0 -fobjc-arc -iquote . -iquote tools/metal/frame-replay -iquote tools/metal/bridge "$tmp/t.m" \
     tools/metal/bridge/dualsense.m -framework CoreAudio -framework GameController -framework CoreHaptics \
     -framework IOKit -framework Metal -framework MetalFX -framework QuartzCore -framework Foundation -framework AppKit -o "$tmp/t"
-env WINMAC_METALFX_FG_HITCH_SKIP=1 WINMAC_METALFX_FG=1 WINMAC_METALFX_FG_PROJECT=1 WINMAC_METALFX_FG_SETTLE=1 WINMAC_METAL4_CMD=1 WINMAC_METAL_CACHE=0 \
-    WINMAC_METALFX_FG_SCENE=1 "$tmp/t" --table 2> "$tmp/log" || { cat "$tmp/log" >&2; exit 1; }
+env SVX_METALFX_FG_HITCH_SKIP=1 SVX_METALFX_FG=1 SVX_METALFX_FG_PROJECT=1 SVX_METALFX_FG_SETTLE=1 SVX_METAL4_CMD=1 SVX_METAL_CACHE=0 \
+    SVX_METALFX_FG_SCENE=1 "$tmp/t" --table 2> "$tmp/log" || { cat "$tmp/log" >&2; exit 1; }
 # A HUD layer twice the output, as with a 3840x2400 UI over a smaller picture.
-env WINMAC_METALFX_FG_HITCH_SKIP=1 WINMAC_METALFX_FG=1 WINMAC_METALFX_FG_PROJECT=1 WINMAC_METALFX_FG_SETTLE=1 WINMAC_METAL4_CMD=1 WINMAC_METAL_CACHE=0 \
-    WINMAC_METALFX_FG_SCENE=1 "$tmp/t" --table 2 2> "$tmp/log" || { cat "$tmp/log" >&2; exit 1; }
+env SVX_METALFX_FG_HITCH_SKIP=1 SVX_METALFX_FG=1 SVX_METALFX_FG_PROJECT=1 SVX_METALFX_FG_SETTLE=1 SVX_METAL4_CMD=1 SVX_METAL_CACHE=0 \
+    SVX_METALFX_FG_SCENE=1 "$tmp/t" --table 2 2> "$tmp/log" || { cat "$tmp/log" >&2; exit 1; }

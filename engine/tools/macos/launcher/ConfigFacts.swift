@@ -71,7 +71,7 @@ enum ConfigFacts {
 
 /// The last list from the server, so that Settings can say what others use without asking the server itself.
 enum ConfigCache {
-    static let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Caches/WinMac/community-configs.json")
+    static let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Caches/Silvex/community-configs.json")
 
     static func save(_ configs: [CommunityConfig], to file: URL = file) {
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -98,7 +98,7 @@ struct F10Win: Identifiable, Equatable {
 }
 
 /// The game's own settings file, settings.ini beside the saves: what F10 writes there. The rules are those of
-/// crates/winmac-hle/src/settings.rs. CatalogueTests compares the names and values with its option table.
+/// crates/silvex-hle/src/settings.rs. CatalogueTests compares the names and values with its option table.
 enum F10 {
     struct Choice {
         let key: String
@@ -115,29 +115,29 @@ enum F10 {
 
     static let choices = [
         Choice(key: "upscaler", target: upscaler.id, values: same(["temporal", "spatial", "bilinear"])),
-        Choice(key: "frame_generation", target: "WINMAC_METALFX_FG", values: onOff, yields: true),
-        Choice(key: "frame_generation_cleanup", target: "WINMAC_METALFX_FG_CLEAN", values: onOff, yields: true),
-        Choice(key: "present_filter", target: "WINMAC_METAL_PRESENT_FILTER", values: same(["nearest", "linear", "metalfx"])),
-        Choice(key: "frame_counter", target: "WINMAC_METAL_FPS_OVERLAY", values: onOff),
-        Choice(key: "frame_rate", target: "WINMAC_FRAME_RATE",
+        Choice(key: "frame_generation", target: "SVX_METALFX_FG", values: onOff, yields: true),
+        Choice(key: "frame_generation_cleanup", target: "SVX_METALFX_FG_CLEAN", values: onOff, yields: true),
+        Choice(key: "present_filter", target: "SVX_METAL_PRESENT_FILTER", values: same(["nearest", "linear", "metalfx"])),
+        Choice(key: "frame_counter", target: "SVX_METAL_FPS_OVERLAY", values: onOff),
+        Choice(key: "frame_rate", target: "SVX_FRAME_RATE",
                values: same(["20", "25", "30", "35", "40", "45", "50", "55", "60", "72", "90", "120"])),
-        Choice(key: "detail_distance", target: "WINMAC_DRAW_SCALE", values: same(["0.5", "0.6", "0.7", "0.8", "0.9", "1", "1.25", "1.5"])),
-        Choice(key: "hdr", target: "WINMAC_HDR", values: onOff),
-        Choice(key: "hdr_paper_white", target: "WINMAC_HDR_SCENE_WHITE", values: same(["150", "200", "250", "300", "350", "400", "450", "500"])),
-        Choice(key: "hdr_shadows", target: "WINMAC_HDR_SHADOWS", values: [("off", "0")] + same(["0.5", "1", "1.5", "2", "3", "4"])),
-        Choice(key: "hdr_black", target: "WINMAC_HDR_BLACK", values: [("off", "0")] + same(["0.02", "0.05", "0.1", "0.2"])),
-        Choice(key: "hdr_hud", target: "WINMAC_HDR_HUD", values: [("off", "0")] + same(["100", "150", "200", "250"])),
-        Choice(key: "hdr_saturation", target: "WINMAC_HDR_SATURATION", values: ["80", "90", "100", "110", "120"].map { ($0 + "%", $0) }),
-        Choice(key: "hdr_tone_map", target: "WINMAC_HDR_TONE_MAP", values: onOff),
-        Choice(key: "hdr_cap", target: "WINMAC_HDR_CAP", values: onOff),
-        Choice(key: "hdr_peak", target: "WINMAC_HDR_PEAK", values: same(["300", "400", "500", "600", "800", "1000", "1300", "1600"])),
-        Choice(key: "hdr_preset", target: "WINMAC_HDR_PRESET", values: [("off", "0")] + same(["xdr", "oled", "hdr400"])),
-        Choice(key: "hdr_split", target: "WINMAC_HDR_SPLIT", values: onOff),
-        Choice(key: "vignette", target: "WINMAC_VIGNETTE", values: onOff, yields: true),
-        Choice(key: "dark_edges", target: "WINMAC_DARK_EDGES", values: onOff, yields: true),
-        Choice(key: "depth_of_field", target: "WINMAC_DEPTH_OF_FIELD", values: onOff, yields: true),
-        Choice(key: "heat_haze", target: "WINMAC_HEAT_HAZE", values: onOff, yields: true),
-        Choice(key: "mouse_speed", target: "WINMAC_MOUSE_SENS",
+        Choice(key: "detail_distance", target: "SVX_DRAW_SCALE", values: same(["0.5", "0.6", "0.7", "0.8", "0.9", "1", "1.25", "1.5"])),
+        Choice(key: "hdr", target: "SVX_HDR", values: onOff),
+        Choice(key: "hdr_paper_white", target: "SVX_HDR_SCENE_WHITE", values: same(["150", "200", "250", "300", "350", "400", "450", "500"])),
+        Choice(key: "hdr_shadows", target: "SVX_HDR_SHADOWS", values: [("off", "0")] + same(["0.5", "1", "1.5", "2", "3", "4"])),
+        Choice(key: "hdr_black", target: "SVX_HDR_BLACK", values: [("off", "0")] + same(["0.02", "0.05", "0.1", "0.2"])),
+        Choice(key: "hdr_hud", target: "SVX_HDR_HUD", values: [("off", "0")] + same(["100", "150", "200", "250"])),
+        Choice(key: "hdr_saturation", target: "SVX_HDR_SATURATION", values: ["80", "90", "100", "110", "120"].map { ($0 + "%", $0) }),
+        Choice(key: "hdr_tone_map", target: "SVX_HDR_TONE_MAP", values: onOff),
+        Choice(key: "hdr_cap", target: "SVX_HDR_CAP", values: onOff),
+        Choice(key: "hdr_peak", target: "SVX_HDR_PEAK", values: same(["300", "400", "500", "600", "800", "1000", "1300", "1600"])),
+        Choice(key: "hdr_preset", target: "SVX_HDR_PRESET", values: [("off", "0")] + same(["xdr", "oled", "hdr400"])),
+        Choice(key: "hdr_split", target: "SVX_HDR_SPLIT", values: onOff),
+        Choice(key: "vignette", target: "SVX_VIGNETTE", values: onOff, yields: true),
+        Choice(key: "dark_edges", target: "SVX_DARK_EDGES", values: onOff, yields: true),
+        Choice(key: "depth_of_field", target: "SVX_DEPTH_OF_FIELD", values: onOff, yields: true),
+        Choice(key: "heat_haze", target: "SVX_HEAT_HAZE", values: onOff, yields: true),
+        Choice(key: "mouse_speed", target: "SVX_MOUSE_SENS",
                values: ["0.1", "0.25", "0.5", "0.75", "1", "1.25", "1.5", "2", "3"].map { ($0 + "x", $0) }),
         pad("grip", "GRIP", steps), pad("boost", "BOOST", [("off", "0"), ("light", "1"), ("medium", "2"), ("high", "3")]),
         pad("pulses", "PULSES", onOff), pad("split", "SPLIT", [("combined", "0"), ("split", "1")]),

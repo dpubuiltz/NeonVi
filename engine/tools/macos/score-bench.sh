@@ -2,7 +2,7 @@
 # Scores the 5 s windows of a bench log: min, p5, p10, median, mean and the share of windows at 20, 25 and 30 fps.
 #   tools/macos/score-bench.sh [--buckets] [--detail] <bench log>...
 #   BUCKETS=1 (or --buckets) also summarizes ms buckets (frame/gpu/cpu_gap/upload/present/unmap/worst,
-#             plus WINMAC_METAL_STATS Rust phases/percentiles and WINMAC_METAL_CPU_TIMES bridge stats when present).
+#             plus SVX_METAL_STATS Rust phases/percentiles and SVX_METAL_CPU_TIMES bridge stats when present).
 #   DETAIL=1  (or --detail)  prints the bucket summary and every 5 s window.
 set -eu
 LC_ALL=C; export LC_ALL
@@ -65,7 +65,7 @@ for log in "$@"; do
       if ("frame" in kv) frame_to_idx[kv["frame"]] = n
       next
     }
-    /texture copy-back \(WINMAC_TEXTURE_BACK\):/ {
+    /texture copy-back \(SVX_TEXTURE_BACK\):/ {
       for (k = 2; k <= NF; k++) {
         if ($k == "ms/frame") {
           tb_sum += $(k - 1) + 0
@@ -112,7 +112,7 @@ for log in "$@"; do
       }
       next
     }
-    /winmac_metal: cpu in calls \(5 s\):/ {
+    /silvex_metal: cpu in calls \(5 s\):/ {
       bn++
       m = split($0, sec, "|")
       # Section 1: per-call CPU sums (ms)
@@ -156,11 +156,11 @@ for log in "$@"; do
         tb_str = (tb_n > 0) ? sprintf(" texback=%.2f", tb_sum / tb_n) : ""
         printf "  buckets (ms/frame): frame med/mean=%.1f/%.1f gpu med/mean=%.1f/%.1f cpu_gap med/mean=%.1f/%.1f upload=%.2f present=%.2f unmap_wait=%.2f (%d waits) worst med/max=%.0f/%.0f hitches=%d gpu_errors=%d%s\n", median(fm, n), mean(fm, n), median(g, n), mean(g, n), median(cgap, n), mean(cgap, n), mean(up, n), mean(pr, n), mean(uw, n), uw_waits, median(wm, n), wm_max, hitches_tot, gpu_err_max, tb_str
         if (cn > 0) {
-          printf "  rust cpu (ms/frame, WINMAC_METAL_STATS): exec=%.1f sync=%.2f sub=%.2f shadow=%.2f bitmap=%.2f up_full=%.2f up_un=%.2f resolve=%.2f comp=%.2f reap=%.2f sub_wait=%.2f present_wait=%.2f\n", c_exec / cn, c_sync / cn, c_sub / cn, c_shadow / cn, c_bm / cn, c_upf / cn, c_upu / cn, c_res / cn, c_comp / cn, c_reap / cn, c_subw / cn, c_prw / cn
-          printf "  frame times (WINMAC_METAL_STATS): p50 med=%.1f p95 med=%.1f p99 med=%.1f max=%.1f over_100ms=%d\n", median(p50_a, cn), median(p95_a, cn), median(p99_a, cn), ft_max, over100_tot
+          printf "  rust cpu (ms/frame, SVX_METAL_STATS): exec=%.1f sync=%.2f sub=%.2f shadow=%.2f bitmap=%.2f up_full=%.2f up_un=%.2f resolve=%.2f comp=%.2f reap=%.2f sub_wait=%.2f present_wait=%.2f\n", c_exec / cn, c_sync / cn, c_sub / cn, c_shadow / cn, c_bm / cn, c_upf / cn, c_upu / cn, c_res / cn, c_comp / cn, c_reap / cn, c_subw / cn, c_prw / cn
+          printf "  frame times (SVX_METAL_STATS): p50 med=%.1f p95 med=%.1f p99 med=%.1f max=%.1f over_100ms=%d\n", median(p50_a, cn), median(p95_a, cn), median(p99_a, cn), ft_max, over100_tot
         }
         if (bn > 0) {
-          printf "  bridge (mean ms/5s, WINMAC_METAL_CPU_TIMES): gpu_busy=%.0f idle=%.0f gaps>1ms=%.0f before_commit=%.0f | submit=%.0f present=%.0f wait=%.0f wrap=%.0f release=%.0f resident=%.0f | res_commit=%.0f res_lock=%.0f res_bg=%.0f\n", b_gpu_busy / bn, b_gpu_idle / bn, b_gpu_gaps / bn, b_before_commit / bn, b_submit / bn, b_present / bn, b_wait / bn, b_wrap / bn, b_release / bn, b_resident / bn, b_res_commit / bn, b_res_lock / bn, b_res_bg / bn
+          printf "  bridge (mean ms/5s, SVX_METAL_CPU_TIMES): gpu_busy=%.0f idle=%.0f gaps>1ms=%.0f before_commit=%.0f | submit=%.0f present=%.0f wait=%.0f wrap=%.0f release=%.0f resident=%.0f | res_commit=%.0f res_lock=%.0f res_bg=%.0f\n", b_gpu_busy / bn, b_gpu_idle / bn, b_gpu_gaps / bn, b_before_commit / bn, b_submit / bn, b_present / bn, b_wait / bn, b_wrap / bn, b_release / bn, b_resident / bn, b_res_commit / bn, b_res_lock / bn, b_res_bg / bn
         }
       }
       if (detail) {

@@ -359,8 +359,8 @@ struct ConfigsPage: View {
                         Fact("Memory", c.hardware.ramGB.map { "\($0) GB" } ?? "Any")
                         if let model = c.hardware.model { Fact("Mac", model + (c.hardware.fanless == true ? ", no fan" : "")) }
                         Fact("macOS", c.hardware.macos ?? "Not given")
-                        if let version = c.appVersion { Fact("WinMac", version) }
-                        Fact("Frame rate", c.fps.map { String(format: "%g fps, ", $0) + (c.fpsSource == "measured" ? "measured by WinMac" : "typed by the player") } ?? "Not given")
+                        if let version = c.appVersion { Fact("Silvex", version) }
+                        Fact("Frame rate", c.fps.map { String(format: "%g fps, ", $0) + (c.fpsSource == "measured" ? "measured by Silvex" : "typed by the player") } ?? "Not given")
                         Fact("Added", (c.created?.formatted(date: .abbreviated, time: .omitted) ?? "") + (c.author.isEmpty ? "" : ", by \(c.author)"))
                     }
                     Divider()
@@ -451,7 +451,7 @@ struct ConfigsPage: View {
     private var importSheet: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Paste a line of switches").font(.title2.bold())
-            Text("As players post them, for example RAYS='1' WINMAC_OUTPUT='1920x1080'. It is saved under My configs. Your settings do not change yet.")
+            Text("As players post them, for example RAYS='1' SVX_OUTPUT='1920x1080'. It is saved under My configs. Your settings do not change yet.")
                 .foregroundStyle(.secondary).wraps()
             TextEditor(text: $importText).font(.system(.callout, design: .monospaced)).frame(height: 110)
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator)).accessibilityLabel("Switches")
@@ -545,7 +545,7 @@ struct ShareConfigSheet: View {
                     field("Your name (optional)", "", $author)
                     if let measured {
                         VStack(alignment: .leading, spacing: 3) {
-                            HStack { Text("Result").font(.callout); Tag("Measured by WinMac", color: mint) }
+                            HStack { Text("Result").font(.callout); Tag("Measured by Silvex", color: mint) }
                             Text(String(format: "%.1f fps", measured.fps)).font(.title2.bold()).monospacedDigit()
                             Text("In “\(measured.scene)”, version \(measured.sceneVersion)"
                                  + (measured.low.map { String(format: ". Slowest 5 seconds: %.1f fps", $0) } ?? "")).font(.callout).foregroundStyle(.secondary).wraps()
@@ -561,7 +561,7 @@ struct ShareConfigSheet: View {
                         Fact("Memory", "\(MacHardware.ramGB) GB")
                         if let model = hw.model { Fact("Mac", model + (hw.fanless == true ? ", no fan" : "")) }
                         Fact("macOS", MacHardware.macOS)
-                        if let version { Fact("WinMac", version) }
+                        if let version { Fact("Silvex", version) }
                     }
                     Panel(spacing: 6) {
                         Text("Never shared").font(.headline)

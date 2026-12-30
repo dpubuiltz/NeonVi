@@ -29,7 +29,7 @@ typedef struct {
 } FGProjectParams;
 _Static_assert(sizeof(FGProjectParams) == 48, "metal motion layout");
 static id<MTLComputePipelineState> fg_project_pso, fg_synthesize_pso, fg_camera_pso, fg_risk_pso;
-static id<MTLComputePipelineState> fg_settle_pso; // nil unless WINMAC_METALFX_FG_SETTLE is on
+static id<MTLComputePipelineState> fg_settle_pso; // nil unless SVX_METALFX_FG_SETTLE is on
 static id<MTLComputePipelineState> fg_around_pso; // its helper, there with it
 static id<MTLBuffer> fg_project_map, fg_project_camera;
 static id<MTLTexture> fg_project_depth, fg_project_motion;
@@ -46,26 +46,6 @@ static id<MTLTexture> fg_project_plane(id<MTLDevice> d, id<MTLTexture> src)
     desc.storageMode = MTLStorageModePrivate;
     desc.usage = MTLTextureUsageShaderRead;
     return [d newTextureWithDescriptor:desc];
-}
-
-// Cleaner made frames, each `1` to turn it on and off unless set. Without them the kernels below are compiled as before.
-// WINMAC_FG_CRACKS: cells that a growing surface leaves open are closed, specks beside outlines go, and what is uncovered
-//   beside something that moves shows the surface behind it.
-// WINMAC_FG_STAY: light that stands still on something that moves stays in its place: the shade of the player's car on the
-//   road, which else was dragged to the bottom edge of the picture.
-static NSDictionary *fg_tidy_macros(void)
-{
-    static const char *const names[] = { "CRACKS", "STAY" };
-    NSMutableDictionary *all = [NSMutableDictionary new];
-    NSMutableString *on = [NSMutableString new];
-    for (int i = 0; i < 2; i++) {
-        const char *e = getenv([NSString stringWithFormat:@"WINMAC_FG_%s", names[i]].UTF8String);
-        const BOOL yes = e && !strcmp(e, "1");
-        all[[NSString stringWithFormat:@"FG_%s", names[i]]] = yes ? @"1" : @"0";
-        if (yes) [on appendFormat:@" %s", names[i]];
-    }
-    if (on.length) fprintf(stderr, "winmac_metal: cleaner made frames:%s\n", on.UTF8String);
-    return all;
 }
 
 static BOOL fg_project_compile(id<MTLDevice> d)
@@ -282,64 +262,6 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             @"    uint y = uint(quot(float(id) + 0.5f, float(a.w), 1.0f / float(a.w))); // (22 bits: exact in a float)\n"
             @"    return uint2(id - y * a.w, y);\n"
             @"}\n"
-            @"#if FG_CRACKS\n"
-            @"// A surface that gets larger from one picture to the next leaves cells between its own pixels empty, or open to what is\n"
-            @"// behind it. The pixels on both sides of such a cell were neighbours in the picture they come from; at a real gap they were not.\n"
-            @"inline bool besides(uint l, uint r, uint key, constant MotionParams &a)\n"
-            @"{\n"
-            @"    if (!l || !r || min(l, r) >> 22 <= key >> 22) return false;\n"
-            @"    int d = abs(int(r & 0x3fffffu) - int(l & 0x3fffffu));\n"
-            @"    return d <= 1 || abs(d - int(a.w)) <= 1;\n"
-            @"}\n"
-            @"inline uint sealed(device const uint *mid, uint2 cell, float2 sampleAt, constant MotionParams &a)\n"
-            @"{\n"
-            @"    uint at = cell.y * a.w + cell.x, key = mid[at];\n"
-            @"    if (any(cell == 0u) || cell.x + 1u >= a.w || cell.y + 1u >= a.h) return key;\n"
-            @"    uint l = mid[at - 1u], r = mid[at + 1u];\n"
-            @"    if (besides(l, r, key, a)) return fract(sampleAt.x) < 0.5f ? l : r;\n"
-            @"    uint u = mid[at - a.w], d = mid[at + a.w];\n"
-            @"    if (besides(u, d, key, a)) return fract(sampleAt.y) < 0.5f ? u : d;\n"
-            @"    if (!key || (min(l, r) >> 22 != key >> 22 && min(u, d) >> 22 != key >> 22)) { // where a row and a column of them cross\n"
-            @"        uint e = mid[at - a.w - 1u], f = mid[at + a.w + 1u];\n"
-            @"        if (besides(e, f, key, a)) return e;\n"
-            @"        e = mid[at - a.w + 1u]; f = mid[at + a.w - 1u];\n"
-            @"        if (besides(e, f, key, a)) return e;\n"
-            @"    }\n"
-            @"    // A cell of another surface than three of the four around it is a speck beside an outline.\n"
-            @"    if (key) {\n"
-            @"        uint4 n = uint4(l, r, u, d); int nearer = 0, farther = 0; uint k = key >> 22, up = 0, down = 0;\n"
-            @"        for (int i = 0; i < 4; i++) if (n[i]) { uint q = n[i] >> 22; if (q > k + 4u) { nearer++; up = n[i]; } else if (q + 4u < k) { farther++; down = n[i]; } }\n"
-            @"        if (nearer >= 3) return up;\n"
-            @"        if (farther >= 3) return down;\n"
-            @"    }\n"
-            @"    return key;\n"
-            @"}\n"
-            @"// An empty cell beside something that moved shows what is behind: the farthest of the surfaces around it.\n"
-            @"inline uint behind(device const uint *mid, uint2 cell, constant MotionParams &a)\n"
-            @"{\n"
-            @"    const int2 way[4] = { int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1) };\n"
-            @"    const int far[8] = { 1, 2, 3, 5, 8, 12, 18, 26 };\n"
-            @"    uint best = ~0u;\n"
-            @"    for (int i = 0; i < 4; i++) for (int n = 0; n < 8; n++) {\n"
-            @"        int2 q = int2(cell) + way[i] * far[n];\n"
-            @"        if (any(q < 0) || any(q >= int2(a.w, a.h))) break;\n"
-            @"        uint k = mid[q.y * a.w + q.x];\n"
-            @"        if (k) { if (k >> 22 < best >> 22) best = k; break; }\n"
-            @"    }\n"
-            @"    return best == ~0u ? 0u : best;\n"
-            @"}\n"
-            @"#endif\n"
-            @"#if FG_STAY\n"
-            @"// The mean of a few pixels, for a comparison that the grain of a road does not decide. `at` in the picture's pixels.\n"
-            @"inline half3 about(texture2d<half, access::sample> t, float2 at, float2 last)\n"
-            @"{\n"
-            @"    constexpr sampler lin(coord::pixel, filter::linear, address::clamp_to_edge);\n"
-            @"    at = clamp(at, 0.5f, last); // (what lies outside is compared by the edge there)\n"
-            @"    return 0.25h * (t.sample(lin, at + float2(-6, -3)).rgb + t.sample(lin, at + float2(3, -4)).rgb\n"
-            @"                  + t.sample(lin, at + float2(-3, 4)).rgb + t.sample(lin, at + float2(6, 3)).rgb);\n"
-            @"}\n"
-            @"inline half apart(half3 a, half3 b) { half3 d = abs(a - b); return max3(d.r, d.g, d.b); }\n"
-            @"#endif\n"
             @"// This kernel only reads the atlas, after a buffer barrier. The depth\n"
             @"// and velocity of the previous image are stored in independent planes.\n"
             @"kernel void wmSynthesize(\n"
@@ -361,11 +283,7 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             @"    float2 scale = float2(a.outW, a.outH) / float2(a.w, a.h);\n"
             @"    float2 sampleAt = (float2(p) + 0.5f) / scale;\n"
             @"    uint2 cell = bound(sampleAt, a);\n"
-            @"#if FG_CRACKS\n"
-            @"    uint key = sealed(mid, cell, sampleAt, a);\n"
-            @"#else\n"
             @"    uint key = mid[cell.y * a.w + cell.x];\n"
-            @"#endif\n"
             @"    constexpr sampler lin(coord::pixel, filter::linear, address::clamp_to_edge);\n"
             @"    float2 uv = float2(p) + 0.5f;\n"
             @"    const bool history = (a.flags & 1u) != 0;\n"
@@ -376,19 +294,8 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             @"    float arc = 4.0f * a.t * s;\n"
             @"    half prevWeight = half(s);\n"
             @"    bool applyConfidence = false;\n"
-            @"#if FG_CRACKS\n"
-            @"    uint back = history ? sealed(mid + a.w * a.h, cell, sampleAt, a) : 0u;\n"
-            @"#else\n"
             @"    uint back = history ? mid[a.w * a.h + cell.y * a.w + cell.x] : 0u;\n"
-            @"#endif\n"
-            @"#if FG_CRACKS\n"
-            @"    bool hole = false;\n"
-            @"    if (!key && !back) { key = behind(mid, cell, a); hole = key != 0u; }\n"
-            @"#endif\n"
             @"    bool useHistory = back && (!key || (back >> 22) > (key >> 22) + 4u);\n"
-            @"#if FG_CRACKS\n"
-            @"    useHistory = back && !key; // where this frame has a surface, one guessed from the motion before only adds specks\n"
-            @"#endif\n"
             @"    if (useHistory) {\n"
             @"        uint2 from = location(back, a);\n"
             @"        float2 ov = velocity(oldM, from, a);\n"
@@ -460,16 +367,6 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             @"    float2 cur = uv - scale * (s * v + 0.5f * arc * curve);\n"
             @"    float2 old = uv + scale * (a.t * v - 0.5f * arc * curve);\n"
             @"    float2 extent = float2(a.outW, a.outH);\n"
-            @"#if FG_CRACKS\n"
-            @"    if (hole) {\n"
-            @"        // Whichever picture shows that surface here, by its depth; the nearer one in time when both or none do.\n"
-            @"        float own = nearD(z, location(key, a), a) * 1.12f + 0.00001f;\n"
-            @"        bool seen = nearD(z, bound(cur / scale, a), a) <= own;\n"
-            @"        bool was = history && nearD(oldZ, bound(old / scale, a), a) <= own;\n"
-            @"        applyConfidence = false;\n"
-            @"        prevWeight = seen == was ? (a.t < 0.5f ? 1.0h : 0.0h) : was ? 1.0h : 0.0h;\n"
-            @"    }\n"
-            @"#endif\n"
             @"    if (any(old < 0.0f) || any(old >= extent)) { prevWeight = 0.0h; applyConfidence = false; }\n"
             @"    if (any(cur < 0.0f) || any(cur >= extent)) { prevWeight = 1.0h; applyConfidence = false; }\n"
             @"    half4 b = current.sample(lin, cur);\n"
@@ -479,24 +376,11 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             @"    half confidence = 1.0h - smoothstep(0.10h, 0.38h, deviation);\n"
             @"    if (applyConfidence) prevWeight *= confidence;\n"
             @"    half4 rgb = mix(b, c, prevWeight);\n"
-            @"#if FG_STAY\n"
-            @"    // The two pictures differ along the motion but not in place: the shade of a car on the road it drives on, a reflection.\n"
-            @"    // (Asked in steps, the cheap ones first: most pixels stop at the first two.)\n"
-            @"    if (deviation > 0.08h && dot(v, v) > 4.0f && apart(previous.read(p).rgb, actual.rgb) < 0.14h) {\n"
-            @"        float2 whole = float2(a.outW, a.outH) - 0.5f;\n"
-            @"        half stays = apart(about(current, uv, whole), about(previous, uv, whole));\n"
-            @"        if (stays < 0.08h) {\n"
-            @"            half moves = apart(about(current, cur, whole), about(previous, old, whole));\n"
-            @"            rgb.rgb = mix(rgb.rgb, actual.rgb, (1.0h - smoothstep(0.03h, 0.08h, stays)) * smoothstep(1.6h, 3.0h, moves / (stays + 0.015h)));\n"
-            @"        }\n"
-            @"    }\n"
-            @"#endif\n"
             @"    output.write(half4(rgb.rgb, actual.a), p);\n"
             @"}\n";
         if (fg_settle_mode()) code = [code stringByAppendingString:FG_SETTLE_SOURCE];
         MTLCompileOptions *opts = [MTLCompileOptions new];
         opts.mathMode = MTLMathModeSafe;
-        opts.preprocessorMacros = fg_tidy_macros();
         NSError *err = nil;
         id<MTLLibrary> lib = [d newLibraryWithSource:code options:opts error:&err];
         id<MTLFunction> first = [lib newFunctionWithName:@"wmProject"];
@@ -513,7 +397,7 @@ static BOOL fg_project_compile(id<MTLDevice> d)
         fg_around_pso = around ? [d newComputePipelineStateWithFunction:around error:&err] : nil;
         if (fg_settle_mode() && (!fg_settle_pso || fg_settle_pso.maxTotalThreadsPerThreadgroup < 128 ||
                                  !fg_around_pso || fg_around_pso.maxTotalThreadsPerThreadgroup < 128)) {
-            fprintf(stderr, "winmac_metal: FG settle unavailable: %s\n", err.localizedDescription.UTF8String ?: "shape");
+            fprintf(stderr, "silvex_metal: FG settle unavailable: %s\n", err.localizedDescription.UTF8String ?: "shape");
             fg_settle_pso = nil;
         }
         if (!fg_risk_pso || fg_risk_pso.maxTotalThreadsPerThreadgroup < 128 ||
@@ -521,7 +405,7 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             !fg_synthesize_pso || fg_project_pso.maxTotalThreadsPerThreadgroup < 128 ||
             fg_synthesize_pso.maxTotalThreadsPerThreadgroup < 128) {
             fprintf(
-                stderr, "winmac_metal: projection unavailable %s\n",
+                stderr, "silvex_metal: projection unavailable %s\n",
                 err.localizedDescription.UTF8String ?: "shape");
             fg_project_failed = YES;
             return NO;
@@ -572,7 +456,7 @@ static BOOL fg_project_init(id<MTLDevice> d, id<MTLTexture> depth, id<MTLTexture
         if (!fg_project_camera || !fg_project_map || !fg_project_depth || !fg_project_motion) {
             fg_project_release();
             fg_project_failed = YES;
-            fprintf(stderr, "winmac_metal: projection allocation failed, using MetalFX\n");
+            fprintf(stderr, "silvex_metal: projection allocation failed, using MetalFX\n");
             return NO;
         }
     }

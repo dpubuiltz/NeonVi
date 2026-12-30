@@ -3,7 +3,7 @@
 //
 // Apple's libmetalirconverter is not thread-safe across concurrent in-process
 // IRCompilerAllocCompileAndLink calls. During offline prebuilds
-// (WINMAC_PREBUILD=1 or WINMAC_MSC_WORKERS=<N>), winmac_metal.so fans cold
+// (SVX_PREBUILD=1 or SVX_MSC_WORKERS=<N>), silvex_metal.so fans cold
 // conversions across isolated child processes over AF_UNIX socketpairs.
 #include <dlfcn.h>
 #include <errno.h>
@@ -130,12 +130,12 @@ static int load_lib(const char *path)
 {
     void *h = path ? dlopen(path, RTLD_NOW | RTLD_LOCAL) : NULL;
     if (!h) {
-        fprintf(stderr, "winmac-msc-worker: dlopen %s failed: %s\n", path ? path : "(null)", dlerror());
+        fprintf(stderr, "silvex-msc-worker: dlopen %s failed: %s\n", path ? path : "(null)", dlerror());
         return 0;
     }
 #define WSYM(field, name) do { \
     *(void **)&w_ir.field = dlsym(h, name); \
-    if (!w_ir.field) { fprintf(stderr, "winmac-msc-worker: missing %s\n", name); return 0; } \
+    if (!w_ir.field) { fprintf(stderr, "silvex-msc-worker: missing %s\n", name); return 0; } \
 } while (0)
     WSYM(CompilerCreate, "IRCompilerCreate");
     WSYM(CompilerDestroy, "IRCompilerDestroy");

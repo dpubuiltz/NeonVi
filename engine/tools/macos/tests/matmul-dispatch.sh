@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 root=$(cd "$(dirname "$0")/../../.." && pwd)
-work=$(mktemp -d "${TMPDIR:-/tmp}/winmac-matrix.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/silvex-matrix.XXXXXX")
 trap 'rm -f "$work/check"; rmdir "$work"' EXIT
 clang -O2 -fobjc-arc -framework Metal -framework Foundation -I"$root/tools/metal/frame-replay" -x objective-c - -o "$work/check" <<'OBJC'
 #import <Metal/Metal.h>

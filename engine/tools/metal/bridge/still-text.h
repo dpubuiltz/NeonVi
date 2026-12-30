@@ -1,4 +1,4 @@
-// WINMAC_FG_TEXT=1 (off unless set; Silvex sets it): text, the map and other things that stand still on screen stay whole in
+// SVX_FG_TEXT=1 (off unless set; Silvex sets it): text, the map and other things that stand still on screen stay whole in
 // the frames 3x and 4x make. The projection moves each picture with the world below, so without a HUD taken apart from it
 // (`split`) letters are torn. Once for each real frame a mask of what stood still while the world under it moved is made, then each made frame is repaired:
 // the letters come from the real frame, and a pixel that took its colour from a letter takes it from the other frame.
@@ -69,15 +69,15 @@ static BOOL still_text_on(void)
 {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        const char *e = getenv("WINMAC_FG_TEXT");
+        const char *e = getenv("SVX_FG_TEXT");
         if (!e || strcmp(e, "1")) return;
         NSError *err = nil;
         id<MTLLibrary> lib = [device newLibraryWithSource:STILL_TEXT options:nil error:&err];
         id<MTLComputePipelineState> one = lib ? [device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"still_mask"] error:&err] : nil;
         id<MTLComputePipelineState> two = one ? [device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"still_keep"] error:&err] : nil;
-        if (!two) { fprintf(stderr, "winmac_metal: WINMAC_FG_TEXT is off: %s\n", err.localizedDescription.UTF8String ?: "?"); return; }
+        if (!two) { fprintf(stderr, "silvex_metal: SVX_FG_TEXT is off: %s\n", err.localizedDescription.UTF8String ?: "?"); return; }
         still_mask_pso = one; still_keep_pso = two;
-        fprintf(stderr, "winmac_metal: text stays whole in made frames (WINMAC_FG_TEXT)\n");
+        fprintf(stderr, "silvex_metal: text stays whole in made frames (SVX_FG_TEXT)\n");
     });
     return still_keep_pso != nil;
 }

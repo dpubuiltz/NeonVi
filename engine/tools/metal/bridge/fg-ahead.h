@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// `WINMAC_FG_AHEAD=1` (off unless set; Silvex's quick response), with 3x or 4x on Metal 4 and WINMAC_METALFX_FG_LINE=1: the
+// `SVX_FG_AHEAD=1` (off unless set; Silvex's quick response), with 3x or 4x on Metal 4 and SVX_METALFX_FG_LINE=1: the
 // frames made are not between two real ones but after the newest. A frame between can only be made once the later one is done,
 // and that one then waits until the made ones were shown: at ten real frames a second 60 to 100 ms on top of everything else.
 // Here a real frame goes to the screen the moment it is done. What follows is predicted from its own motion, a picture for
@@ -247,7 +247,7 @@ static BOOL fg_ahead_on(void)
 {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        const char *e = getenv("WINMAC_FG_AHEAD");
+        const char *e = getenv("SVX_FG_AHEAD");
         if (!e || strcmp(e, "1")) return;
         NSError *err = nil;
         id<MTLLibrary> lib = [device newLibraryWithSource:FG_AHEAD_SOURCE options:nil error:&err];
@@ -255,11 +255,11 @@ static BOOL fg_ahead_on(void)
         id<MTLComputePipelineState> all[5] = {nil};
         for (int i = 0; lib && i < 5; i++) all[i] = [device newComputePipelineStateWithFunction:[lib newFunctionWithName:names[i]] error:&err];
         if (!all[0] || !all[1] || !all[2] || !all[3] || !all[4]) {
-            fprintf(stderr, "winmac_metal: WINMAC_FG_AHEAD is off: %s\n", err.localizedDescription.UTF8String ?: "?");
+            fprintf(stderr, "silvex_metal: SVX_FG_AHEAD is off: %s\n", err.localizedDescription.UTF8String ?: "?");
             return;
         }
         for (int i = 4; i >= 0; i--) fg_ahead_pso[i] = all[i];
-        fprintf(stderr, "winmac_metal: made frames go ahead of the newest real one, which waits for nothing (WINMAC_FG_AHEAD)\n");
+        fprintf(stderr, "silvex_metal: made frames go ahead of the newest real one, which waits for nothing (SVX_FG_AHEAD)\n");
     });
     return fg_ahead_pso[0] != nil;
 }
@@ -421,7 +421,7 @@ static void fg_ahead_show(CAMetalLayer *to, id<MTLTexture> t, int place, id<MTLS
             if (turn) fg_note_shown();
             u64 n = atomic_fetch_add(&fg_line_shown, 1) + 1;
             if (n % 600 == 0)
-                fprintf(stderr, "winmac_metal: display line: %llu frames shown, %llu made ones not needed\n", n, atomic_load(&fg_ahead_dropped));
+                fprintf(stderr, "silvex_metal: display line: %llu frames shown, %llu made ones not needed\n", n, atomic_load(&fg_ahead_dropped));
         }
     });
 }

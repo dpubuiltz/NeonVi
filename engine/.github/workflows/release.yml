@@ -28,10 +28,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="$GITHUB_REF_NAME"
-          zip="WinMac-$tag-macOS-arm64.zip"
+          zip="Silvex-$tag-macOS-arm64.zip"
           gh release create "$tag" "target/release-assets/$zip" "target/release-assets/$zip.sha256" \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "WinMac $tag for Apple Silicon" \
-            --generate-notes --notes "Download **$zip** and extract the whole folder. Open **START HERE.txt** before launching WinMac.app. Keep the app beside setup.sh.
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Silvex $tag for Apple Silicon" \
+            --generate-notes --notes "Download **$zip** and extract the whole folder. Open **START HERE.txt** before launching Silvex.app. Keep the app beside setup.sh.
 
           Requires Apple Silicon, macOS 15 or later, 16 GB of memory, your own game files and Apple's Game Porting Toolkit. On a new installation, Setup installs a ready-built engine in a few minutes and needs 4 GB of free space. Building it from source instead takes about an hour and 15 GB.
 

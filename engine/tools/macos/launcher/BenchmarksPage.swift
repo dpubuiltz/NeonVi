@@ -13,7 +13,7 @@ final class BenchmarkStoreModel: ObservableObject {
     @Published var a: String?
     @Published var b: String?
     /// A key for tests with a server of one's own; players get the maintainer's.
-    let client = SceneClient(signers: ProcessInfo.processInfo.environment["WINMAC_SCENE_SIGNERS"].map { URL(fileURLWithPath: $0) }
+    let client = SceneClient(signers: ProcessInfo.processInfo.environment["SVX_SCENE_SIGNERS"].map { URL(fileURLWithPath: $0) }
         ?? root.appendingPathComponent("tools/macos/launcher/release-signers.txt"))
 
     func load() async {
@@ -153,7 +153,7 @@ struct BenchmarksPage: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text(store.scenes.isEmpty ? (store.loading ? "Looking for scenes…" : store.online ? "No scenes yet" : "The server does not answer") : "More scenes").font(.headline)
-                Text("New scenes come from the WinMac server without an update of the app. A scene is a route, a time and the weather. It never holds game files.")
+                Text("New scenes come from the Silvex server without an update of the app. A scene is a route, a time and the weather. It never holds game files.")
                     .font(.callout).foregroundStyle(.secondary).wraps()
             }.padding(16).frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
@@ -315,7 +315,7 @@ struct BenchmarksPage: View {
                 ForEach(menu, id: \.self) { Text($0).font(.callout).wraps() }
             }
             if a.result.app_version != b.result.app_version {
-                Text("The runs are of different WinMac versions: \(a.result.app_version ?? "unknown") and \(b.result.app_version ?? "unknown").")
+                Text("The runs are of different Silvex versions: \(a.result.app_version ?? "unknown") and \(b.result.app_version ?? "unknown").")
                     .font(.callout).foregroundStyle(warning).wraps()
             }
         } else {

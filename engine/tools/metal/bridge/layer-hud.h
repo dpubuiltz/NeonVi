@@ -34,9 +34,9 @@ static NTSTATUS make_layer(void *p)
                 SAY(a->err, view ? "no Metal layer on the window's view" : "the window has no view yet");
                 return 0;
             }
-            // `WINMAC_HDR`: asked here, as hdr_headroom goes to the main thread itself.
+            // `SVX_HDR`: asked here, as hdr_headroom goes to the main thread itself.
             int hdr = hdr_on();
-#if WINMAC_HAVE_MFX_FG
+#if SVX_HAVE_MFX_FG
             // HDR turned on in the settings menu, not by the launcher: the HUD is kept out of generated frames all the same.
             (void)hdr; // Silvex: its settle step makes frames of the finished picture only, so fg_scene_enabled stays off
 #endif
@@ -44,8 +44,8 @@ static NTSTATUS make_layer(void *p)
                 layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
                 // The title writes sRGB-encoded colour. A layer with no colour space (the default, and Wine's
                 // view sets none) is not colour matched, so a wide-gamut (Display P3) screen shows it
-                // over-saturated. `WINMAC_METAL_COLORSPACE=0` leaves the layer unmatched, as before.
-                const char *cs = getenv("WINMAC_METAL_COLORSPACE");
+                // over-saturated. `SVX_METAL_COLORSPACE=0` leaves the layer unmatched, as before.
+                const char *cs = getenv("SVX_METAL_COLORSPACE");
                 if (!(cs && strcmp(cs, "0") == 0)) {
                     CGColorSpaceRef srgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
                     layer.colorspace = srgb;
@@ -53,9 +53,9 @@ static NTSTATUS make_layer(void *p)
                 }
                 // HDR10 output (hdr.h) replaces both: BGR10A2, BT.2020 PQ, EDR.
                 if (hdr) hdr_tag_layer(layer);
-                // `WINMAC_METAL_DISPLAY_SYNC=0` presents without waiting for the display's refresh,
+                // `SVX_METAL_DISPLAY_SYNC=0` presents without waiting for the display's refresh,
                 // lifting the cap at the display rate (tearing possible). Default: on, as before.
-                const char *ds = getenv("WINMAC_METAL_DISPLAY_SYNC");
+                const char *ds = getenv("SVX_METAL_DISPLAY_SYNC");
                 if (ds && strcmp(ds, "0") == 0) layer.displaySyncEnabled = NO;
                 NSView *metal = (__bridge NSView *)metal_view;
                 if ([metal isKindOfClass:[NSView class]]) install_left_title(metal.window);
@@ -75,8 +75,8 @@ static NTSTATUS make_layer(void *p)
 
 // The present pass: a full-screen triangle that samples the plane at the
 // nearest texel centre for each drawable pixel (composite.rs's rule), plus
-// an optional live FPS HUD pill (disable with WINMAC_METAL_FPS_OVERLAY=0).
-static id<MTLRenderPipelineState> present_pipeline, present_linear_pipeline, overlay_pipeline, fps_hud_pipeline, panel_pipeline, mod_panel_pipeline;
+// an optional live FPS HUD pill (disable with SVX_METAL_FPS_OVERLAY=0).
+static id<MTLRenderPipelineState> present_pipeline, present_linear_pipeline, overlay_pipeline, fps_hud_pipeline, panel_pipeline;
 // The counter's rows: 0 the frame rate and time,
 // 1 the Mac's CPU, the program's memory, and thermal pressure (HEAT 0-4, adapted from earlier GPL-3.0-or-later
 // projects, see NOTICE), 2 and 3 the pipeline queue while pipelines are being made, with a bar under
@@ -92,16 +92,18 @@ struct fps_hud_uniform {
     uint8_t chars[128];
     // Silvex's own (silvex-hud.h): the name on the left, two rows of 32, and its size and scale.
     float mark_size[2], mark_scale;
-    uint32_t mark0, mark1, pad[3];
+    uint32_t mark0, mark1;
+    float opacity;
+    uint32_t pad[2];
     uint8_t mark[64];
 };
 static id<MTLRenderPipelineState> fg_guard_pipeline, fg_edge_pipeline, fg_guard_split_pipeline, fg_edge_split_pipeline, fg_moved_pipeline, fg_moved_split_pipeline;
 // `out_colour()`: what an SDR colour is on the layer; the colour itself unless hdr.h's OUT_COLOUR_SOURCE comes
-// first (`WINMAC_HDR`), so SDR output compiles to the same shaders as before.
+// first (`SVX_HDR`), so SDR output compiles to the same shaders as before.
 static NSString *const PRESENT_SOURCE = @
     "#include <metal_stdlib>\n"
     "using namespace metal;\n"
-    "#ifndef WINMAC_OUT_COLOUR\n"
+    "#ifndef SVX_OUT_COLOUR\n"
     "#define out_colour(c) (c)\n"
     "#endif\n"
     "#ifndef MADE\n" // the made picture at a pixel; the edge filter's own scaling with present-edge.h's EDGE_GUARDS
@@ -432,24 +434,12 @@ static NSString *const PRESENT_SOURCE = @
     "    uint2 size = uint2(plane.get_width(), plane.get_height());\n"
     "    uint2 at = min(uint2(v.uv), size - 1);\n"
     "    return float4(out_colour(plane.read(at).rgb), 1);\n"
-    "}\n"
-    // What a mod draws (place 2): the texture stretched over its rectangle, blended by its own alpha.
-    "vertex V mod_panel_vertex(uint id [[vertex_id]], constant FpsHud &h [[buffer(0)]]) {\n"
-    "    const float2 c[6] = { float2(0,0), float2(1,0), float2(0,1), float2(1,0), float2(1,1), float2(0,1) };\n"
-    "    float2 px = h.rect.xy + c[id] * h.rect.zw;\n"
-    "    V o; o.position = float4(px.x * h.inv_target.x * 2.0 - 1.0, 1.0 - px.y * h.inv_target.y * 2.0, 0.0, 1.0);\n"
-    "    o.uv = c[id]; return o;\n"
-    "}\n"
-    "fragment float4 mod_panel_fragment(V v [[stage_in]], texture2d<float> plane [[texture(0)]]) {\n"
-    "    constexpr sampler s(filter::linear, address::clamp_to_edge);\n"
-    "    float4 c = plane.sample(s, v.uv);\n"
-    "    return float4(out_colour(c.rgb), c.a);\n"
     "}\n";
 
 // What the environment asks for; the settings menu changes `fps_overlay_on` while the title runs (entry 18).
 static int fps_overlay_env(void)
 {
-    const char *e = getenv("WINMAC_METAL_FPS_OVERLAY");
+    const char *e = getenv("SVX_METAL_FPS_OVERLAY");
     return (!e || strcmp(e, "0") != 0) ? 1 : 0;
 }
 static int fps_overlay_on = -1;
@@ -628,7 +618,7 @@ static void fill_fps_hud(struct fps_hud_uniform *hud, int fg_armed)
         }
         int thermal = hud_read_thermal_level();
         if (thermal >= 0 && thermal != disp_thermal) {
-            fprintf(stderr, "winmac_metal: thermal pressure level %d (%s)\n", thermal, hud_thermal_name(thermal));
+            fprintf(stderr, "silvex_metal: thermal pressure level %d (%s)\n", thermal, hud_thermal_name(thermal));
         }
         disp_thermal = thermal;
     }
@@ -717,7 +707,7 @@ static void fill_fps_hud(struct fps_hud_uniform *hud, int fg_armed)
         bar_frac = all ? (float)((double)done_s / (double)all) : 1.0f;
     }
 
-    if (silvex_hud) { silvex_fill_hud(hud, disp_fps, disp_shown, disp_cpu, compiling ? pipes_left : 0); return; }
+    if (silvex_hud) { silvex_fill_hud(hud, disp_fps, disp_shown, disp_cpu); return; }
 
     memset(hud, 0, sizeof(*hud));
     if (!fps_overlay_enabled()) return; // the name alone, which this program does not have
@@ -742,10 +732,10 @@ static void fill_fps_hud(struct fps_hud_uniform *hud, int fg_armed)
 
     uint32_t max_len = 1;
     for (int r = 0; r < 4; r++) if (lens[r] > max_len) max_len = lens[r];
-    // WINMAC_METAL_HUD_SCALE=1 to 6 in half-points per glyph pixel. Default to one point.
+    // SVX_METAL_HUD_SCALE=1 to 6 in half-points per glyph pixel. Default to one point.
     static float sc_env = -1.0f;
     if (sc_env < 0.0f) {
-        const char *e = getenv("WINMAC_METAL_HUD_SCALE");
+        const char *e = getenv("SVX_METAL_HUD_SCALE");
         int v = e ? atoi(e) : 0;
         sc_env = (v >= 1 && v <= 6) ? (float)v : 0.0f;
     }
@@ -774,7 +764,7 @@ static void fill_fps_hud(struct fps_hud_uniform *hud, int fg_armed)
     }
 }
 
-// `WINMAC_HDR` (hdr.h): with HDR10 output the present pipelines are BGR10A2, and present_fragment and
+// `SVX_HDR` (hdr.h): with HDR10 output the present pipelines are BGR10A2, and present_fragment and
 // present_linear_fragment come twice: converting an SDR picture to PQ, or showing the title's HDR10 plane as it is.
 // hdr_pick_present puts the pair for this present's picture in present_pipeline and present_linear_pipeline.
 static id<MTLRenderPipelineState> hdr_present_sdr[2], hdr_present_pq[2];
@@ -796,7 +786,7 @@ static id<MTLRenderPipelineState> make_present_pipeline(int pq)
     id<MTLLibrary> library = hdr ? hdr_library(PRESENT_SOURCE, 1, &e)
                                  : [device newLibraryWithSource:PRESENT_SOURCE options:nil error:&e];
     if (!library) {
-        fprintf(stderr, "winmac_metal: present shader failed: %s\n", e.localizedDescription.UTF8String ?: "?");
+        fprintf(stderr, "silvex_metal: present shader failed: %s\n", e.localizedDescription.UTF8String ?: "?");
         return nil;
     }
     MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
@@ -816,29 +806,29 @@ static id<MTLRenderPipelineState> make_present_pipeline(int pq)
         d.fragmentFunction = [as_is newFunctionWithName:@"present_linear_fragment"];
         hdr_present_pq[1] = d.fragmentFunction ? [device newRenderPipelineStateWithDescriptor:d error:&e] : nil;
         if (!present_pipeline || !present_linear_pipeline || !hdr_present_pq[0] || !hdr_present_pq[1]) {
-            fprintf(stderr, "winmac_metal: WINMAC_HDR: HDR10 present pipelines failed: %s\n", e.localizedDescription.UTF8String ?: "?");
+            fprintf(stderr, "silvex_metal: SVX_HDR: HDR10 present pipelines failed: %s\n", e.localizedDescription.UTF8String ?: "?");
             hdr_present_pq[0] = nil;
         }
     }
     // Reject inconsistent intermediate colors in the existing presentation
     // pass, before drawing the HUD. Only the guard reads both rendered frames.
-    const char *guard = getenv("WINMAC_METALFX_FG_GUARD");
+    const char *guard = getenv("SVX_METALFX_FG_GUARD");
     // Their thresholds are for SDR colours; frames made by interpolation are shown unguarded with HDR10 output.
     BOOL old_guard = guard && !strcmp(guard, "old"); // the guard before 22 Dec 2026: by luma, whatever moved
     if (guard && (!strcmp(guard, "1") || old_guard) && hdr)
-        fprintf(stderr, "winmac_metal: WINMAC_HDR: FG colour and motion edge guards are off with HDR10 output\n");
+        fprintf(stderr, "silvex_metal: SVX_HDR: FG colour and motion edge guards are off with HDR10 output\n");
     else if (guard && (!strcmp(guard, "1") || old_guard)) {
         d.fragmentFunction = [library newFunctionWithName:@"fg_guard_fragment"];
         fg_guard_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
         d.fragmentFunction = [library newFunctionWithName:@"fg_guard_split_fragment"];
         fg_guard_split_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-        const char *edge = getenv("WINMAC_METALFX_FG_EDGE");
+        const char *edge = getenv("SVX_METALFX_FG_EDGE");
         if (edge && !strcmp(edge, "1")) {
             d.fragmentFunction = [library newFunctionWithName:@"fg_edge_fragment"];
             fg_edge_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
             d.fragmentFunction = [library newFunctionWithName:@"fg_edge_split_fragment"];
             fg_edge_split_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-            fprintf(stderr, "winmac_metal: FG motion edge guard %s\n",
+            fprintf(stderr, "silvex_metal: FG motion edge guard %s\n",
                     fg_edge_pipeline ? "enabled" : (e.localizedDescription.UTF8String ?: "unavailable"));
         }
         if (!old_guard) {
@@ -846,9 +836,9 @@ static id<MTLRenderPipelineState> make_present_pipeline(int pq)
             fg_moved_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
             d.fragmentFunction = [library newFunctionWithName:@"fg_moved_split_fragment"];
             fg_moved_split_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-            if (!fg_moved_pipeline || !fg_moved_split_pipeline) fprintf(stderr, "winmac_metal: FG motion-aware guard: %s\n", e.localizedDescription.UTF8String ?: "unavailable");
+            if (!fg_moved_pipeline || !fg_moved_split_pipeline) fprintf(stderr, "silvex_metal: FG motion-aware guard: %s\n", e.localizedDescription.UTF8String ?: "unavailable");
         }
-        fprintf(stderr, "winmac_metal: FG color guard %s\n",
+        fprintf(stderr, "silvex_metal: FG color guard %s\n",
                 fg_guard_pipeline ? "enabled" : (e.localizedDescription.UTF8String ?: "unavailable"));
     }
     // The overlay plane over it: lerp by the overlay's alpha (composite.rs).
@@ -870,10 +860,5 @@ static id<MTLRenderPipelineState> make_present_pipeline(int pq)
     d.fragmentFunction = [library newFunctionWithName:@"panel_fragment"];
     d.colorAttachments[0].blendingEnabled = NO;
     panel_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
-    d.vertexFunction = [library newFunctionWithName:@"mod_panel_vertex"];
-    d.fragmentFunction = [library newFunctionWithName:@"mod_panel_fragment"];
-    d.colorAttachments[0].blendingEnabled = YES;
-    mod_panel_pipeline = d.vertexFunction ? [device newRenderPipelineStateWithDescriptor:d error:&e] : nil;
-    if (!mod_panel_pipeline) fprintf(stderr, "winmac_metal: mods' overlay: %s\n", e.localizedDescription.UTF8String ?: "no program");
     return hdr_pick_present(pq);
 }

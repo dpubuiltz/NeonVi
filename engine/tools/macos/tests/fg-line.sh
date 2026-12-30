@@ -1,10 +1,10 @@
 #!/bin/sh
-# WINMAC_METALFX_FG_LINE (tools/metal/bridge/fg-line.h) on a real, unseen layer: every picture comes to a drawable whole
+# SVX_METALFX_FG_LINE (tools/metal/bridge/fg-line.h) on a real, unseen layer: every picture comes to a drawable whole
 # and in order, the caller does not wait for the screen, made pictures are left out when too many wait, a real one never
 # is, and a new window size makes new textures.
 set -eu
 REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/winmac-fg-line.XXXXXX")"
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/silvex-fg-line.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 cat > "$TMP/test.m" <<'OBJC'
 #import <Metal/Metal.h>
@@ -66,7 +66,7 @@ int main(void)
         if (!device) { puts("fg-line: no Metal device; skipping"); return 0; }
         error_word = &errors; seen = [NSMutableArray new];
         BOOL on = fg_line_setup(MTLPixelFormatBGRA8Unorm);
-        assert(on == (getenv("WINMAC_METALFX_FG_LINE") != NULL));
+        assert(on == (getenv("SVX_METALFX_FG_LINE") != NULL));
         if (!on) { puts("fg-line: off PASS"); return 0; }
         assert(!fg_line_setup(MTLPixelFormatRGBA16Float));
         // The drawables here are no screen's, and Metal presents only those: presenting one does nothing.
@@ -119,5 +119,5 @@ int main(void)
 OBJC
 /usr/bin/clang -arch arm64 -mmacosx-version-min=26.0 -O2 -fobjc-arc -Wall -Werror -Wno-unused-function -I "$REPO/tools/metal/bridge" "$TMP/test.m" \
     -framework Foundation -framework Metal -framework QuartzCore -o "$TMP/test"
-env -u WINMAC_METALFX_FG_LINE "$TMP/test"
-WINMAC_METALFX_FG_LINE=1 "$TMP/test"
+env -u SVX_METALFX_FG_LINE "$TMP/test"
+SVX_METALFX_FG_LINE=1 "$TMP/test"

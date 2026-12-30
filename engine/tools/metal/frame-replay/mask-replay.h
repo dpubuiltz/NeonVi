@@ -2,7 +2,7 @@ static void maskFixture(NSString *path, NSString *pattern)
 {
     NSArray *patterns=@[@"empty",@"corner",@"center",@"edge",@"scattered",@"full"];
     NSUInteger kind=[patterns indexOfObject:pattern];
-    check(kind!=NSNotFound && replay_outside_tree(path),@"Choose a known pattern and a path outside WinMac");
+    check(kind!=NSNotFound && replay_outside_tree(path),@"Choose a known pattern and a path outside Silvex");
     NSMutableData *data=[NSMutableData dataWithLength:52*29*4];
     uint32_t *tiles=data.mutableBytes;
     for (unsigned row=0; row<29; row++) for (unsigned col=0; col<52; col++) {
@@ -67,7 +67,7 @@ static BOOL maskRun(NSDictionary *sample,NSString *variant,int count,NSString *o
     id<MTLDevice> gpu=MTLCreateSystemDefaultDevice();
     id<MTLCommandQueue> queue=[gpu newCommandQueue];
     NSError *error=nil;
-    NSString *path=NSProcessInfo.processInfo.environment[@"WINMAC_REPLAY_METALLIB"];
+    NSString *path=NSProcessInfo.processInfo.environment[@"SVX_REPLAY_METALLIB"];
     check(path.length && queue,@"Missing mask library or Metal queue");
     id<MTLLibrary> library=[gpu newLibraryWithURL:[NSURL fileURLWithPath:path] error:&error];
     check(library && library.functionNames.count==1,error.description ?: @"Invalid mask library");

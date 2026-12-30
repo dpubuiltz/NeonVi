@@ -1,7 +1,7 @@
 #!/bin/sh
 # Indirect dispatches that run from clamped copies must use the arguments the GPU wrote just before them, both with a new
 # compute encoder after every batch of clamps (the default) and with a barrier in the open one
-# (WINMAC_MTL4_CLAMP_BARRIER=1). Streams go through the built bridge's own submit: shaders write random group counts after
+# (SVX_MTL4_CLAMP_BARRIER=1). Streams go through the built bridge's own submit: shaders write random group counts after
 # a random amount of work, a barrier follows, then indirect dispatches that count the groups they ran. Some counts are over
 # what the clamp lets through and must run nothing. Ends with the GPU time of 1,000 small indirect dispatches each way.
 # Needs macOS 26 on Apple silicon; no title data.
@@ -184,11 +184,11 @@ OBJC
 /usr/bin/clang -arch arm64 -mmacosx-version-min=15.0 -O2 -fobjc-arc -Wall -framework Foundation -framework Metal "$TMP/clamps.m" -o "$TMP/clamps"
 
 for on in 0 1; do
-    WINMAC_METAL4_CMD=1 WINMAC_METAL_DIRECT_INDIRECT_COMPUTE=0 WINMAC_METAL_SERIAL_COMPUTE=0 WINMAC_METAL_GPU_TIMES=1 \
-        WINMAC_METAL_NO_CACHE=1 WINMAC_MTL4_CLAMP_BARRIER=$on \
-        "$TMP/clamps" "$TMP/out/arm64-unix/winmac_metal.dylib" > "$TMP/log" 2>&1 || {
+    SVX_METAL4_CMD=1 SVX_METAL_DIRECT_INDIRECT_COMPUTE=0 SVX_METAL_SERIAL_COMPUTE=0 SVX_METAL_GPU_TIMES=1 \
+        SVX_METAL_NO_CACHE=1 SVX_MTL4_CLAMP_BARRIER=$on \
+        "$TMP/clamps" "$TMP/out/arm64-unix/silvex_metal.dylib" > "$TMP/log" 2>&1 || {
         cat "$TMP/log"
-        echo "clamp-barrier.sh: failed with WINMAC_MTL4_CLAMP_BARRIER=$on" >&2
+        echo "clamp-barrier.sh: failed with SVX_MTL4_CLAMP_BARRIER=$on" >&2
         exit 1
     }
     grep -q 'Metal 4 command path active' "$TMP/log"
@@ -196,6 +196,6 @@ for on in 0 1; do
         cat "$TMP/log"
         exit 1
     fi
-    printf 'WINMAC_MTL4_CLAMP_BARRIER=%s: ' "$on"
+    printf 'SVX_MTL4_CLAMP_BARRIER=%s: ' "$on"
     grep 'indirect dispatches ran' "$TMP/log"
 done

@@ -172,7 +172,7 @@ static void fg_ui_note_layer(id<MTLTexture> t, u64 actions, const u64 *w, u64 at
     u64 key = (u64)f << 48 | (u64)t.width << 32 | (u64)t.height << 16 | (actions & 0x7fff) << 1 | (draws > 8);
     for (unsigned i = 0; i < n; ++i) if (said[i] == key) return;
     said[n++] = key;
-    fprintf(stderr, "winmac_metal: FG HUD layer? %lux%lu format=%lu actions=0x%llx draws=%u\n",
+    fprintf(stderr, "silvex_metal: FG HUD layer? %lux%lu format=%lu actions=0x%llx draws=%u\n",
             (unsigned long)t.width, (unsigned long)t.height, (unsigned long)f, (unsigned long long)actions, draws);
 }
 
@@ -234,7 +234,7 @@ static void fg_ui_note_present(id<MTLTexture> src, BOOL split)
         for (unsigned i = 0; why && i < fg_ui_said; ++i) if (fg_ui_said_why[i] == why) why = NULL;
         if (why) {
             fg_ui_said_why[fg_ui_said++] = why;
-            fprintf(stderr, "winmac_metal: FG HUD pass not found (present %u): %s; format=%lu blend=0x%llx draws=%u later_op=%u\n",
+            fprintf(stderr, "silvex_metal: FG HUD pass not found (present %u): %s; format=%lu blend=0x%llx draws=%u later_op=%u\n",
                     fg_ui_looked, why, (unsigned long)src.pixelFormat, n ? n->blend : 0ull, n ? n->draws : 0, n ? n->late : 0);
         }
     }
