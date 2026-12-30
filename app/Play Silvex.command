@@ -181,7 +181,7 @@ preset() {
   export SVX_AUDIO_PRIORITY="${SVX_AUDIO_PRIORITY:-1}" SVX_APU_ASYNC="${SVX_APU_ASYNC:-1}" SVX_DSP_ASYNC="${SVX_DSP_ASYNC:-1}"
   # The window's picture is drawn at the output's own width, not at the display's points.
   if [[ "$output" == 1920x1080 ]]; then export SILVEX_DRAWABLE_WIDTH=1920; else unset SILVEX_DRAWABLE_WIDTH; fi
-  export SILVEX_TITLE='Silvex Launcher'
+  export SILVEX_TITLE='Silvex'
   # The borderless window of earlier engines does not count as full screen for macOS. Use its own where the
   # engine has it. Game Mode also needs an app macOS knows as a game, or Xcode's gamepolicyctl (below).
   if [[ "${SILVEX_FULLSCREEN:-0}" == 1 ]] &&
@@ -233,7 +233,8 @@ preset_next() {
     *) fail 'Invalid frame generation option.' ;;
   esac
   # 3x and 4x need a picture rendered at 43 % of the output or more.
-  if (( fg > 2 && scale < 45 )); then scale=45; fi
+  local least=45; if [[ "$output" == 2560x1440 && "${SILVEX_LIGHT_1440:-0}" == 1 ]]; then least=43; fi # ours: every frame counts there
+  if (( fg > 2 && scale < least )); then scale=$least; fi
   if [[ "${SILVEX_DETAIL:-0}" == 1 ]]; then draw=1.00; traffic=0.50; crowd=0.50; fi
   case "${SILVEX_LIGHT_WORLD:-0}" in
     0) ;;
@@ -430,7 +431,10 @@ preset_next() {
   # and path searches that empty only what they used. The engine compares the game's code first. 0 turns one off.
   export SVX_MIXER_FILTER="${SVX_MIXER_FILTER:-1}" SVX_PATH_TABLE="${SVX_PATH_TABLE:-1}"
   # Small graphics jobs whose size the game works out itself stay in one go: 1,000 take 2.3 ms in place of 17 on an M5.
-  export SVX_MTL4_CLAMP_BARRIER="${SVX_MTL4_CLAMP_BARRIER:-1}"
+  # Ours: only from the M5 on, where it was tried. On an M1 the chip can start such a job before its size is written, which
+  # hangs it at random, mostly in the first second of the world.
+  local ordered=0; if [[ "$(/usr/sbin/sysctl -n machdep.cpu.brand_string 2>/dev/null)" == 'Apple M'([5-9]|[1-9][0-9])([^0-9]*|) ]]; then ordered=1; fi
+  export SVX_MTL4_CLAMP_BARRIER="${SVX_MTL4_CLAMP_BARRIER:-$ordered}"
   # Less work for each frame: the lamps that get a new shadow follow the graphics time (3 at least, 12 as the game has
   # it, and all of them while a frame takes under 28 ms), and two chores of the engine take less of the processor.
   export SVX_LAMP_SHADOWS="${SVX_LAMP_SHADOWS:-3/33.3}" SVX_METAL_FAST_SLOTS="${SVX_METAL_FAST_SLOTS:-1}" SVX_METAL_SWEEP_SPREAD="${SVX_METAL_SWEEP_SPREAD:-1}"
@@ -459,7 +463,7 @@ preset_next() {
   # Text and the map stay whole in the frames 3x and 4x make.
   export SVX_FG_TEXT="${SVX_FG_TEXT:-1}"
   # The game is an app of its own, with Silvex's icon. macOS turns Game Mode on for it in full screen.
-  export SILVEX_TITLE='Silvex Launcher' SVX_APP=1 SVX_APP_NAME='Silvex Launcher' SILVEX_GAME_MODE="${SILVEX_FULLSCREEN:-0}"
+  export SILVEX_TITLE='Silvex' SVX_APP=1 SVX_APP_NAME='Silvex' SILVEX_GAME_MODE="${SILVEX_FULLSCREEN:-0}"
   if [[ -f "$here/Silvex.icns" ]]; then export SVX_APP_ICON="$here/Silvex.icns"; fi
   export SVX_SUPPORT_DIR="${SVX_SUPPORT_DIR:-$HOME/Library/Application Support/Silvex}"
   export SVX_SKIP_LAUNCHER_BUILD=1

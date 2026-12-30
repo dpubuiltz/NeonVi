@@ -1,0 +1,9 @@
+[
+  {
+    "tag_name": "v0.1.0",
+    "name": "Silvex 0.1.0",
+    "published_at": "2026-12-30T12:00:00Z",
+    "html_url": "https://github.com/dpubuiltz/silvex-m1/releases",
+    "body": "The first version. Built on Silvex, and made for Macs that others forget.\n\n## Faster on M1 and M2\n- **Faster shapes:** the shapes of the game are worked out in a way these chips are good at. On an M1 Pro that is about a quarter more real frames.\n- **Prepared once:** everything is made before you play, and starts again by itself when it gets stuck.\n- **Every frame counts:** no finished frame is thrown away with 3x and 4x.\n\n## For every Mac\n- Smart and Fast frames on every Apple chip, not on an M5 only.\n- A lighter load for the processor, and calmer edges when a turn starts suddenly.\n\n## A look of its own\n- Five looks that take turns by themselves, an animated city at night, and a new counter in the game.\n\n## Experiments\n- 1440p on Macs with 16 GB, and HDR. Both still need work."
+  }
+]

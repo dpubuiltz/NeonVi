@@ -257,7 +257,7 @@ import Combine
             return item
         }
         let line = NSMenuItem.separator
-        add("Silvex",[system("About Silvex",#selector(NSApplication.orderFrontStandardAboutPanel(_:))),own("Check for Updates…") { $0.show(.setup); $0.checkForUpdate() },line(),
+        add("Silvex",[system("About Silvex",#selector(NSApplication.orderFrontStandardAboutPanel(_:))),own("Check for Updates…") { $0.show(.updates); $0.checkForUpdate() },line(),
                       own("Settings…",",") { $0.show(.setup) },line(),
                       system("Hide Silvex",#selector(NSApplication.hide(_:)),"h"),system("Quit Silvex",#selector(NSApplication.terminate(_:)),"q")])
         add("Game",[own("Play","\r",when:{ !$0.locked }) { $0.launch() },own("Stop",".",when:{ $0.stoppable }) { $0.stop() },line(),

@@ -21,7 +21,7 @@ extension Color {
                   blue: Double(rgb&255)/255, opacity:1)
     }
     static let ground = Color(rgb:0x000000)
-    static let well = Color(rgb:0x0D0915)
+    static var well: Color { Look.now == .stars ? Color(rgb:0x13131B):Color(rgb:0x0D0915) }
     static let paper = Color(rgb:0xF5F5F7)
     static let soft = Color(rgb:0xA1A1A8)
     static var signal: Color { Look.now.pair[0] }
@@ -173,7 +173,7 @@ struct PageView<Actions:View,Content:View>: View {
     var body:some View {
         VStack(spacing:0) {
             HStack(alignment:.center,spacing:18) {
-                if sticker != nil { PageMark(title:title) }
+                if sticker != nil || Page(rawValue:title) != nil { PageMark(title:title) }
                 VStack(alignment:.leading,spacing:4) {
                     Text(tr:title).font(.system(size:30,weight:.black).width(.expanded)).tracking(-0.6)
                     Text(tr:detail).font(.system(size:13)).foregroundStyle(Color.soft).lineLimit(2).fixedSize(horizontal:false,vertical:true)

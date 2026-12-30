@@ -259,7 +259,7 @@ struct Graphics: Codable, Equatable {
     /// Ours, and still an experiment: 1440p on a Mac without the memory for the Series X profile. The game runs as at 1080p,
     /// and only the finished picture is larger.
     var light1440: Bool { output == .qhd && !Self.supportsSeriesX }
-    var percent: Int { min(most, max(frames > 2 ? 45 : 33, scale ?? (light1440 ? 45 : output.seriesX ? mode.scalePercent : finer ? 50 : base.scale))) }
+    var percent: Int { min(most, max(frames > 2 ? (light1440 ? 43 : 45) : 33, scale ?? (light1440 ? 43 : output.seriesX ? mode.scalePercent : finer ? 50 : base.scale))) }
     /// 3x and 4x need a picture of 43 % of the output's height or more, which 45 % is the first to reach at 1080p.
     /// The game stops itself at the start when the picture it renders does not fit the memory it sets aside.
     /// Measured: about 1280 × 720 fits on Series S, and 1184 × 672 with Ultra water. Series X: 2560 × 1440, the engine's own limit.

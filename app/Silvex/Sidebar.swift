@@ -5,25 +5,26 @@ import SwiftUI
 struct Sidebar: View {
     static let width:CGFloat = 78
     @ObservedObject var store:Store
-    @AppStorage(Look.key) private var look = Look.sunset.rawValue
+    @AppStorage(Look.key) private var look = Look.stars.rawValue
+    @AppStorage(Look.turns) private var changing = true
     private func open(_ page:Page) {
         store.page = page
         if page == .shaders { store.scanCache() }
     }
     private func badge(_ page:Page) -> Bool {
-        page == .setup && (store.needsEngine || store.outdated || store.engineUpdate != nil || store.requirement != nil)
+        page == .updates && store.newer || page == .setup && (store.needsEngine || store.outdated || store.engineUpdate != nil || store.requirement != nil)
     }
     private func face(_ symbol:String,_ name:String,on:Bool = false,badge:Bool = false) -> some View {
         VStack(spacing:2) {
-            Image(systemName:symbol).font(.system(size:16,weight:.semibold)).foregroundStyle(on ? Look.now.ink:Color.paper.opacity(0.80)).frame(width:46,height:31)
+            Image(systemName:symbol).font(.system(size:16,weight:.semibold)).foregroundStyle(on ? Look.now.ink:Color.paper.opacity(0.80)).frame(width:46,height:29)
                 .background { if on { RoundedRectangle(cornerRadius:12,style:.continuous).fill(Look.now.blend).shadow(color:Look.now.pair[0].opacity(0.70),radius:9) } }
                 .overlay(alignment:.topTrailing) { if badge { Circle().fill(Look.now.go).frame(width:8,height:8).accessibilityLabel(tr("Needs attention")) } }
             Text(tr:name).font(.system(size:10,weight:on ? .bold:.medium)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(on ? Color.paper:Color.paper.opacity(0.66))
-        }.frame(width:Self.width-8,height:50).contentShape(Rectangle())
+        }.frame(width:Self.width-8,height:46).contentShape(Rectangle())
     }
     var body:some View {
         VStack(spacing:0) {
-            SilvexMark().frame(width:46,height:46).padding(.top,44).padding(.bottom,10)
+            SilvexMark().frame(width:46,height:46).padding(.top,42).padding(.bottom,8)
             Button { store.searching = true } label: { face("magnifyingglass","Search") }.buttonStyle(.plain).help(tr("Search settings and actions") + " ⌘K")
             ForEach(Page.allCases,id:\.self) { page in
                 let on = store.page == page
@@ -31,8 +32,10 @@ struct Sidebar: View {
             }
             Spacer(minLength:2)
             Menu {
+                Button { changing.toggle() } label: { Label(tr("Changes by Itself"),systemImage:changing ? "checkmark":"arrow.triangle.2.circlepath") }
+                Divider()
                 ForEach(Look.allCases) { item in
-                    Button { look = item.rawValue } label: { Label(tr(item.rawValue),systemImage:look == item.rawValue ? "checkmark":item.symbol) }
+                    Button { changing = false; look = item.rawValue } label: { Label(tr(item.rawValue),systemImage:!changing && look == item.rawValue ? "checkmark":item.symbol) }
                 }
             } label: { face("paintpalette.fill","Look") }.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).help(tr("Choose a look"))
             Button { Links.open(Links.help) } label: { face("questionmark.bubble.fill","Help") }.buttonStyle(.plain).help(tr("Ask on our GitHub page"))

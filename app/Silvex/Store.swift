@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 enum GraphicsTopic: String, CaseIterable { case overview = "Overview", picture = "Picture", light = "Light and world", motion = "Motion", more = "While you play" }
 
 enum Page: String, CaseIterable {
-    case play = "Play", activity = "Activity", graphics = "Graphics", controls = "Controls", mods = "Mods", saves = "Saves", shaders = "Shaders", setup = "Setup"
+    case play = "Play", activity = "Activity", graphics = "Graphics", controls = "Controls", mods = "Mods", saves = "Saves", shaders = "Shaders", updates = "Updates", setup = "Setup"
     var icon: String {
         switch self {
         case .play: return "play.fill"
@@ -18,6 +18,7 @@ enum Page: String, CaseIterable {
         case .mods: return "puzzlepiece.extension.fill"
         case .saves: return "tray.full.fill"
         case .shaders: return "square.3.layers.3d.top.filled"
+        case .updates: return "arrow.down.circle.fill"
         case .setup: return "gearshape.fill"
         }
     }
@@ -233,6 +234,10 @@ enum Session {
     /// Files that were opened in Finder while something else was going on.
     private var savesToAdd = [URL]()
     @Published var update = SelfUpdate.State.idle
+    /// What each version brought: GitHub's own list, and until it is there the one inside the app.
+    @Published var news = News.inside
+    var newer: Bool { if case .found = update { return true }; return false }
+    func readNews() { Task { @MainActor in let all = await SelfUpdate.news(); if !all.isEmpty { self.news = all } } }
     /// What a friend's code replaced, until the player changes something else.
     @Published private var beforeShared: (game:UUID?,automatic:Bool,old:SharedSetup,new:SharedSetup)?
     var canTune: Bool { game?.supportsTuning == true }

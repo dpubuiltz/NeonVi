@@ -6,8 +6,6 @@ struct Stage {
     let w: CGFloat, h: CGFloat
     var road: CGFloat { 28 }
     var horizon: CGFloat { max(h*0.40,h-392) }
-    var r: CGFloat { min(w*0.15,h*0.21) }
-    var sun: CGPoint { CGPoint(x:w*0.77,y:horizon-r*0.93) }
     /// The hotels at the waterfront: left edge, width, height, which colour of the look, sign, and whether it stands upright.
     static let houses:[(x:CGFloat,w:CGFloat,h:CGFloat,tone:Int,sign:String,upright:Bool)] = [
         (0.405,0.078,104,0,"HOTEL",true),(0.488,0.086,70,1,"DINER",false),(0.580,0.066,92,2,"MOTEL",true),(0.651,0.084,52,0,"BAR",false),
@@ -15,7 +13,7 @@ struct Stage {
     func tone(_ i:Int,_ look:Look) -> Color { [look.pair[0],look.go,look.pair[1]][i] }
 }
 
-private func glow(_ context: inout GraphicsContext,_ p: CGPoint,_ r: CGFloat,_ color: Color,_ strength: Double) {
+func glow(_ context: inout GraphicsContext,_ p: CGPoint,_ r: CGFloat,_ color: Color,_ strength: Double) {
     context.fill(Path(ellipseIn:CGRect(x:p.x-r,y:p.y-r,width:2*r,height:2*r)),with:.radialGradient(Gradient(colors:[color.opacity(strength),color.opacity(0)]),center:p,startRadius:0,endRadius:r))
 }
 
@@ -28,7 +26,7 @@ enum Waterfront {
             let body = CGRect(x:x,y:top,width:width,height:house.h)
             let crown = CGRect(x:x+width*0.28,y:top-9,width:width*0.44,height:9.5), tip = CGRect(x:x+width*0.40,y:top-15,width:width*0.20,height:6.5)
             for part in [body,crown,tip] {
-                context.fill(Path(part),with:.linearGradient(Gradient(colors:[Color(rgb:0x3A2358),Color(rgb:0x170C28)]),startPoint:CGPoint(x:x,y:top-15),endPoint:CGPoint(x:x,y:base)))
+                context.fill(Path(part),with:.linearGradient(Gradient(colors:look.wall),startPoint:CGPoint(x:x,y:top-15),endPoint:CGPoint(x:x,y:base)))
                 context.fill(Path(part),with:.color(look.city.opacity(0.35)))
             }
             // Light of its own sign on the wall.
@@ -48,7 +46,7 @@ enum Waterfront {
                 while wx < body.maxX-11 {
                     let hash = (n*37+row*17+column*53)%10
                     if !(signs.lowerBound < wx+8 && wx < signs.upperBound) {
-                        let lit = hash < 6, color = hash < 3 ? Color(rgb:0xFFD48A):hash < 5 ? Color(rgb:0xFFB3C9):look.go
+                        let lit = hash < (look == .stars ? 4:6), color = hash < 3 ? (look == .stars ? Color(rgb:0xFFE3F1):Color(rgb:0xFFD48A)):hash < 5 ? Color(rgb:look == .stars ? 0xFF9ACD:0xFFB3C9):look.go
                         context.fill(Path(roundedRect:CGRect(x:wx,y:y,width:8,height:6),cornerRadius:1),with:.color(lit ? color.opacity(0.86):Color(rgb:0x0E0718)))
                     }
                     wx += 12.5; column += 1
@@ -73,6 +71,8 @@ enum Waterfront {
         var dash:CGFloat = 0
         while dash < stage.w { context.fill(Path(CGRect(x:dash,y:base+stage.road*0.52,width:16,height:1.1)),with:.color(Color(rgb:0xFFE7A8).opacity(0.42))); dash += 38 }
         context.fill(Path(CGRect(x:0,y:base+stage.road-2.2,width:stage.w,height:2.2)),with:.color(Color(rgb:0x4A3D60)))
+        context.fill(Path(CGRect(x:0,y:base+stage.road,width:stage.w,height:15)),with:.linearGradient(Gradient(colors:[BirdView.mix(look.haze,0x8A7F92,0.42),BirdView.mix(look.haze,0x0A0A10,0.62)]),startPoint:CGPoint(x:0,y:base+stage.road),endPoint:CGPoint(x:0,y:base+stage.road+15)))
+        context.fill(Path(CGRect(x:0,y:base+stage.road+14,width:stage.w,height:1.2)),with:.color(.white.opacity(0.26)))
         var lamp = stage.w*0.37
         while lamp < stage.w {
             context.fill(Path(CGRect(x:lamp,y:base-31,width:1.4,height:32)),with:.color(Color(rgb:0x0B0612)))
@@ -96,8 +96,8 @@ struct Street: View {
         default: return (0.10,0.10)
         }
     }
-    private static let red = Color(rgb:0xFF2338), blue = Color(rgb:0x2F6BFF)
-    private static func car(_ context: GraphicsContext,_ foot: CGPoint,_ s: CGFloat,left: Bool,_ kind: Kind,_ paint: Color,_ time: Double,speed: Double) {
+    private static let red = Color(rgb:0xFF2338)
+    private static func car(_ context: GraphicsContext,_ foot: CGPoint,_ s: CGFloat,left: Bool,_ kind: Kind,_ paint: Color,_ time: Double,speed: Double,_ look: Look) {
         var c = context
         c.translateBy(x:foot.x,y:foot.y)
         c.scaleBy(x:left ? -s:s,y:s)
@@ -140,9 +140,9 @@ struct Street: View {
             c.stroke(spokes,with:.color(Color(rgb:0x3A3D49)),lineWidth:1.3)
         }
         glow(&c,p(49,-13.5),11,Color(rgb:0xFFF6DA),0.95)
-        glow(&c,p(-49,-14.5),9,red,0.90)
+        glow(&c,p(-49,-14.5),9,look == .stars ? look.pair[0]:red,0.90)
         if kind == .police {
-            let on = flash(time)
+            let on = flash(time), red = look.lamps[0], blue = look.lamps[1]
             c.fill(Path(roundedRect:CGRect(x:-13,y:-34.2,width:10.5,height:4),cornerRadius:1.4),with:.color(red.opacity(0.30+0.70*on.red)))
             c.fill(Path(roundedRect:CGRect(x:-2.5,y:-34.2,width:10.5,height:4),cornerRadius:1.4),with:.color(blue.opacity(0.30+0.70*on.blue)))
             glow(&c,p(-8,-32),74,red,0.62*on.red); glow(&c,p(3,-32),74,blue,0.72*on.blue)
@@ -205,49 +205,84 @@ struct Street: View {
                 } else { Self.neon(context,house.sign,CGPoint(x:x,y:top+12),13,tone,p) }
             }
             // The far lane drives to the left, the near one to the right.
-            let paints = [Color(rgb:0x2FB9C8),Color(rgb:0xD9D3E6),Color(rgb:0xE8A33A),Color(rgb:0x7A56D8),Color(rgb:0x4C5570)]
+            let paints = look.paints, lamps = look.lamps
             func loop(_ speed: Double,_ offset: Double) -> CGFloat { CGFloat((time*speed+offset).truncatingRemainder(dividingBy:Double(w)+260))-130 }
-            for i in 0..<4 { Self.car(context,CGPoint(x:w-loop(52,Double(i)*365+40),y:base+11),0.50*s,left:true,i == 2 ? .van:.sedan,paints[i],time,speed:6) }
-            for i in 0..<3 { Self.car(context,CGPoint(x:loop(74,Double(i)*480+210),y:base+20),0.56*s,left:false,i == 1 ? .sport:.sedan,paints[(i+3)%5],time,speed:8) }
+            for i in 0..<4 { Self.car(context,CGPoint(x:w-loop(52,Double(i)*365+40),y:base+11),0.50*s,left:true,i == 2 ? .van:.sedan,paints[i],time,speed:6,look) }
+            for i in 0..<3 { Self.car(context,CGPoint(x:loop(74,Double(i)*480+210),y:base+20),0.56*s,left:false,i == 1 ? .sport:.sedan,paints[(i+3)%5],time,speed:8,look) }
             // Every fifteen seconds somebody is in a hurry.
             let hunt = CGFloat(time.truncatingRemainder(dividingBy:15))*300*s-240*s, on = Self.flash(time)
             let police = [hunt-150*s-12*s*CGFloat(sin(time*1.7)),hunt-268*s+10*s*CGFloat(sin(time*1.3))]
             for x in police where x > -120 && x < w+120 {
                 let lamp = CGPoint(x:x,y:base+4)
-                glow(&context,lamp,190*s,Self.red,0.30*on.red); glow(&context,lamp,190*s,Self.blue,0.38*on.blue)
+                glow(&context,lamp,190*s,lamps[0],0.30*on.red); glow(&context,lamp,190*s,lamps[1],0.38*on.blue)
                 for k in 0..<9 {
-                    let width = (64-CGFloat(k)*4+14*CGFloat(sin(time*3+Double(k)*1.9)))*s, y = base+stage.road+5+CGFloat(k)*7
+                    let width = (64-CGFloat(k)*4+14*CGFloat(sin(time*3+Double(k)*1.9)))*s, y = base+stage.road+20+CGFloat(k)*7
                     context.fill(Path(roundedRect:CGRect(x:x-width/2+5*CGFloat(sin(time*2.2+Double(k))),y:y,width:width,height:2.2),cornerRadius:1),
-                                 with:.color((on.red > on.blue ? Self.red:Self.blue).opacity(0.55*max(on.red,on.blue)*(1-Double(k)/9))))
+                                 with:.color((on.red > on.blue ? lamps[0]:lamps[1]).opacity(0.55*max(on.red,on.blue)*(1-Double(k)/9))))
                 }
             }
-            for x in police where x > -120 && x < w+260 { Self.car(context,CGPoint(x:x,y:base+stage.road-0.5),0.84*s,left:false,.police,Color(rgb:0x14161F),time,speed:26) }
-            if hunt < w+160 { Self.car(context,CGPoint(x:hunt,y:base+stage.road-0.5+0.6*CGFloat(sin(time*19))),0.84*s,left:false,.sport,look.pair[0],time,speed:28) }
-            // The sun sees it too.
-            if let x = police.first, x > -60, x < w+60 {
-                let u = stage.r/34
-                for side in [CGFloat(-1),1] { glow(&context,CGPoint(x:stage.sun.x+side*17*u,y:stage.sun.y-5*u),9*u,on.red > on.blue ? Self.red:Self.blue,0.50*max(on.red,on.blue)) }
+            for x in police where x > -120 && x < w+260 { Self.car(context,CGPoint(x:x,y:base+stage.road-0.5),0.84*s,left:false,.police,Color(rgb:0x14161F),time,speed:26,look) }
+            if hunt < w+160 { Self.car(context,CGPoint(x:hunt,y:base+stage.road-0.5+0.6*CGFloat(sin(time*19))),0.84*s,left:false,.sport,look.pair[0],time,speed:28,look) }
+            // The light of the six stars on the water.
+            let shore = base+stage.road
+            for i in 0..<6 {
+                let power = StarRow.power(i,time).0, x = StarRow.place(i,w).x
+                guard power > 0 else { continue }
+                for k in 0..<14 {
+                    let width = 34-CGFloat(k)*1.8+7*CGFloat(sin(time*2.4+Double(k)*1.3+Double(i)))
+                    context.fill(Path(roundedRect:CGRect(x:x-width/2+4*CGFloat(sin(time*1.6+Double(k)*0.9)),y:shore+21+CGFloat(k*k)*0.55+CGFloat(k)*4.2,width:max(4,width),height:2.4),cornerRadius:1.2),
+                                 with:.color((k%3 == 0 ? look.sun[1]:look.pair[0]).opacity(0.46*power*(1-Double(k)/14))))
+                }
             }
-            let hover = CGPoint(x:w*(0.60+0.10*CGFloat(sin(time*0.23))),y:max(74,stage.sun.y-stage.r*0.80)+6*CGFloat(sin(time*0.9)))
+            let hover = CGPoint(x:w*(0.50+0.07*CGFloat(sin(time*0.23))),y:max(104,size.height*0.30)+6*CGFloat(sin(time*0.9)))
             let chased = hunt > w*0.30 && hunt < w*1.02
             Self.helicopter(context,hover,0.86*s,CGPoint(x:chased ? hunt:hover.x+150*s*CGFloat(sin(time*0.55)),y:base+stage.road*0.7),time)
         }.accessibilityHidden(true)
     }
 }
 
-/// The street with its own clock. It stands still while a game runs, in the background, and for those who prefer less motion.
+/// Six stars in the upper right corner, in front of everything: one more with every stretch of the chase. When it is over they blink,
+/// and go out one after the other.
+struct StarRow: View {
+    var look: Look
+    var time: Double
+    static func place(_ i: Int,_ w: CGFloat) -> CGPoint { CGPoint(x:w-42-CGFloat(5-i)*39,y:38) }
+    /// How strongly star `i` burns, and how far it has just jumped.
+    static func power(_ i: Int,_ time: Double) -> (Double,CGFloat) {
+        let clock = time.truncatingRemainder(dividingBy:15), rise = (clock-0.35-Double(i)*0.72)*2.6, fall = (clock-9.6-Double(5-i)*0.34)*2.2
+        var power = max(0,min(1,rise))*(1-max(0,min(1,fall)))
+        if clock > 6.6 && clock < 9.6 { power *= Int(clock*3.4)%2 == 0 ? 1:0.42 }
+        return (power,CGFloat(max(0,1-abs(rise-1)*0.9)))
+    }
+    var body: some View {
+        Canvas { context,size in
+            for i in 0..<6 {
+                let (power,pop) = Self.power(i,time)
+                NeonStar.draw(&context,Self.place(i,size.width),(16+5*pop)*(1+0.018*CGFloat(sin(time*2.1+Double(i)*0.8))),power,look,haze:2.7)
+            }
+        }.accessibilityHidden(true)
+    }
+}
+
+/// The whole scene with its own clock. It stands still while a game runs, in the background, and for those who prefer less motion.
 struct StreetLife: View {
     var look: Look
     var still: Bool
     @Environment(\.accessibilityReduceMotion) private var calm
     @Environment(\.controlActiveState) private var window
     private static let moment = ProcessInfo.processInfo.environment["SILVEX_MOMENT"].flatMap(Double.init)
+    @ViewBuilder private func clock<Moving:View>(_ rate: Double,@ViewBuilder _ content: @escaping (Double) -> Moving) -> some View {
+        if let moment = Self.moment { content(moment) }
+        else { TimelineView(.animation(minimumInterval:1/rate,paused:still || calm || window == .inactive)) { content($0.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy:7200)) } }
+    }
     var body: some View {
-        if let moment = Self.moment { Street(look:look,time:moment) }
-        else {
-            TimelineView(.animation(minimumInterval:1.0/30,paused:still || calm || window == .inactive)) { tick in
-                Street(look:look,time:tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy:7200))
-            }
+        ZStack {
+            Scenery(look:look)
+            clock(20) { Avenues(look:look,time:$0) }
+            Houses(look:look)
+            clock(30) { Street(look:look,time:$0) }
+            Palms(look:look)
+            clock(30) { StarRow(look:look,time:$0) }
         }
     }
 }

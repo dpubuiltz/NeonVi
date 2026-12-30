@@ -46,30 +46,70 @@ static NSString *const SX_SOURCE = @
     "    uint at = kStart[size] + (glyph * uint(cell.y) + uint(p.y)) * uint(cell.x) + uint(p.x);\n"
     "    return float((kInk[at >> 3] >> ((at & 7) * 4)) & 15) / 15;\n"
     "}\n"
+    // How much ink of a run of letters lies at `at`, and whether it is a quiet one.
+    "static inline float2 sx_run(constant uchar *s, uint n, uint size, float2 at) {\n"
+    "    float2 best = 0;\n"
+    "    if (at.x < -2 || at.y < 0 || at.y >= float(kCell[size].y)) return best;\n"
+    "    for (uint i = 0; i < n && at.x >= -2; i++) {\n"
+    "        uint raw = s[i], glyph = raw & 127;\n"
+    "        float w = kAdvance[size][glyph];\n"
+    // Two neighbours can reach into each other's cell by a pixel, so ink is looked for a little past the advance.
+    "        if (at.x < w + 2) {\n"
+    "            float2 t = at + float2(2, 0) - 0.5; int2 b = int2(floor(t)); float2 f = t - float2(b);\n"
+    "            float ink = mix(mix(texel(size, glyph, b), texel(size, glyph, b + int2(1, 0)), f.x),\n"
+    "                            mix(texel(size, glyph, b + int2(0, 1)), texel(size, glyph, b + int2(1, 1)), f.x), f.y);\n"
+    "            if (ink > best.x) best = float2(ink, raw & 128 ? 1 : 0);\n"
+    "        }\n"
+    "        at.x -= w;\n"
+    "    }\n"
+    "    return best;\n"
+    "}\n"
+    // Ours: a strip of dark glass with a neon rim in the two colours of the look. On the left a star that glows,
+    // then the frames shown, those the game drew itself, and the processor and the graphics chip as bars.
     "fragment float4 sx_fragment(V v [[stage_in]], constant Hud &h [[buffer(0)]]) {\n"
-    "    float2 size2 = v.name ? h.mark_size : h.rect.zw, p = v.uv, mid = size2 * 0.5, q = abs(p - mid) - (mid - 26);\n"
-    "    float d = length(max(q, 0)) + min(max(q.x, q.y), 0.0f) - 26;\n"
+    "    float2 size2 = v.name ? h.mark_size : h.rect.zw, p = v.uv, mid = size2 * 0.5;\n"
+    "    float bend = min(mid.y, 34.0f);\n"
+    "    float2 q = abs(p - mid) - (mid - bend);\n"
+    "    float d = length(max(q, 0)) + min(max(q.x, q.y), 0.0f) - bend;\n"
     "    float inside = clamp(0.5 - d, 0.0f, 1.0f);\n"
     "    if (inside <= 0) discard_fragment();\n"
-    "    float rim = smoothstep(-2.5f, -1.0f, d) * mix(0.42f, 0.12f, clamp(p.y / size2.y, 0.0f, 1.0f));\n"
-    "    float4 c = float4(mix(float3(0.055), float3(1), rim), (v.name ? 0.42 : 0.66) + 0.2 * rim);\n"
-    "    float y = p.y - 16;\n"
-    "    uint row = y < 56 ? 0 : 1 + uint((y - 56) / 40), size = row == 0 ? 0 : 1;\n"
-    "    if (y >= 0 && row < 4) {\n"
-    "        float2 at = float2(p.x - 24, row == 0 ? y : y - 56 - 40 * float(row - 1));\n"
-    "        uint n = v.name ? (row == 0 ? h.mark0 : row == 1 ? h.mark1 : 0) : row == 0 ? h.count0 : row == 1 ? h.count1 : row == 2 ? h.count2 : h.count3;\n"
-    "        for (uint i = 0; i < n && at.x >= -2; i++) {\n"
-    "            uint raw = v.name ? h.mark[row * 32 + i] : h.chars[row * 32 + i], glyph = raw & 127;\n"
-    "            float w = kAdvance[size][glyph];\n"
-    // Two neighbours can reach into each other's cell by a pixel, so ink is looked for a little past the advance.
-    "            if (at.x < w + 2) {\n"
-    "                float2 t = at + float2(2, 0) - 0.5; int2 b = int2(floor(t)); float2 f = t - float2(b);\n"
-    "                float ink = mix(mix(texel(size, glyph, b), texel(size, glyph, b + int2(1, 0)), f.x),\n"
-    "                                mix(texel(size, glyph, b + int2(0, 1)), texel(size, glyph, b + int2(1, 1)), f.x), f.y);\n"
-    "                float3 tone = raw & 128 ? float3(0.74, 0.73, 0.70) : row == 0 && !v.name ? h.color.rgb : float3(0.96, 0.95, 0.92);\n"
-    "                c = mix(c, float4(tone, 1), ink);\n"
-    "            }\n"
-    "            at.x -= w;\n"
+    "    float3 tone0 = float3((h.fps_chars >> 16) & 255, (h.fps_chars >> 8) & 255, h.fps_chars & 255) / 255;\n"
+    "    float3 tone1 = float3((h.bar_on >> 16) & 255, (h.bar_on >> 8) & 255, h.bar_on & 255) / 255;\n"
+    "    float3 blend = mix(tone0, tone1, clamp(p.x / size2.x, 0.0f, 1.0f));\n"
+    "    float rim = smoothstep(-3.0f, -1.2f, d);\n"
+    "    float4 c = float4(mix(float3(0.045, 0.024, 0.078) + blend * 0.16 * exp(d * 0.14), blend, rim), (v.name ? 0.58 : 0.76) + 0.24 * rim);\n"
+    "    float ir = v.name ? 17 : 29, tx = 24 + 2 * ir + 15;\n"
+    "    float2 s = (p - float2(24 + ir, mid.y)) / ir;\n"
+    "    const float an = 0.62831853, tip = 1.0, dent = 0.382;\n"
+    "    float way = atan2(s.x, -s.y), turn = abs(way - 2 * an * rint(way / (2 * an)));\n"
+    "    float2 e = length(s) * float2(cos(turn), sin(turn));\n"
+    "    float sd = dot(e - float2(tip, 0), normalize(float2(dent * sin(an), tip - dent * cos(an))));\n"
+    "    c.rgb += tone0 * (0.85 * exp(-max(sd, 0.0f) * 6) + 0.26 * exp(-max(sd, 0.0f) * 2));\n"
+    "    c = mix(c, float4(1), clamp(0.5 - sd * ir, 0.0f, 1.0f));\n"
+    "    const float3 plain = float3(0.97, 0.95, 1.0), quiet = float3(0.71, 0.67, 0.81);\n"
+    "    if (v.name) {\n"
+    "        float2 t = sx_run(h.mark, h.mark0, 0, float2(p.x - tx, p.y - (mid.y - 28)));\n"
+    "        c = mix(c, float4(plain, 1), t.x);\n"
+    "    } else {\n"
+    "        float zb = h.color.x, zc = h.color.y;\n"
+    "        float2 far = (p - float2((tx + zb - 18) * 0.5, mid.y)) / float2(52, 30);\n"
+    "        c.rgb += tone0 * 0.20 * exp(-dot(far, far));\n"
+    "        float2 t = sx_run(h.chars, h.count0, 0, float2(p.x - tx, p.y - (mid.y - 28)));\n"
+    "        c = mix(c, float4(mix(mix(tone0, tone1, clamp((p.x - tx) / max(zb - 18 - tx, 1.0f), 0.0f, 1.0f)), float3(1), 0.24), 1), t.x);\n"
+    "        uint row = p.y < mid.y ? 0 : 1;\n"
+    "        float top = mid.y - (row ? 3 : 37), y = p.y - top;\n"
+    "        t = sx_run(h.chars + 32 + 32 * row, row ? h.count2 : h.count1, 1, float2(p.x - zb, y));\n"
+    "        c = mix(c, float4(mix(plain, quiet, t.y), 1), t.x);\n"
+    "        t = sx_run(h.chars + 96 + 3 * row, 3, 1, float2(p.x - zc, y));\n"
+    "        c = mix(c, float4(quiet, 1), t.x);\n"
+    "        float from = zc + h.bar_frac + 14, part = row ? h.color.w : h.color.z;\n"
+    "        float3 light = mix(tone0, tone1, clamp((p.x - from) / h.bar_w, 0.0f, 1.0f));\n"
+    "        float track = length(float2(max(abs(p.x - from - h.bar_w * 0.5) - (h.bar_w * 0.5 - 4), 0.0f), y - 20)) - 4;\n"
+    "        c = mix(c, float4(1), clamp(0.5 - track, 0.0f, 1.0f) * 0.17);\n"
+    "        if (part >= 0) {\n"
+    "            float full = 8 + clamp(part, 0.0f, 1.0f) * (h.bar_w - 8), fill = length(float2(max(abs(p.x - from - full * 0.5) - (full * 0.5 - 4), 0.0f), y - 20)) - 4;\n"
+    "            c.rgb += light * 0.30 * exp(-max(fill, 0.0f) * 0.30);\n"
+    "            c = mix(c, float4(light, 1), clamp(0.5 - fill, 0.0f, 1.0f));\n"
     "        }\n"
     "    }\n"
     "    return float4(out_colour(c.rgb), c.a * inside * h.opacity);\n"
@@ -187,9 +227,12 @@ static void silvex_fill_hud(struct fps_hud_uniform *hud, double real, double sho
     if (!started) { const char *e = getenv("SILVEX_HUD_OPACITY"); int v = e ? atoi(e) : 0; started = v >= 1 && v <= 100 ? (float)v / 100 : 1; }
     int live = atomic_load(&silvex_live_hud);
     hud->opacity = live ? (float)live / 100 : started;
+    static unsigned tones[2];
+    if (!tones[0]) { const char *e = getenv("SILVEX_HUD_TONES"); if (!e || sscanf(e, "%x %x", &tones[0], &tones[1]) != 2) { tones[0] = 0xFF2F92; tones[1] = 0xFF86C6; } }
+    hud->fps_chars = tones[0]; hud->bar_on = tones[1];
     if (silvex_hud_label() && !fps_overlay_enabled()) {
         float w = sx_put_in(hud->mark, 0, &hud->mark0, "Silvex Launcher", 0);
-        hud->mark_size[0] = ceilf(w) + 2 * SX_PAD;
+        hud->mark_size[0] = ceilf(w) + 2 * SX_PAD + 2 * 17 + 15;
         hud->mark_size[1] = 32 + SX_ROW0;
         hud->mark_scale = scale * SX_MARK;
     }
@@ -197,18 +240,19 @@ static void silvex_fill_hud(struct fps_hud_uniform *hud, double real, double sho
     sx_watch_gpu();
     int made = shown >= 0;
     double rate = made ? shown : real;
-    float w0 = sx_put(hud, 0, &hud->count0, "Silvex FPS - ", 1);
     if (rate >= 0) snprintf(text, sizeof text, "%d", (int)lround(MIN(rate, 999))); else snprintf(text, sizeof text, "--");
-    w0 += sx_put(hud, 0, &hud->count0, text, 0);
-    float w1 = 0;
-    for (int i = 0; i < 2; i++) {
-        int value = i ? atomic_load(&sx_gpu) : cpu >= 0 ? (int)lround(MIN(cpu, 100)) : -1;
-        w1 += sx_put(hud, 1, &hud->count1, i ? "  GPU - " : "CPU - ", 1);
-        if (value < 0) snprintf(text, sizeof text, "--"); else snprintf(text, sizeof text, "%d%%%s", value, value < 10 ? "_" : "");
-        w1 += sx_put(hud, 1, &hud->count1, text, 0);
-    }
-    hud->rect[2] = ceilf(MAX(w0, w1)) + 2 * SX_PAD;
-    hud->rect[3] = 32 + SX_ROW0 + SX_ROW1;
-    // Made frames in Silvex's light blue; the title's own rate in white.
-    hud->color[0] = made ? 0.62f : 0.96f; hud->color[1] = made ? 0.70f : 0.95f; hud->color[2] = made ? 1.0f : 0.92f; hud->color[3] = 1;
+    float big = sx_put(hud, 0, &hud->count0, text, 0), w1 = sx_put(hud, 1, &hud->count1, "FPS", 1), w2;
+    if (made) { // the frames the game itself drew, beside those shown
+        w2 = sx_put(hud, 2, &hud->count2, "Real ", 1);
+        snprintf(text, sizeof text, "%d", (int)lround(MIN(MAX(real, 0), 999)));
+        w2 += sx_put(hud, 2, &hud->count2, text, 0);
+    } else w2 = sx_put(hud, 2, &hud->count2, "Silvex Launcher", 1);
+    float label = sx_put(hud, 3, &hud->count3, "CPU", 1);
+    label = MAX(label, sx_put(hud, 3, &hud->count3, "GPU", 1));
+    int gpu = atomic_load(&sx_gpu);
+    hud->bar_frac = label; hud->bar_w = 104;
+    hud->color[0] = 24 + 2 * 29 + 15 + big + 18; hud->color[1] = hud->color[0] + MAX(w1, w2) + 30;
+    hud->color[2] = cpu >= 0 ? (float)MIN(cpu, 100) / 100 : -1; hud->color[3] = gpu >= 0 ? (float)gpu / 100 : -1;
+    hud->rect[2] = ceilf(hud->color[1] + label + 14 + hud->bar_w) + 32;
+    hud->rect[3] = 92;
 }

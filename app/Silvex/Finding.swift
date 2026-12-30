@@ -117,7 +117,7 @@ extension Store {
                 .init(title:"Add a Save…",place:"Saves",symbol:"tray.and.arrow.down.fill",words:"svx friend import",enabled:free && modernEngine) { self.show(.saves); self.pickSave() },
                 .init(title:"Add a Mod…",place:"Mods",symbol:"puzzlepiece.extension.fill",words:"plugin asi dll zip",enabled:free && modernEngine) { self.show(.mods); self.pickMod() },
                 .init(title:"Free up space",place:"Setup",symbol:"internaldrive.fill",words:"disk storage delete clean",enabled:free) { self.show(.setup); self.openSpace() },
-                .init(title:"Check for Updates",place:"Setup",symbol:"arrow.down.circle.fill",words:"version new download") { self.show(.setup); self.checkForUpdate() },
+                .init(title:"Check for Updates",place:"Updates",symbol:"arrow.down.circle.fill",words:"version new download notes changes") { self.show(.updates); self.checkForUpdate() },
                 .init(title:"Keyboard layout",place:"Controls",symbol:"keyboard.fill",words:"azerty qwertz qwerty colemak custom keys wasd zqsd remap change",enabled:free && modernEngine) { self.show(.controls) },
                 .init(title:"Language",place:"Setup",symbol:"globe",words:"english translate") { self.show(.setup) },
                 .init(title:"Run Setup Again",place:"Setup",symbol:"list.bullet.clipboard.fill",words:"guide first welcome",enabled:free) { self.openGuide() },

@@ -123,7 +123,7 @@ struct HomePage: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:0) {
-            HStack { GameBar(store:store); Spacer(minLength:12); Meters(store:store) }.padding(.top,20)
+            HStack { GameBar(store:store); Spacer(minLength:12); Meters(store:store).padding(.trailing,248) }.padding(.top,20)
             Spacer()
             HStack(spacing:8) {
                 Circle().fill(store.game == nil || store.needsEngine ? Color.orange:Look.now.go).frame(width:8,height:8)

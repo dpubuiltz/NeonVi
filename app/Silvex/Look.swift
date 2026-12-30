@@ -1,38 +1,57 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// The app's own looks: four places and hours in the south, each with a pair of colours. All of it is drawn by the code below.
+/// The app's own looks. Six Stars is the first: dark ink, and one colour that glows. The others are places and hours in the south.
+/// All of it is drawn by the code below.
 enum Look: String, CaseIterable, Identifiable {
-    case sunset = "Ocean Sunset", midnight = "Neon Midnight", keys = "Coral Keys", swamp = "Swamp Morning"
+    case stars = "Six Stars", sunset = "Ocean Sunset", midnight = "Neon Midnight", keys = "Coral Keys", swamp = "Swamp Morning"
     static let key = "look"
+    /// Whether the looks take turns by themselves, and how long each stays.
+    static let turns = "looksChange"
+    static let stay = 45.0
+    var next: Look { let all = Self.allCases; return all[(all.firstIndex(of:self)!+1)%all.count] }
     static var now: Look {
         let name = ProcessInfo.processInfo.environment["SILVEX_LOOK"] ?? UserDefaults.standard.string(forKey:key) ?? ""
-        return Look(rawValue:name) ?? .sunset
+        return Look(rawValue:name) ?? .stars
     }
     var id: String { rawValue }
-    private func pick<T>(_ a:T,_ b:T,_ c:T,_ d:T) -> T {
+    private func pick<T>(_ s:T,_ a:T,_ b:T,_ c:T,_ d:T) -> T {
         switch self {
+        case .stars: return s
         case .sunset: return a
         case .midnight: return b
         case .keys: return c
         case .swamp: return d
         }
     }
-    private func tones(_ a:[UInt32],_ b:[UInt32],_ c:[UInt32],_ d:[UInt32]) -> [Color] { pick(a,b,c,d).map { Color(rgb:$0) } }
-    var symbol: String { pick("sun.horizon.fill","moon.stars.fill","water.waves","leaf.fill") }
-    var sky: [Color] { tones([0x140A33,0x4A1A78,0xC72E86,0xFF7A4D],[0x04030D,0x0C0A2E,0x2B1266,0x7A2AA0],[0x04263F,0x0A5E80,0x2FB9B4,0xFFD59A],[0x05150F,0x0F3D2C,0x4C8A4E,0xE6DC7A]) }
-    var sun: [Color] { tones([0xFFE96B,0xFF8A4C,0xFF2E7E],[0xE8FBFF,0x8FB6FF,0x7A4DFF],[0xFFF6C2,0xFFC061,0xFF7E5F],[0xFBFFB0,0xD9E85A,0x7CC64B]) }
-    var water: [Color] { tones([0x7A1F66,0x0E0619],[0x2A1160,0x04030D],[0x0B7C86,0x03202E],[0x1B5A3A,0x03110C]) }
-    var city: Color { tones([0x150827],[0x07051C],[0x052B3D],[0x061D14])[0] }
+    private func tones(_ s:[UInt32],_ a:[UInt32],_ b:[UInt32],_ c:[UInt32],_ d:[UInt32]) -> [Color] { pick(s,a,b,c,d).map { Color(rgb:$0) } }
+    var symbol: String { pick("star.fill","sun.horizon.fill","moon.stars.fill","water.waves","leaf.fill") }
+    var sky: [Color] { tones([0x0D0D14,0x15151F,0x20202C,0x2E2738],[0x140A33,0x4A1A78,0xC72E86,0xFF7A4D],[0x04030D,0x0C0A2E,0x2B1266,0x7A2AA0],[0x04263F,0x0A5E80,0x2FB9B4,0xFFD59A],[0x05150F,0x0F3D2C,0x4C8A4E,0xE6DC7A]) }
+    var sun: [Color] { tones([0xFFF6FB,0xFFA9D6,0xFF2F92],[0xFFE96B,0xFF8A4C,0xFF2E7E],[0xE8FBFF,0x8FB6FF,0x7A4DFF],[0xFFF6C2,0xFFC061,0xFF7E5F],[0xFBFFB0,0xD9E85A,0x7CC64B]) }
+    var water: [Color] { tones([0x1B1924,0x08080D],[0x7A1F66,0x0E0619],[0x2A1160,0x04030D],[0x0B7C86,0x03202E],[0x1B5A3A,0x03110C]) }
+    var city: Color { tones([0x111119],[0x150827],[0x07051C],[0x052B3D],[0x061D14])[0] }
+    /// The walls of the hotels, top and bottom.
+    var wall: [Color] { tones([0x34343F,0x15151C],[0x3A2358,0x170C28],[0x3A2358,0x170C28],[0x3A2358,0x170C28],[0x3A2358,0x170C28]) }
     /// The two colours of everything that is chosen, filled or pressed, and what is written on them.
-    var pair: [Color] { tones([0xFF3D8B,0xFF9142],[0x9B5CFF,0x2FD6FF],[0x12C9B7,0x3F9BFF],[0x2FCB74,0xB9E04A]) }
-    var ink: Color { pick(Color.white,Color.white,Color(rgb:0x03202E),Color(rgb:0x04160D)) }
-    var go: Color { tones([0x3DF5B0],[0x3DF5D8],[0x9BFFD9],[0xC6F56A])[0] }
-    var stars: Int { pick(46,140,0,14) }
+    var pair: [Color] { tones([0xFF2F92,0xFF86C6],[0xFF3D8B,0xFF9142],[0x9B5CFF,0x2FD6FF],[0x12C9B7,0x3F9BFF],[0x2FCB74,0xB9E04A]) }
+    /// The same two colours for the counter in the game.
+    var numbers: String { pick("FF2F92 FF86C6","FF3D8B FF9142","9B5CFF 2FD6FF","12C9B7 3F9BFF","2FCB74 B9E04A") }
+    var ink: Color { pick(Color.white,Color.white,Color.white,Color(rgb:0x03202E),Color(rgb:0x04160D)) }
+    var go: Color { tones([0xFFC4E2],[0x3DF5B0],[0x3DF5D8],[0x9BFFD9],[0xC6F56A])[0] }
+    /// The two lamps of a police car.
+    var lamps: [Color] { tones([0xFF2F92,0xDDD8FF],[0xFF2338,0x2F6BFF],[0xFF2338,0x2F6BFF],[0xFF2338,0x2F6BFF],[0xFF2338,0x2F6BFF]) }
+    /// The traffic.
+    var paints: [Color] { tones([0x6D6D80,0xC9C9D8,0x4A4A5C,0x8E8EA3,0x34343F],[0x2FB9C8,0xD9D3E6,0xE8A33A,0x7A56D8,0x4C5570],[0x2FB9C8,0xD9D3E6,0xE8A33A,0x7A56D8,0x4C5570],[0x2FB9C8,0xD9D3E6,0xE8A33A,0x7A56D8,0x4C5570],[0x2FB9C8,0xD9D3E6,0xE8A33A,0x7A56D8,0x4C5570]) }
+    /// The air far away, and the houses: roofs, walls that face us, walls that do not.
+    var haze: UInt32 { pick(0x3A2338,0x7A2C6E,0x35206B,0x1C6E80,0x3E6B45) }
+    var stone: (UInt32,UInt32,UInt32) { pick((0x3B3B49,0x2A2A35,0x15151D),(0x4B2E66,0x35204F,0x1B0F2E),(0x2C2A63,0x1E1C49,0x0E0D28),(0x1F5C6E,0x164555,0x0A2733),(0x2D5A41,0x1F4531,0x0D241A)) }
+    /// The neon as numbers, for what is mixed with it.
+    var tint: (Double,Double,Double) { pick((1,0.45,0.72),(1,0.52,0.56),(0.68,0.58,1),(0.42,0.90,0.90),(0.56,0.92,0.55)) }
+    var dots: Int { pick(60,46,140,0,14) }
     var blend: LinearGradient { LinearGradient(colors:pair,startPoint:.topLeading,endPoint:.bottomTrailing) }
 }
 
-private struct Seeded {
+struct Seeded {
     var state: UInt64
     mutating func next() -> CGFloat {
         state = state &* 6364136223846793005 &+ 1442695040888963407
@@ -40,64 +59,36 @@ private struct Seeded {
     }
 }
 
-/// The mark: a setting sun with sunglasses. Drawn in a square of 100, the sun reaches 34 to each side of its middle.
-enum CoolSun {
-    static func draw(_ context: inout GraphicsContext,_ u: CGFloat,_ origin: CGPoint,_ look: Look) {
-        func at(_ x:CGFloat,_ y:CGFloat) -> CGPoint { CGPoint(x:origin.x+x*u,y:origin.y+y*u) }
-        let r:CGFloat = 34
-        context.fill(Path(ellipseIn:CGRect(origin:at(-20,-20),size:CGSize(width:140*u,height:140*u))),
-                     with:.radialGradient(Gradient(colors:[look.sun[2].opacity(0.60),look.sun[2].opacity(0)]),center:at(50,50),startRadius:26*u,endRadius:70*u))
-        // Waves cut the lower half, the gaps wider towards the water.
-        func wave(_ y:CGFloat) -> [CGPoint] { stride(from:CGFloat(12),through:88,by:2).map { x in at(x,y+1.2*sin(x/19*2*CGFloat.pi)) } }
-        var cut = Path()
-        cut.addLines([at(12,12),at(88,12)] + wave(58).reversed())
-        cut.closeSubpath()
-        var y:CGFloat = 58
-        for i in 0..<5 {
-            let top = y+1.6+0.65*CGFloat(i), bottom = top+4.6-0.5*CGFloat(i)
-            cut.addLines(wave(top) + wave(bottom).reversed())
-            cut.closeSubpath()
-            y = bottom
+/// Our star: five points, plain white, straight edges, and neon light around it. It is a path, so it is as sharp on a 4K screen as in
+/// the menu bar.
+enum NeonStar {
+    static func path(_ c: CGPoint,_ r: CGFloat,round: CGFloat = 0.012) -> Path {
+        let points = (0..<10).map { i -> CGPoint in
+            let a = CGFloat(i)*CGFloat.pi/5-CGFloat.pi/2, reach = i%2 == 0 ? r:r*0.382
+            return CGPoint(x:c.x+reach*cos(a),y:c.y+reach*sin(a))
         }
-        context.drawLayer { layer in
-            layer.clip(to:cut)
-            layer.fill(Path(ellipseIn:CGRect(origin:at(50-r,50-r),size:CGSize(width:2*r*u,height:2*r*u))),
-                       with:.linearGradient(Gradient(colors:look.sun),startPoint:at(50,16),endPoint:at(50,84)))
+        var path = Path()
+        path.move(to:CGPoint(x:(points[9].x+points[0].x)/2,y:(points[9].y+points[0].y)/2))
+        for i in 0..<10 { path.addArc(tangent1End:points[i],tangent2End:points[(i+1)%10],radius:i%2 == 0 ? r*round:0) }
+        path.closeSubpath()
+        return path
+    }
+    /// `power` 0 is a dark star, 1 burns with full light. `haze`: how far its light reaches, in radii.
+    static func draw(_ context: inout GraphicsContext,_ c: CGPoint,_ r: CGFloat,_ power: Double,_ look: Look,haze: CGFloat = 0) {
+        let star = path(c,r)
+        context.fill(star,with:.color(Color(rgb:0x3C3B4A).opacity(0.85*(1-power))))
+        guard power > 0 else { return }
+        if haze > 0 {
+            context.fill(Path(ellipseIn:CGRect(x:c.x-r*haze,y:c.y-r*haze,width:2*r*haze,height:2*r*haze)),
+                         with:.radialGradient(Gradient(colors:[look.pair[0].opacity(0.55*power),look.pair[0].opacity(0.14*power),look.pair[0].opacity(0)]),center:c,startRadius:r*0.25,endRadius:r*haze))
         }
-        // Sunglasses, with the evening in their lenses.
-        let frame = Color(rgb:0x12061F)
-        func rim(_ width:CGFloat) -> StrokeStyle { StrokeStyle(lineWidth:width*u,lineCap:.round,lineJoin:.round) }
-        for side in [CGFloat(-1),1] {
-            func lens(_ x:CGFloat,_ y:CGFloat) -> CGPoint { at(50+side*x,y) }
-            var glass = Path()
-            glass.move(to:lens(29.5,34))
-            glass.addQuadCurve(to:lens(5.5,36.5),control:lens(17,33.5))
-            glass.addQuadCurve(to:lens(8,49),control:lens(4.2,44))
-            glass.addQuadCurve(to:lens(17,53.5),control:lens(10.5,53.5))
-            glass.addQuadCurve(to:lens(27.5,47.5),control:lens(25,53.5))
-            glass.addQuadCurve(to:lens(29.5,34),control:lens(30.5,41))
-            glass.closeSubpath()
-            context.fill(glass,with:.linearGradient(Gradient(stops:[.init(color:Color(rgb:0x1A0B33),location:0),.init(color:Color(rgb:0x2C1150),location:0.38),
-                                                                    .init(color:look.pair[0],location:0.80),.init(color:look.pair[1],location:1)]),startPoint:at(50,33),endPoint:at(50,54)))
+        for (blur,grown,strength) in [(CGFloat(0.50),CGFloat(1.12),0.95),(0.20,1.06,1),(0.06,1.02,0.90)] {
             context.drawLayer { layer in
-                layer.clip(to:glass)
-                for (x,width,strength) in [(CGFloat(0),CGFloat(5),0.42),(8,2.2,0.26)] {
-                    var shine = Path()
-                    let left = 50+side*17-6+x
-                    shine.addLines([at(left+4,32),at(left+4+width,32),at(left-4+width,56),at(left-4,56)])
-                    shine.closeSubpath()
-                    layer.fill(shine,with:.color(.white.opacity(strength)))
-                }
+                layer.addFilter(.blur(radius:r*blur))
+                layer.fill(path(c,r*grown),with:.color(look.pair[0].opacity(strength*power)))
             }
-            context.stroke(glass,with:.color(frame),style:rim(3.4))
-            var arm = Path()
-            arm.addLines([lens(29.5,35.5),lens(33.5,38.5)])
-            context.stroke(arm,with:.color(frame),style:rim(3.6))
         }
-        var bridge = Path()
-        bridge.move(to:at(44.5,38))
-        bridge.addQuadCurve(to:at(55.5,38),control:at(50,34.6))
-        context.stroke(bridge,with:.color(frame),style:rim(3.6))
+        context.fill(star,with:.linearGradient(Gradient(colors:[Color.white.opacity(power),Color(rgb:0xF7F2FA).opacity(power)]),startPoint:CGPoint(x:c.x,y:c.y-r),endPoint:CGPoint(x:c.x,y:c.y+r)))
     }
 }
 
@@ -139,38 +130,19 @@ struct Scenery: View {
                 return
             }
             var random = Seeded(state:11)
-            let stage = Stage(w:w,h:h), horizon = stage.horizon, r = stage.r, sun = stage.sun
-            context.fill(all,with:.linearGradient(Gradient(colors:look.sky),startPoint:.zero,endPoint:CGPoint(x:0,y:horizon)))
-            for _ in 0..<look.stars {
-                let p = CGPoint(x:random.next()*w,y:random.next()*horizon*0.62), d = 0.8+random.next()*1.6
+            let stage = Stage(w:w,h:h), horizon = stage.horizon
+            context.fill(all,with:.linearGradient(Gradient(colors:look.sky),startPoint:.zero,endPoint:CGPoint(x:0,y:BirdView(stage:stage).horizon+30)))
+            for _ in 0..<look.dots {
+                let p = CGPoint(x:random.next()*w,y:random.next()*BirdView(stage:stage).horizon), d = 0.8+random.next()*1.6
                 context.fill(Path(ellipseIn:CGRect(x:p.x,y:p.y,width:d,height:d)),with:.color(.white.opacity(0.25+0.6*Double(random.next()))))
             }
-            CoolSun.draw(&context,r/34,CGPoint(x:sun.x-50*r/34,y:sun.y-50*r/34),look)
-            // The city stands lower in front of the sun, so that its face stays free.
-            var x:CGFloat = -12
-            while x < w {
-                let width = 22+random.next()*44, away = min(1,abs(x+width/2-sun.x)/(r*1.5))
-                let height = h*(0.018+0.115*random.next()*away)+8
-                context.fill(Path(CGRect(x:x,y:horizon-height,width:width+0.5,height:height+1)),with:.color(look.city))
-                var wy = horizon-height+7
-                while wy < horizon-6 {
-                    var wx = x+5
-                    while wx < x+width-6 {
-                        if random.next() > 0.66 { context.fill(Path(CGRect(x:wx,y:wy,width:2.4,height:3.2)),with:.color((random.next() > 0.5 ? look.pair[1]:look.go).opacity(0.75))) }
-                        wx += 6.5
-                    }
-                    wy += 8.5
-                }
-                x += width
-            }
-            Waterfront.draw(&context,stage,look)
+            light(0.90,0.05,0.30,look.pair[0],0.34)
+            light(0.60,0.18,0.42,look.pair[0],0.16)
+            light(0.30,0.16,0.40,look.pair[1],0.10)
+            let bird = BirdView(stage:stage)
+            bird.ground(&context,look)
             let shore = horizon+stage.road
             context.fill(Path(CGRect(x:0,y:shore,width:w,height:h-shore)),with:.linearGradient(Gradient(colors:look.water),startPoint:CGPoint(x:0,y:horizon),endPoint:CGPoint(x:0,y:h*0.92)))
-            for i in 0..<40 {
-                let t = CGFloat(i)/40, y = shore+5+t*t*h*0.32, width = r*(0.35+1.5*random.next())*(1-t*0.35)
-                context.fill(Path(roundedRect:CGRect(x:sun.x-width/2+(random.next()-0.5)*r*0.7,y:y,width:width,height:1.6+3*t),cornerRadius:2),with:.color(look.sun[1].opacity(0.62*Double(1-t))))
-            }
-            context.fill(all,with:.linearGradient(Gradient(colors:[.black.opacity(0.66),.black.opacity(0.30),.black.opacity(0)]),startPoint:CGPoint(x:w*0.05,y:0),endPoint:CGPoint(x:w*0.64,y:0)))
             context.fill(all,with:.linearGradient(Gradient(colors:[.black.opacity(0),.black.opacity(0.55)]),startPoint:CGPoint(x:0,y:h*0.55),endPoint:CGPoint(x:0,y:h)))
         }.accessibilityHidden(true)
     }

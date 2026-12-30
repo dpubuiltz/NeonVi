@@ -101,6 +101,7 @@ struct Options: Codable {
          "SVX_METAL_FPS_OVERLAY":counter == .silvex ? "1":"0"]
         // The name stays in the left corner with every choice, and Silvex's figures are under it. Apple's are on the right.
         env["SILVEX_HUD_LABEL"] = "1"
+        env["SILVEX_HUD_TONES"] = Look.now.numbers
         env["SILVEX_HUD_OPACITY"] = String(faded == true ? Self.faint : 100)
         if counter == .metal { env["SILVEX_METAL_HUD"] = "1" }
         return env

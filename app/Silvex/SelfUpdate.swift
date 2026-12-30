@@ -44,6 +44,15 @@ enum SelfUpdate {
         }
         return String(lines.joined(separator:"\n").replacingOccurrences(of:"\n{3,}",with:"\n\n",options:.regularExpression).trimmingCharacters(in:.whitespacesAndNewlines).prefix(4000))
     }
+    /// All versions with their notes, the newest first.
+    static func news() async -> [News] {
+        let session = session()
+        defer { session.finishTasksAndInvalidate() }
+        var request = URLRequest(url:latest.deletingLastPathComponent().appending(queryItems:[URLQueryItem(name:"per_page",value:"30")]))
+        request.setValue("application/vnd.github+json",forHTTPHeaderField:"Accept")
+        guard let (data,answer) = try? await session.data(for:request), (answer as? HTTPURLResponse)?.statusCode == 200 else { return [] }
+        return News.read(data)
+    }
     /// No cookies, no cache, and nothing about the player or their Mac in the request.
     private static func session(_ delegate: URLSessionDelegate? = nil) -> URLSession {
         let setup = URLSessionConfiguration.ephemeral
