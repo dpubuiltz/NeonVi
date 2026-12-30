@@ -10,7 +10,6 @@ sh tools/macos/metal-bridge.sh out "$LLVM/x86_64-w64-mingw32-clang"
 
 The launchers expect this layout, for example in `~/Games/Silvex M1 test`:
 
-- the files from `launchers/`
 - `Engines/Smooth` and `Engines/Smooth-mods`: copies of `~/Library/Application Support/Silvex/Engines/WinMac-1.3` from Silvex 2.5.0
 - `Logs/` and `MetalCache-Smooth/`
 

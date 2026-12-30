@@ -21,9 +21,6 @@ With 3x, 45 pictures a second reach the screen there instead of 31, because fini
 | Folder | Content |
 |---|---|
 | `engine/` | the complete engine source. The first commit is the untouched Silvex engine, the second one is our work, so the difference between them shows exactly what we changed |
-| `launchers/` | the start files: without mods, with mods, and the one that prepares the shapes |
-| `settings/` | the classic key layout and the settings of the mod loader |
-| `silvex-2.5.0/` | the start scripts of Silvex 2.5.0, which the launchers use |
 | `docs/` | every switch, what we found out, how to build, the plan for the public version |
 
 The branch `next` has the newest work: less load on the processor and a choice of how in-between pictures are made. It ran without errors in short test runs, but nobody has played with it yet.
