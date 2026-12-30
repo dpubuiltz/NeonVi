@@ -13,7 +13,7 @@ struct Release: Equatable {
 
 /// Looks for a new Silvex, and installs it. Nothing here runs by itself: each step starts with a click.
 enum SelfUpdate {
-    static let latest = URL(string:"https://api.github.com/repos/zidhuship/silvex/releases/latest")!
+    static let latest = URL(string:"https://api.github.com/repos/dpubuiltz/silvex-m1/releases/latest")!
     static let id = "Silvex.dmg"
     static let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0"
     enum State: Equatable {
@@ -28,7 +28,7 @@ enum SelfUpdate {
         guard version.range(of:#"^\d+(\.\d+){1,3}$"#,options:.regularExpression) != nil else { throw Problem("GitHub's answer could not be read. Try again later.") }
         guard answer.draft != true, answer.prerelease != true, ModLibrary.isNewer(version,than:current) else { return nil }
         guard let asset = answer.assets.first(where:{ $0.name == id }), asset.browser_download_url.scheme == "https", asset.browser_download_url.host == "github.com",
-              asset.browser_download_url.path.hasPrefix("/zidhuship/silvex/releases/download/"), (1..<2_000_000_000).contains(asset.size),
+              asset.browser_download_url.path.hasPrefix("/dpubuiltz/silvex-m1/releases/download/"), (1..<2_000_000_000).contains(asset.size),
               let sum = asset.digest, sum.range(of:"^sha256:[0-9a-f]{64}$",options:.regularExpression) != nil else {
             throw Problem("Silvex \(version) is out, but its download could not be checked. Open the release page to get it.")
         }
@@ -61,7 +61,7 @@ enum SelfUpdate {
         do {
             let (data,answer) = try await session.data(for:request)
             if let code = (answer as? HTTPURLResponse)?.statusCode, code != 200 {
-                throw Problem(code == 403 || code == 429 ? "GitHub is busy. Try again in an hour." : "GitHub answered with an error (\(code)). Try again later.")
+                throw Problem(code == 404 ? "There is no newer version yet." : code == 403 || code == 429 ? "GitHub is busy. Try again in an hour." : "GitHub answered with an error (\(code)). Try again later.")
             }
             return try read(data,current:current)
         } catch { throw clear(error) }

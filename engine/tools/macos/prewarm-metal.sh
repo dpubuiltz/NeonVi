@@ -16,26 +16,35 @@ if [[ "${SVX_PREPARE_FORMS:-0}" == 1 ]]; then
     rm -f -- "$stop"
     log=$(mktemp "$PWD/target/prewarm.XXXXXXXX")
     trap ': > "$stop"; printf "\nStopping. What is done stays done.\n" >&2' INT TERM HUP
+    # Now and then a helper of the translator stops answering, and everything waits for it. With no progress for 90
+    # seconds (longer before the first and after the last one) the work starts again, and goes on where it stopped.
+    tries=0 from=-1 since=$SECONDS said=-100
+    while :; do
     set -m # a process group of its own, so Ctrl-C reaches only this script
     SVX_PREWARM=pipelines SVX_PREPARE_STOP="Z:${stop//\//\\}" "$wine" "$exe" translate --cache --pipelines --jobs "$jobs" "$pack" \
         > "$log" 2>&1 < /dev/null &
     job=$!
     set +m
-    from=-1 since=$SECONDS said=-100
+    last=-1 moved=$SECONDS patience=180 stuck=0
     while kill -0 "$job" 2>/dev/null; do
         sleep 1 || true
+        if (( SECONDS - moved >= patience && tries < 8 )) && [[ ! -e "$stop" ]]; then stuck=1; kill -9 -- "-$job" 2>/dev/null || true; break; fi
         if [[ ! -e "$stop" ]] && playing; then : > "$stop"; printf '\nThe game has started. Stopping.\n' >&2; fi
         line=$(tail -c 3000 "$log" | tr '\r' '\n' | grep -aEo '[0-9]+ of [0-9]+ forms to make' | tail -1) || line=
         [[ "$line" =~ ^([0-9]+)\ of\ ([0-9]+) ]] || continue
         made=${BASH_REMATCH[1]} all=${BASH_REMATCH[2]}
+        if (( made != last )); then last=$made moved=$SECONDS; patience=$(( made < all ? 90 : 300 )); fi
         if (( from < 0 )); then from=$made since=$SECONDS; fi
         left=
         if (( made > from + 50 )); then left=", about $(( (SECONDS - since) * (all - made) / (made - from) / 60 + 1 )) min left"; fi
         if [[ -t 2 ]]; then printf '\rShapes prepared: %d of %d%s   ' "$made" "$all" "$left" >&2
         elif (( SECONDS - said >= 15 )); then said=$SECONDS; echo "Shapes prepared: $made of $all$left" >&2; fi
     done
-    rc=0; wait "$job" || rc=$?
+    rc=0; wait "$job" 2>/dev/null || rc=$?
     echo >&2
+    (( stuck )) || break
+    tries=$(( tries + 1 )); echo "No progress for $patience seconds. Starting the rest again." >&2
+    done
     grep -aE '^Compute forms: |^ +[0-9]+  skipped: |^metal_archive |^Error' "$log" || echo "The preparation ended early (code $rc). Log: $log" >&2
     exit "$rc"
 fi

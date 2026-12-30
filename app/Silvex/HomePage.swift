@@ -58,7 +58,7 @@ struct HomePage: View {
     /// Which frames the game renders and which are made.
     private func bars(_ frames:Int) -> some View {
         HStack(spacing:3) {
-            ForEach(0..<24,id:\.self) { i in Capsule().fill(i % max(1,frames) == 0 ? Color.paper:Color.paper.opacity(0.18)).frame(maxWidth:.infinity).frame(height:5) }
+            ForEach(0..<24,id:\.self) { i in Capsule(style:.circular).fill(i % max(1,frames) == 0 ? Color.paper:Color.paper.opacity(0.18)).frame(maxWidth:.infinity).frame(height:5) }
         }.padding(.top,7).accessibilityHidden(true)
     }
     private var picture:some View {
@@ -96,7 +96,7 @@ struct HomePage: View {
                 Text(tr:"Not played yet").font(.system(size:20,weight:.semibold))
                 Text(tr:"Your frame rate and play time show up here.").font(.system(size:12)).foregroundStyle(Color.soft)
             }
-        }
+        }.background { if let scene = store.scene { Image(nsImage:scene).resizable().aspectRatio(contentMode:.fill).opacity(0.45).clipShape(RoundedRectangle(cornerRadius:24,style:.continuous)) } }
     }
     private var ready:some View {
         tile("Shaders","square.3.layers.3d",0x30B158,link:"Details",open:{ store.page = .shaders; store.scanCache() }) {
@@ -123,14 +123,18 @@ struct HomePage: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:0) {
+            HStack { GameBar(store:store); Spacer(minLength:12); Meters(store:store) }.padding(.top,20)
             Spacer()
-            Text(tr:store.readyLabel).font(.system(size:15,weight:.medium)).foregroundStyle(store.scene == nil ? Color.soft : Color.paper).lineLimit(1)
+            HStack(spacing:8) {
+                Circle().fill(store.game == nil || store.needsEngine ? Color.orange:Look.now.go).frame(width:8,height:8)
+                Text(tr:store.readyLabel).font(.system(size:13,weight:.semibold)).lineLimit(1)
+            }.padding(.horizontal,14).frame(height:30).background(Color.well.opacity(0.62),in:Capsule(style:.circular)).overlay(Capsule(style:.circular).strokeBorder(.white.opacity(0.16))).padding(.bottom,8)
             Text(verbatim:(store.game?.shownTitle ?? tr("Bring your own game")) + "\u{2009}")
-                .font(.system(size:store.game == nil ? 48:84,weight:.bold)).tracking(-2.8).lineLimit(1).minimumScaleFactor(0.4)
+                .font(.system(size:store.game == nil ? 40:68,weight:.black).width(.expanded)).tracking(-1.6).lineLimit(1).minimumScaleFactor(0.4)
             actions.padding(.top,14).padding(.bottom,26)
             deck
             LogPanel(store:store).padding(.top,12)
-        }.shadow(color:.black.opacity(store.scene == nil ? 0:0.35),radius:14,y:2)
+        }.shadow(color:.black.opacity(0.35),radius:12,y:2)
             .padding(.leading,30).padding(.trailing,24).padding(.bottom,20).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
     }
 }

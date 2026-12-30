@@ -6,7 +6,7 @@
 #import <IOKit/IOKitLib.h>
 #include "silvex-live.h"
 #include "silvex-delay.h"
-#define SX_SET " _0123456789%:-SilvexFGPCUhadrstfRwWmoMyHcnguL"
+#define SX_SET " _0123456789%:-SilvexFGPCUhadrstfRwWmoMyHcnguLNGEtkVv"
 enum { SX_BIG = 46, SX_SMALL = 30, SX_PAD = 24, SX_ROW0 = 56, SX_ROW1 = 40 };
 #define SX_MARK 0.75f // the name's size beside the figures'
 static float sx_advance[2][sizeof(SX_SET)];

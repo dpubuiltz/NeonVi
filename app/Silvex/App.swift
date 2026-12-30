@@ -125,7 +125,7 @@ import Combine
             store = Store(preview:true)
             store.language = ProcessInfo.processInfo.environment["SILVEX_LANGUAGE"].flatMap(Language.init) ?? .english
             store.page = Page.allCases.first { $0.rawValue.lowercased() == args[2] } ?? .play
-            store.library.graphics = store.profile(.find(7))
+            store.library.graphics = Graphics.early ? .m1 : store.profile(.find(7))
             store.currentSave = SaveInfo(title:"00000000",name:"",made:Date(),saved:Date().addingTimeInterval(-300),saves:16,bytes:6_100_000)
             store.savesRead = true
             store.saveCopies = [("Before the last mission",.copy,-7200.0),("Alex, chapter 4",.added,-90000.0),("Automatic",.automatic,-600.0)].map { name,origin,ago in
@@ -270,7 +270,8 @@ import Combine
             + [line(),system("Enter Full Screen",#selector(NSWindow.toggleFullScreen(_:)),"f",[.command,.control])])
         add("Window",[system("Minimize",#selector(NSWindow.performMiniaturize(_:)),"m"),system("Zoom",#selector(NSWindow.performZoom(_:))),system("Close",#selector(NSWindow.performClose(_:)),"w")])
         add("Help",[own("Open Guide") { _ in Links.open(Links.guide) },own("Run Setup Again",when:{ !$0.locked }) { $0.openGuide() },line(),
-                    own("Get Help on Telegram…") { _ in Links.open(Links.help) },own("Buy Me a Coffee…") { _ in Links.open(Links.coffee) }])
+                    own("Get Help…") { _ in Links.open(Links.help) }] + (Links.coffee.map { page in [own("Buy Me a Coffee…") { _ in Links.open(page) }] } ?? [])
+                    + [line(),own("Built on Silvex by @zidhuship…") { _ in Links.open(Links.base) }])
         NSApp.mainMenu = menu
     }
     private final class Command { let when:(Store) -> Bool; let run:(Store) -> Void; init(when:@escaping (Store) -> Bool,run:@escaping (Store) -> Void) { self.when = when; self.run = run } }

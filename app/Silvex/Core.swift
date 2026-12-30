@@ -52,7 +52,7 @@ struct Preset: Identifiable {
     static func recommend(chip: String, memory: Int, modern: Bool) -> Int {
         guard modern else { return 1 }
         if memory < 16 { return 1 }
-        if chip.contains("M1 ") || chip.contains("M2 ") || chip.hasSuffix("M1") || chip.hasSuffix("M2") { return 3 }
+        if chip.contains("M1 ") || chip.contains("M2 ") || chip.hasSuffix("M1") || chip.hasSuffix("M2") { return 7 }
         if memory >= 24 && ["Pro","Max","Ultra"].contains(where:chip.contains) {
             return memory >= 32 && !chip.contains("Pro") ? 9 : 8
         }

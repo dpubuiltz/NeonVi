@@ -26,9 +26,9 @@ struct Picture: View {
     let color:Color
     var size:CGFloat = 54
     var body:some View {
-        RoundedRectangle(cornerRadius:size*0.25,style:.continuous).fill(color.gradient)
-            .overlay(RoundedRectangle(cornerRadius:size*0.25,style:.continuous).strokeBorder(.white.opacity(0.22)))
-            .overlay(Image(systemName:symbol).font(.system(size:size*0.46,weight:.semibold)).foregroundStyle(.white))
+        Circle().fill(Look.now.pair[0].opacity(0.16))
+            .overlay(Circle().strokeBorder(Look.now.blend.opacity(0.75),lineWidth:max(1,size*0.035)))
+            .overlay(Image(systemName:symbol).font(.system(size:size*0.44,weight:.bold)).foregroundStyle(Look.now.blend))
             .frame(width:size,height:size).accessibilityHidden(true)
     }
 }
@@ -247,7 +247,7 @@ struct GuideView: View {
                 line("The first start is slow, once",store.library.loadsEveryShader != false ? "It takes about 20 minutes. After that it is much faster." : "The first start builds them. It is slow once.") { Picture(symbol:"hourglass",color:Color(rgb:0xF0752E)) }
                 line("Your saves are kept","Updates never touch them.") { Picture(symbol:"externaldrive.fill",color:Color(rgb:0x2FA866)) }
                 line("Close other large apps","A browser alone can use the memory your game needs.") { Picture(symbol:"xmark",color:Color(rgb:0xDB4C86)) }
-                line("Stuck?","Ask in the Silvex group on Telegram.") { TelegramMark(size:54) } extra: { Button(tr("Get Help")) { Links.open(Links.help) }.glassButton() }
+                line("Stuck?","Ask on our GitHub page.") { TelegramMark(size:54) } extra: { Button(tr("Get Help")) { Links.open(Links.help) }.glassButton() }
             }.frame(maxWidth:560)
         }
     }
@@ -298,7 +298,7 @@ struct GuideView: View {
                 }
             }.modifier(Fitting()).id(step).frame(maxHeight:.infinity,alignment:.top)
             footer.padding(.top,14)
-        }.padding(.horizontal,64).padding(.bottom,36).frame(maxWidth:.infinity,maxHeight:.infinity).background(Color.ground)
+        }.padding(.horizontal,64).padding(.bottom,36).frame(maxWidth:.infinity,maxHeight:.infinity).background(Scenery(look:.now,quiet:true).ignoresSafeArea())
             .onAppear { store.checkSteps() }.onReceive(clock) { _ in store.checkSteps() }
     }
 }

@@ -9,6 +9,22 @@ here=${0:A:h}
 source "$here/stack.zsh"
 take_names
 engine=${SVX_ROOT:-"$here/../$old_folder-16GB"}
+# Ours. M1 and M2 have no hardware mesh shaders and no ray tracing. docs/SWITCHES.md explains every switch.
+early_mac() { [[ "$(/usr/sbin/sysctl -n machdep.cpu.brand_string 2>/dev/null)" == 'Apple M'[12]([^0-9]*|) ]] }
+early_part() {
+  local usual=0; if early_mac; then usual=1; fi
+  # With 3x and 4x every finished frame reaches the screen, and made frames have cleaner edges.
+  if [[ "${SILVEX_FULL_FRAMES:-$usual}" == 1 ]]; then export SVX_FG_LINE_DRAWN=1 SVX_FG_CRACKS=1 SVX_FG_STAY=1; fi
+  if [[ "${SILVEX_CALM_TURNS:-0}" == 1 ]]; then export SVX_FG_CRACKS=1 SVX_FG_STAY=1 SVX_FG_SUDDEN=1; else unset SVX_FG_SUDDEN; fi
+  # A thread of the game rests between its looks, and the sound mixer has less to do.
+  if [[ "${SILVEX_LIGHTER_LOAD:-$usual}" == 1 ]]; then export SVX_SPIN_REST=200 SVX_MIXER_FILTER=1; fi
+  early_mac || return 0
+  # The game's mesh programs run as compute work, because these chips only emulate mesh shaders.
+  [[ "${SILVEX_SHAPES:-1}" == 1 ]] || return 0
+  export SVX_MESH_COMPUTE=1 SVX_MESH_COMPUTE_INDEXED=1 SVX_MESH_COMPUTE_PLANES=1 SVX_MESH_COMPUTE_SORT=1
+  export SVX_MESH_COMPUTE_CLEAN=1 SVX_MESH_COMPUTE_EMPTY=1 SVX_MESH_COMPUTE_FAST=2 SVX_SHADER_CLEAN_FOR=known
+  export SVX_WIRE_COMPUTE=1 SVX_MESH_FORM_AHEAD=1 SVX_FORMS_READY=1
+}
 engine=${engine:A}
 names_of "$engine"
 next=0
@@ -202,6 +218,9 @@ preset_next() {
   esac
   local series_x=0
   [[ "$output" != 2560x1440 && "$output" != 3840x2160 ]] || series_x=1
+  # Ours: 1440p without the Series X profile, for Macs with less memory. The game runs as at 1080p, and only the finished
+  # picture is larger.
+  if [[ "$output" == 2560x1440 && "${SILVEX_LIGHT_1440:-0}" == 1 ]]; then series_x=0; fi
   if [[ -n "${SILVEX_SCALE:-}" ]]; then
     [[ "$SILVEX_SCALE" == 3[3-9] || "$SILVEX_SCALE" == [4-9][0-9] || "$SILVEX_SCALE" == 100 ]] || fail 'Invalid render scale.'
     scale=$SILVEX_SCALE
@@ -238,7 +257,8 @@ preset_next() {
     *) fail 'Invalid water setting.' ;;
   esac
   water=${SILVEX_WATER:-$water}
-  local most=$(most_scale "$output" $water); if (( scale > most )); then scale=$most; fi
+  local most=$(most_scale "$output" $water); if [[ "$output" == 2560x1440 ]] && (( ! series_x )); then most=49; fi
+  if (( scale > most )); then scale=$most; fi
   # The game reads the water the GPU made: heights, currents and calm areas. Without the last five kinds,
   # rivers and pools push swimmers, cars and boats to one side. The first 1.3 engine cannot copy them.
   [[ -f "$engine/.silvex-prebuilt" && "$(<"$engine/.silvex-prebuilt")" == 1.3-1 ]] ||
@@ -246,7 +266,8 @@ preset_next() {
   # How the frame between two rendered ones is made. 3x and 4x always follow the game's own motion.
   # flow checks every motion against both frames, fast does it on a smaller picture, motion moves the
   # last frame along and leaves hard spots to MetalFX, metalfx is Apple's own. Before M5 all four are metalfx.
-  local method=${SILVEX_FG_METHOD:-flow}
+  # Ours: M1 and M2 use motion unless the player picks another one. It is the lightest there.
+  local method=${SILVEX_FG_METHOD:-$(early_mac && print motion || print flow)}
   case "$method" in
     flow) export SVX_METALFX_FG_SETTLE=1 SVX_METALFX_FG_PROJECT=1 SVX_METALFX_FG_FLOW_DIV=2 ;;
     fast) export SVX_METALFX_FG_SETTLE=1 SVX_METALFX_FG_PROJECT=1 SVX_METALFX_FG_FLOW_DIV=4 ;;
@@ -254,6 +275,9 @@ preset_next() {
     metalfx) export SVX_METALFX_FG_SETTLE=0 SVX_METALFX_FG_PROJECT=0 ;;
     *) fail 'Invalid frame generation method.' ;;
   esac
+  # Silvex keeps flow and fast to 2x on an M5. Picked by the player they run on every Apple chip, for 3x and 4x too.
+  if [[ -n "${SILVEX_FG_METHOD:-}" && "$method" == (flow|fast) ]]; then export SVX_FG_SMART_ANY=1; else unset SVX_FG_SMART_ANY; fi
+  early_part
   # Fixes for the picture. Each works against something a small rendered picture shows, and each costs frames,
   # so they are off unless the player turns them on.
   for name in STEADY_EDGES SMOOTH_LIGHT SMOOTH_GLASS SCREEN_BLUR DARK_CORNERS HEAT_HAZE; do
@@ -702,6 +726,26 @@ every_shader() {
   if (( rc == 0 )); then : > "$mark"; else print 'The rest of the shaders are made as the game needs them.'; fi
   print 'SILVEX_PREPARING 1 1'
 }
+# Ours: the shapes for M1 and M2, made once like the other shaders. The engine starts the work again by itself when a
+# helper stops answering.
+early_shapes() {
+  local cache=${SVX_METAL_CACHE:-} mark line now=0 far=0 rc=0
+  [[ "${SVX_FORMS_READY:-0}" == 1 && "$cache" == /* ]] || return 0
+  mark="$cache/.shapes-$(<"$engine/.silvex-prebuilt")" 2>/dev/null || return 0
+  [[ ! -e "$mark" ]] || return 0
+  if (( ${SILVEX_FREE_KB:-$(/bin/df -k "$engine" | /usr/bin/awk 'END {print $4}')} < 5000000 )); then
+    print 'Less than 5 GB is free, so shapes are made as the game needs them.'; return 0
+  fi
+  /bin/mkdir -p "$cache"; print 'SILVEX_PREPARING 0 1'
+  ( export SVX_PREPARE_FORMS=1 SVX_NATIVE_PREBUILD=0 SVX_PREPARE_STOP="$cache/.skip-shaders"; prewarm only ) 2>&1 | while IFS= read -r line; do
+    [[ "$line" =~ 'Shapes prepared: ([0-9]+) of ([0-9]+)' ]] && (( match[2] > 0 )) || continue
+    now=$(( match[1] * 999 / match[2] ))
+    if (( now > far )); then far=$now; print "SILVEX_PREPARING $far 1000"; fi
+  done || rc=$?
+  if (( rc == 0 )); then : > "$mark"; else print 'The rest of the shapes are made as the game needs them.'; fi
+  /bin/rm -f -- "$cache/.skip-shaders"
+  print 'SILVEX_PREPARING 1 1'
+}
 # Apple's Metal Performance HUD (man MetalPerformanceHUD), for the game only and not for the programs that make shaders first.
 metal_hud() {
   case "${SILVEX_METAL_HUD:-0}" in
@@ -736,7 +780,7 @@ if (( next )); then
   # Pipelines the last sessions needed are made before the game starts, not while it plays. On a first
   # start there are none yet.
   # "all" makes every pipeline the game lists, once for each engine. An interrupted one goes on where it stopped.
-  if [[ "${SILVEX_PREPARE:-1}" == all ]]; then every_shader; fi
+  if [[ "${SILVEX_PREPARE:-1}" == all ]]; then every_shader; early_shapes; fi
   if [[ "${SILVEX_PREPARE:-1}" != 0 ]]; then
     prewarm recent || print 'Shaders are prepared as the game starts.'
   fi

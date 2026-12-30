@@ -214,11 +214,20 @@ struct GraphicsPanel: View {
             Toggle(tr("Long session"),isOn:Binding(get:{store.library.graphics.longSession},set:{store.library.graphics.playLong($0)})).toggleStyle(.switch)
         }
         if store.modernEngine && Graphics.modern {
-            Row(title:"How frames are made",detail:!FrameMethod.own ? "This Mac uses MetalFX. The other methods need an M5 or newer" : config.frames > 2 ? "3x and 4x always follow the game's own movement" : config.making.detail,
+            Row(title:"How frames are made",detail:config.making.detail,
                 reset:undo(config.method != nil) { $0.method = nil }) {
-                GlassPicker(Binding(get:{FrameMethod.own ? config.making : .metalfx},set:{store.library.graphics.method = $0 == .flow ? nil : $0}),
-                            FrameMethod.allCases.map { ($0,$0.name) })
-                    .disabled(!FrameMethod.own || config.frames != 2)
+                GlassPicker(Binding(get:{FrameMethod.own ? config.making : .metalfx},set:{store.library.graphics.method = $0 == (config.frames > 2 ? .motion : .usual) ? nil : $0}),
+                            FrameMethod.allCases.filter { config.frames == 2 || $0 != .metalfx }.map { ($0,$0.name) })
+            }
+            if config.frames > 2 {
+                option("Every frame counts",Graphics.early ? "No finished frame is thrown away with 3x and 4x, and edges are cleaner" : "No finished frame is thrown away with 3x and 4x. Tested on an M1 Pro so far",\.fullFrames,usual:Graphics.early)
+            }
+            option("Lighter load",Graphics.early ? "The processor waits instead of asking all the time. A little cooler" : "The processor waits instead of asking all the time. Tested on an M1 Pro so far",\.lighterLoad,usual:Graphics.early)
+            if config.fg {
+                option("Calm sudden turns","Fewer torn outlines when a turn starts suddenly. Long quick turns stay as they are",\.calmTurns,usual:false)
+            }
+            if Graphics.early {
+                option("Faster shapes","Made for M1 and M2: about a quarter more real frames. Prepared once, in about 8 minutes",\.fasterShapes)
             }
         }
     }

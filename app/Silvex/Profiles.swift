@@ -37,6 +37,14 @@ enum FrameMethod: String, Codable, CaseIterable {
     case flow, fast, motion, metalfx
     var name: String { ["Smart","Fast","Motion","MetalFX"][Self.allCases.firstIndex(of:self)!] }
     var detail: String {
+        if Graphics.early {
+            switch self {
+            case .flow: return "Checks every movement against both frames. Costs about one real frame a second"
+            case .fast: return "Like Smart, with a quicker search. Costs almost as much"
+            case .motion: return "Moves the last frame along with the game. The lightest, for the most real frames"
+            case .metalfx: break
+            }
+        }
         switch self {
         case .flow: return "Checks every movement against both frames. The cleanest picture"
         case .fast: return "Like Smart, with a quicker search. A little less exact on smoke and wires"
@@ -44,8 +52,11 @@ enum FrameMethod: String, Codable, CaseIterable {
         case .metalfx: return "Apple's own frame generation"
         }
     }
-    /// Silvex's own methods need the GPU of an M5 or newer. Others always use MetalFX.
-    static var own = MTLCreateSystemDefaultDevice()?.supportsFamily(.apple10) == true
+    /// With our engine all methods run on every Apple chip.
+    static var own = MTLCreateSystemDefaultDevice()?.supportsFamily(.apple7) == true
+    private static let newest = MTLCreateSystemDefaultDevice()?.supportsFamily(.apple10) == true
+    /// What is used unless the player picks another one: Smart on an M5, MetalFX on M3 and M4, the lightest on M1 and M2.
+    static var usual: Self { Graphics.early ? .motion : newest ? .flow : .metalfx }
 }
 
 struct Graphics: Codable, Equatable {
@@ -77,6 +88,12 @@ struct Graphics: Codable, Equatable {
     var screenBlur: Bool?
     var darkCorners: Bool?
     var heatHaze: Bool?
+    // Ours, for M1 and M2. Faster shapes are on unless turned off, calm turns are off unless turned on.
+    var fasterShapes: Bool?
+    var calmTurns: Bool?
+    // Ours, for every Mac. On for M1 and M2, where they are tested, off for the others unless turned on.
+    var fullFrames: Bool?
+    var lighterLoad: Bool?
     // The game's own quality levels above Series S. Off unless turned on.
     var richPlants: Bool?
     var richLight: Bool?
@@ -176,14 +193,24 @@ struct Graphics: Codable, Equatable {
         g.screenBlur = false; g.darkCorners = false; g.richPlants = true; g.richLight = true
         return g
     }
+    /// M1 and M2: a GPU without hardware mesh shaders and ray tracing. Our engine has faster shapes for it.
+    static var early = MTLCreateSystemDefaultDevice().map { $0.supportsFamily(.apple7) && !$0.supportsFamily(.apple9) } ?? false
+    /// What Automatic picks on an M1 or M2: 960 × 544 to 1080p, three frames shown for each real one, held at 15 real ones.
+    /// Measured on an M1 Pro with 16 GB: 45 shown from 15 real ones standing still, 12 to 14 real ones on a drive.
+    static var m1: Self {
+        var g = Graphics(preset:7,output:.full,scale:50,generation:true,multiplier:3)
+        g.presentHz = 15; g.lightWorld = true; g.screenBlur = false; g.heatHaze = false; g.quickResponse = false
+        return g
+    }
     static var airM5 = Hardware.fanless && Hardware.chip.hasSuffix(" M5")
     /// Silvex's choice for this Mac. A game linked from another folder has an engine of its own, which may not know all of the set.
     static func chosen(linked: Bool = false) -> Self {
         let choice = auto()
+        if early && choice.preset == 7 && !linked { return m1 }
         return airM5 && choice.preset == 7 && !linked ? home : refined(choice.base,linked:linked)
     }
     /// The name of the set, or of the preset it started from.
-    var title: String { self == .forty ? "Steady 40" : self == .best ? "Best picture" : Self.airM5 && self == .home ? "MacBook Air M5" : base.name }
+    var title: String { self == .forty ? "Steady 40" : self == .best ? "Best picture" : Self.early && self == .m1 ? "Made for M1 and M2" : Self.airM5 && self == .home ? "MacBook Air M5" : base.name }
     /// What the set was in earlier builds of 2.4.0.
     static var earlierForty: [Self] { var g = air(fine:false); g.steadyForty = true; return [g] }
     /// Forty shown a second, the lightest world to have the most real frames under them, and a third fewer pictures to make
@@ -197,7 +224,7 @@ struct Graphics: Codable, Equatable {
         return g
     }
     /// A method from a shared code or another Mac stays saved, but only a Mac that has it uses it.
-    var making: FrameMethod { FrameMethod.own ? method ?? .flow : .metalfx }
+    var making: FrameMethod { FrameMethod.own ? method ?? (frames > 2 ? .motion : .usual) : .metalfx }
     /// An M5 without a fan holds about 12 rendered frames once it is warm. Four frames shown for each look smoother there
     /// than two, and a limit of 15 fills a 60 Hz screen exactly and leaves the sound its time.
     static var easy = Hardware.fanless && FrameMethod.own
@@ -303,6 +330,10 @@ struct Graphics: Codable, Equatable {
         if holdsForty { env["SVX_FG_TARGET"] = "40" }
         if isQuick { env["SVX_FG_AHEAD"] = "1" }
         if fg, method != nil { env["SILVEX_FG_METHOD"] = making.rawValue }
+        if Self.early && fasterShapes == false { env["SILVEX_SHAPES"] = "0" }
+        if fg, calmTurns == true { env["SILVEX_CALM_TURNS"] = "1" }
+        if let fullFrames { env["SILVEX_FULL_FRAMES"] = fullFrames ? "1":"0" }
+        if let lighterLoad { env["SILVEX_LIGHTER_LOAD"] = lighterLoad ? "1":"0" }
         for (name,on) in [("STEADY_EDGES",edges),("SMOOTH_LIGHT",light),("SMOOTH_GLASS",glass)] where on {
             env["SILVEX_\(name)"] = "1"
         }

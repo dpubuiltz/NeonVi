@@ -9,8 +9,8 @@ typealias LocalState<Value> = SwiftUI.State<Value>
 struct TelegramMark: View {
     var size:CGFloat = 17
     var body: some View {
-        Circle().fill(LinearGradient(colors:[Color(rgb:0x2AABEE),Color(rgb:0x229ED9)],startPoint:.top,endPoint:.bottom))
-            .overlay(Image(systemName:"paperplane.fill").font(.system(size:size*0.52,weight:.semibold)).foregroundStyle(.white).offset(x:-size*0.04,y:size*0.03))
+        Circle().fill(LinearGradient(colors:[Color(rgb:0xFF4FA3),Color(rgb:0x9B5CFF)],startPoint:.top,endPoint:.bottom))
+            .overlay(Image(systemName:"questionmark").font(.system(size:size*0.56,weight:.bold)).foregroundStyle(.white))
             .frame(width:size,height:size).accessibilityHidden(true)
     }
 }
@@ -21,21 +21,24 @@ extension Color {
                   blue: Double(rgb&255)/255, opacity:1)
     }
     static let ground = Color(rgb:0x000000)
-    static let well = Color(rgb:0x121214)
+    static let well = Color(rgb:0x0D0915)
     static let paper = Color(rgb:0xF5F5F7)
     static let soft = Color(rgb:0xA1A1A8)
-    static let signal = Color(rgb:0x5670FF)
-    static let accentBlue = Color(rgb:0x8B9DFF) // signal, light enough for small symbols on black
+    static var signal: Color { Look.now.pair[0] }
+    static var accentBlue: Color { Look.now.pair[1] } // signal, light enough for small symbols on black
 }
 
 struct GlassFill<S:InsettableShape>: View {
     let shape:S
     var blue = false
     var lit = false
+    /// Filled with the colours of the look: the main button, and what is chosen.
+    var glow:CGFloat = 0.6
     var body:some View {
         ZStack {
             if blue {
-                shape.fill(lit ? Color.white:Color(rgb:0xF0F0F2))
+                shape.fill(Look.now.blend).brightness(lit ? 0.08:0).shadow(color:Look.now.pair[0].opacity(glow),radius:18,y:5)
+                shape.strokeBorder(.white.opacity(0.35))
             } else {
                 shape.fill(.white.opacity(lit ? 0.18:0.11))
                 shape.strokeBorder(LinearGradient(colors:[.white.opacity(0.20),.white.opacity(0.06)],startPoint:.top,endPoint:.bottom))
@@ -61,11 +64,11 @@ struct GlassStyle: ButtonStyle {
         @Environment(\.isEnabled) private var enabled
         var body:some View {
             let height:CGFloat = size == .large ? 56:34
-            configuration.label.font(.system(size:size == .large ? 18:13,weight:.semibold)).lineLimit(1)
-                .foregroundStyle(blue ? Color.black : Color.paper)
+            configuration.label.font(size == .large ? .system(size:17,weight:.heavy).width(.expanded) : .system(size:13,weight:.semibold)).lineLimit(1)
+                .foregroundStyle(blue ? Look.now.ink : Color.paper)
                 .padding(.horizontal,round ? 0 : size == .large ? 34:16).frame(width:round ? height:nil,height:height).frame(maxWidth:wide ? .infinity:nil)
-                .background(GlassFill(shape:Capsule(),blue:blue,lit:hover && enabled))
-                .contentShape(Capsule()).fixedSize(horizontal:!wide,vertical:true)
+                .background(GlassFill(shape:Capsule(style:.circular),blue:blue,lit:hover && enabled))
+                .contentShape(Capsule(style:.circular)).fixedSize(horizontal:!wide,vertical:true)
                 .opacity(enabled ? 1:0.42).brightness(configuration.isPressed ? -0.12:0)
                 .onHover { hover = $0 }
         }
@@ -85,12 +88,12 @@ struct GlassPicker<Value:Hashable>: View {
             ForEach(choices,id:\.0) { choice in
                 let on = selected == choice.0
                 Button { selected = choice.0 } label: {
-                    Text(tr:choice.1).font(.system(size:size,weight:.semibold)).lineLimit(1).foregroundStyle(on ? Color.paper:Color.soft)
+                    Text(tr:choice.1).font(.system(size:size,weight:.semibold)).lineLimit(1).foregroundStyle(on ? Look.now.ink:Color.paper.opacity(0.70))
                         .padding(.horizontal,width == nil ? 16:0).frame(width:width,height:height)
-                        .background { if on { GlassFill(shape:Capsule()) } }.contentShape(Capsule())
+                        .background { if on { GlassFill(shape:Capsule(style:.circular),blue:true,glow:0.25) } }.contentShape(Capsule(style:.circular))
                 }.buttonStyle(.plain).help(tr(hint(choice.0))).accessibilityAddTraits(on ? .isSelected:[])
             }
-        }.padding(4).background { ZStack { Capsule().fill(Color.well); Capsule().strokeBorder(LinearGradient(colors:[Color.paper.opacity(0.12),Color.paper.opacity(0.08)],startPoint:.top,endPoint:.bottom)) }.compositingGroup() }
+        }.padding(4).background { ZStack { Capsule(style:.circular).fill(Color.well.opacity(0.62)); Capsule(style:.circular).strokeBorder(LinearGradient(colors:[Color.paper.opacity(0.12),Color.paper.opacity(0.08)],startPoint:.top,endPoint:.bottom)) }.compositingGroup() }
             .fixedSize().opacity(enabled ? 1:0.42)
     }
 }
@@ -104,8 +107,8 @@ extension GlassPicker {
 extension View {
     /// The flat surface everything sits on.
     func card(_ radius:CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius:radius,style:.continuous)
-        return background(Color.well,in:shape).overlay(shape.strokeBorder(LinearGradient(colors:[.white.opacity(0.13),.white.opacity(0.06)],startPoint:.top,endPoint:.bottom)))
+        let shape = RoundedRectangle(cornerRadius:radius+6,style:.continuous)
+        return background(Color.well.opacity(0.76),in:shape).overlay(shape.strokeBorder(LinearGradient(colors:[.white.opacity(0.24),.white.opacity(0.05)],startPoint:.top,endPoint:.bottom)))
     }
     func glassButton(blue:Bool = false) -> some View { buttonStyle(GlassStyle(blue:blue)) }
     @ViewBuilder func glassPanel(_ radius:CGFloat) -> some View {
@@ -117,7 +120,7 @@ extension View {
         let shape = RoundedRectangle(cornerRadius:radius,style:.continuous)
         if CommandLine.arguments.count > 3, CommandLine.arguments[1] == "--preview" {
             // A window that draws itself to a file has no glass. See App.swift.
-            background(Color.well,in:shape).overlay(shape.strokeBorder(.white.opacity(0.10)))
+            background(Color.well.opacity(0.78),in:shape).overlay(shape.strokeBorder(.white.opacity(0.16)))
         } else if #available(macOS 26, *) {
             glassEffect(.regular.tint(Color.well.opacity(0.35)),in:shape)
         } else {
@@ -170,9 +173,9 @@ struct PageView<Actions:View,Content:View>: View {
     var body:some View {
         VStack(spacing:0) {
             HStack(alignment:.center,spacing:18) {
-                if let sticker { Sticker(kind:sticker,size:52,turn:-7).frame(width:62,height:58) }
+                if sticker != nil { PageMark(title:title) }
                 VStack(alignment:.leading,spacing:4) {
-                    Text(tr:title).font(.system(size:34,weight:.bold)).tracking(-0.8)
+                    Text(tr:title).font(.system(size:30,weight:.black).width(.expanded)).tracking(-0.6)
                     Text(tr:detail).font(.system(size:13)).foregroundStyle(Color.soft).lineLimit(2).fixedSize(horizontal:false,vertical:true)
                 }
                 Spacer(minLength:20)
@@ -200,7 +203,7 @@ struct Heading: View {
     var body:some View {
         HStack(spacing:10) {
             if let symbol { Picture(symbol:symbol,color:Color(rgb:Self.tones[symbol] ?? 0x5670FF),size:24) }
-            Text(tr:title).font(.system(size:18,weight:.semibold)).tracking(-0.2)
+            Text(tr:title).font(.system(size:15,weight:.heavy).width(.expanded))
         }.padding(.top,30).padding(.bottom,2).accessibilityAddTraits(.isHeader)
     }
 }
