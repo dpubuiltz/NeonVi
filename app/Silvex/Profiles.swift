@@ -264,6 +264,8 @@ struct Graphics: Codable, Equatable {
     var finer: Bool { finished && base.id == 7 }
     /// Ours, and still an experiment: 1440p on a Mac without the memory for the Series X profile. The game runs as at 1080p,
     /// and only the finished picture is larger.
+    /// With 16 GB the graphics memory is full at 1440p (11.6 of 11.8 GB on an M1 Pro), and the chip can hang.
+    static var tight1440 = Hardware.memory < 24
     var light1440: Bool { output == .qhd && !Self.supportsSeriesX }
     var percent: Int { min(most, max(frames > 2 ? (light1440 ? 43 : 45) : 33, scale ?? (light1440 ? 43 : output.seriesX ? mode.scalePercent : finer ? 50 : base.scale))) }
     /// 3x and 4x need a picture of 43 % of the output's height or more, which 45 % is the first to reach at 1080p.

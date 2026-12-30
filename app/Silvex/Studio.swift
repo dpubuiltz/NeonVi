@@ -64,7 +64,7 @@ struct GraphicsPanel: View {
             ChipSign(name:"M2",size:34)
             Text(tr:"Options for M1 and M2").font(.system(size:15,weight:.heavy).width(.expanded)).padding(.leading,5)
         }.padding(.top,30).padding(.bottom,4).accessibilityAddTraits(.isHeader)
-        Row(title:"Resolution",detail:config.output == .qhd ? "Experimental. The finest edges, for some of the real frames" : "The size of the finished picture") {
+        Row(title:"Resolution",detail:config.output == .qhd ? (Graphics.tight1440 ? "Risky with \(Hardware.memory) GB: the graphics memory is full, and the game can freeze. Save often" : "Experimental. The finest edges, for some of the real frames") : "The size of the finished picture. 1080p is the best choice here") {
             GlassPicker(Binding(get:{config.output},set:{ size in change { $0.fit(size,$0.fineness) } }),[(Output.hd,"720p"),(.plus,"936p"),(.full,"1080p"),(.qhd,"1440p test")])
         }
         Row(title:"Picture",detail:["More real frames, a little softer","The balance we tested","Sharper, for fewer real frames"][config.fineness] + ". The game draws \(config.render)") {
@@ -94,7 +94,7 @@ struct GraphicsPanel: View {
         let config = seriesX || trial && store.library.graphics.light1440 ? store.library.graphics : store.library.graphics.onSeriesS
         let base = store.profile(config.base)
         Heading("Picture","sparkles.tv")
-        Row(title:"Resolution",detail:config.light1440 ? "Experimental. The game runs as at 1080p, and only the finished picture is larger. It costs real frames"
+        Row(title:"Resolution",detail:config.light1440 ? (Graphics.tight1440 ? "Risky with \(Hardware.memory) GB: the graphics memory is full, and the game can freeze" : "Experimental. The game runs as at 1080p, and only the finished picture is larger")
                 : !Graphics.supportsSeriesX ? "1440p is an experiment on this Mac. 4K needs 24 GB of memory and an M3 Pro or better"
                 : config.output.seriesX ? "Runs the game as on a Series X console. Needs more memory and runs warmer"
                 : config.upscaler == nil ? "What MetalFX builds from each frame" : nil,
