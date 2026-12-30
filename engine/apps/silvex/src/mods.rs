@@ -153,6 +153,10 @@ pub fn load_mods() {
             );
         }
     });
+    // The start script waits for this file: without it the mods hang, and it starts the game again.
+    if let Ok(path) = std::env::var("SVX_MODS_THROUGH") {
+        let _ = std::fs::write(path, "through\n");
+    }
 }
 
 #[cfg(test)]

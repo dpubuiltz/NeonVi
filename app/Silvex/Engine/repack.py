@@ -49,11 +49,11 @@ SPELLED = [(a.encode(code), b.encode(code)) for a, b in ((BEFORE, NAME), (BEFORE
            for code in ("ascii", "utf-16-le")]
 assert all(len(a) == len(b) for a, b in SPELLED)
 # Names that saved shaders are found by, and where the source comes from, stay as they are.
-KEPT = [(BASE + end).encode() for end in ("-metal-prebuilt-v2", "-pipelines")] + [("zidhuship/" + BASE).encode()]
+KEPT = [(BASE + end).encode() for end in ("-metal-prebuilt-v2", "-pipelines")] + [("zidhuship/" + BASE).encode()] + [(BEFORE + "_overlay_").encode()] # (the last: plugins look for it)
 def renamed(data):
-    for k in KEPT: data = data.replace(k, k.replace(b"ilv", b"i\1v"))
+    for k in KEPT: data = data.replace(k, k[:1] + b"\1" + k[2:])
     for a, b in SPELLED: data = data.replace(a, b)
-    for k in KEPT: data = data.replace(k.replace(b"ilv", b"i\1v"), k)
+    for k in KEPT: data = data.replace(k[:1] + b"\1" + k[2:], k)
     return data
 def is_mach(data): return data[:4] == b"\xcf\xfa\xed\xfe"
 again = 0

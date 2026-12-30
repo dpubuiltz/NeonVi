@@ -487,7 +487,11 @@ if [ "${SVX_APP:-0}" = 1 ] && [ "${1:-}" = run ]; then
         echo "silvex.sh: could not make the game's own app (SVX_APP=1); it runs from plain Wine, without Game Mode" >&2
     fi
 fi
-set --  "$WINE" "$target_dir/$TARGET/release/silvex.exe" "$@"
+# Plugins know the program they run in by its name. winmac.exe is the one they are written for, and its calls for plugins are
+# offered here as well, so with mods the engine runs under that name: the same file, beside the other.
+_runner=silvex.exe
+if [ -n "${SVX_MODS_DIR:-}" ] && cp -c "$target_dir/$TARGET/release/silvex.exe" "$target_dir/$TARGET/release/winmac.exe" 2>/dev/null; then _runner=winmac.exe; fi
+set --  "$WINE" "$target_dir/$TARGET/release/$_runner" "$@"
 if [ "${SVX_METAL:-0}" = 1 ]; then
     cargo build --quiet --release -p silvex-metal-host --target x86_64-apple-darwin
     export SVX_METAL_BOX="$target_dir/metal-box.txt"

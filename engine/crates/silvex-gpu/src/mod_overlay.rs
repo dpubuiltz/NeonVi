@@ -258,6 +258,37 @@ pub(crate) fn tick(size: (u64, u64)) -> Vec<Change> {
     out
 }
 
+/// The same under the names plugins know from WinMac, where these came from: ViceHook looks for them and else puts a window
+/// of its own over the game.
+pub mod earlier_names {
+    use super::*;
+    /// # Safety
+    /// As [`super::silvex_overlay_register`].
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn winmac_overlay_register(tick: Option<Tick>, user: *mut c_void) -> i32 {
+        // SAFETY: the caller keeps what the other name asks for.
+        unsafe { super::silvex_overlay_register(tick, user) }
+    }
+    /// # Safety
+    /// As [`super::silvex_overlay_create_texture`].
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn winmac_overlay_create_texture(width: u32, height: u32, rgba: *const u8) -> u64 {
+        // SAFETY: the caller keeps what the other name asks for.
+        unsafe { super::silvex_overlay_create_texture(width, height, rgba) }
+    }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn winmac_overlay_destroy_texture(id: u64) {
+        super::silvex_overlay_destroy_texture(id)
+    }
+    /// # Safety
+    /// As [`super::silvex_overlay_submit`].
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn winmac_overlay_submit(width: f32, height: f32, vertices: *const Vertex, vertex_count: u32, indices: *const u16, index_count: u32, commands: *const Command, command_count: u32) {
+        // SAFETY: the caller keeps what the other name asks for.
+        unsafe { super::silvex_overlay_submit(width, height, vertices, vertex_count, indices, index_count, commands, command_count) }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

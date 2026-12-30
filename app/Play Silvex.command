@@ -417,7 +417,9 @@ preset_next() {
     # Ours: Superman brings a loader of its own, which stands beside the engine. It runs together with the other mods, and
     # the switch for all mods turns it off as well.
     if [[ -f "$engine/target/x86_64-pc-windows-gnullvm/release/xinput1_4.dll" && -d "$engine/target/x86_64-pc-windows-gnullvm/release/packages/superman" ]]; then
-      export WINEDLLOVERRIDES="xinput1_4=n,b${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}"
+      export WINEDLLOVERRIDES="xinput1_4.dll=n,b${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}"
+      # It comes in with ViceHook, which asks for it. Loaded before that, it crashes as the world loads (30 Dec, ten of ten starts).
+      rm -f "$engine/target/x86_64-pc-windows-gnullvm/release/vise.log"
     fi
     print 'Mods on.'
   fi
@@ -812,5 +814,26 @@ if [[ "${SILVEX_GAME_MODE:-0}" == 1 ]] && /usr/bin/xcode-select -p >/dev/null 2>
   # A forwarded signal ends the first wait early. Stay until the game is gone.
   while kill -0 $game 2>/dev/null; do wait $game; code=$?; done
   exit $code
+fi
+# Two mod loaders (ViceHook, and VISE, which Superman brings) hook the game by stopping all other threads for a moment. Now and
+# then each stops the other, and the start stays there for good. Both write down when they are ready. If they are not 15
+# seconds after the first began, the game is started again, five times at most.
+if [[ "${WINEDLLOVERRIDES:-}" == *xinput1_4* ]]; then
+  beside="$engine/target/x86_64-pc-windows-gnullvm/release" hook="$SILVEX_MODS/ViceHook"
+  ready() { grep -q 'probe deferred' "$beside/vise.log" 2>/dev/null && { [[ ! -f "${SILVEX_MODS}/ViceHook.dll" ]] || grep -q 'ready: console' "${SILVEX_MODS}/ViceHook.log" 2>/dev/null; }; }
+  for try in 1 2 3 4 5; do
+    rm -f "$beside/vise.log" "${SILVEX_MODS}/ViceHook.log"
+    unsetopt bg_nice # or the shell gives the game a lower priority than everything else on the Mac
+    ./tools/macos/repro-native.sh "$exe" & game=$!
+    # Stop in the app ends this script: the game has to go with it.
+    trap 'WINEPREFIX="$engine/target/wineprefix-play" "$engine/target/wine-cx/bin/wineserver" -k 2>/dev/null || true; kill $game 2>/dev/null || true; exit 143' TERM INT HUP
+    while kill -0 $game 2>/dev/null && [[ ! -s "$beside/vise.log" ]]; do sleep 0.5; done
+    for (( i = 0; i < 30; i++ )); do ready && break; kill -0 $game 2>/dev/null || break; sleep 0.5; done
+    if ready || (( try == 5 )) || ! kill -0 $game 2>/dev/null; then code=0; wait $game || code=$?; exit $code; fi
+    print "The mods blocked each other. Starting again ($try)."
+    WINEPREFIX="$engine/target/wineprefix-play" "$engine/target/wine-cx/bin/wineserver" -k 2>/dev/null || true
+    for (( i = 0; i < 16; i++ )); do kill -0 $game 2>/dev/null || break; sleep 0.5; done
+    kill $game 2>/dev/null || true; wait $game 2>/dev/null || true
+  done
 fi
 exec ./tools/macos/repro-native.sh "$exe"

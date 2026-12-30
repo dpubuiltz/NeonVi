@@ -7,6 +7,8 @@ here=${0:A:h}
 source "$here/stack.zsh"
 parent="$HOME/Library/Application Support/Silvex/Engines"
 root="$parent/$own_folder-1.3"
+# Tens of thousands of small shader files: Spotlight has no use for them, and reading them all slows the first start.
+: 2>/dev/null > "${parent:h}/.metadata_never_index" || true
 named="$parent/$old_folder-1.3" # the same engine before it had Silvex's name
 older="$parent/$old_folder-1.2" # the engine before this one, only read
 wine="$root/target/wine-cx"
