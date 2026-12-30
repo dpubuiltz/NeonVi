@@ -330,6 +330,7 @@ mod memory_tests;
 #[cfg(test)]
 mod mesh_probe_tests;
 mod mesh_size;
+pub mod geo;
 mod postfx;
 pub use postfx::{Strips, postfx_strips_for, with_postfx_strips};
 mod water;
@@ -1729,6 +1730,7 @@ fn emit_form_with(
         }
         _ => 0,
     };
+    let lower_once = || -> Result<_, ShaderError> {
     let parts = |st, res| lower::Parts {
         native,
         p,
@@ -1793,8 +1795,8 @@ fn emit_form_with(
             exec_half_ballot: options.halves_exec_ballot,
             fast_flush: options.fast_flush,
             fast_minmax: options.fast_minmax,
-            fast_legacy_mul: options.fast_legacy_mul,
-            dxil_fast_math: options.dxil_fast_math,
+            fast_legacy_mul: options.fast_legacy_mul && geo::allows(2),
+            dxil_fast_math: options.dxil_fast_math && !geo::lowering_compute(),
             reflection_limit: options.reflection_limit,
             no_read_marks: options.no_read_marks,
             no_write_marks: options.no_write_marks,
@@ -1802,7 +1804,7 @@ fn emit_form_with(
             read_marks_verify: options.host_read_marks && options.read_marks_verify,
         },
     };
-    let l = match lower::lower_with(&parts(st, res), keep, lockstep) {
+    Ok(match lower::lower_with(&parts(st, res), keep, lockstep) {
         // Discarded lanes kept on as helpers can read what no surviving
         // lane does (a register only killed lanes skipped writing); such a
         // program kills them as the console does (`structure::killing`).
@@ -1812,7 +1814,22 @@ fn emit_form_with(
             lower::lower_with(&parts(&st, &res), keep, lockstep)?
         }
         l => l?,
-    };
+    }) };
+    let mut l = lower_once()?;
+    // `geo`: the same program again as compute. Both forms must read the same
+    // arguments, or the pair is not made.
+    if native.stage == HwStage::Ms
+        && geo::mesh_compute()
+        && let Ok(c) = geo::as_compute(&lower_once)
+        && c.user_data == l.user_data
+        && c.samplers == l.samplers
+        && (&c.root_cbvs, &c.root_srvs, &c.root_uavs) == (&l.root_cbvs, &l.root_srvs, &l.root_uavs)
+        && (c.memory, c.memory_writes, c.view_addresses, c.view_marks)
+            == (l.memory, l.memory_writes, l.view_addresses, l.view_marks)
+        && let Some(both) = geo::with_parts(&l.dxil, &[(b"GEOC", &c.dxil)])
+    {
+        l.dxil = both;
+    }
     Ok(HostShader {
         stage: native.stage,
         dxil: l.dxil,

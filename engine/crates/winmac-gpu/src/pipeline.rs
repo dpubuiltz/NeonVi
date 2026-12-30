@@ -546,6 +546,9 @@ fn translate(
     if options.halves_local && crate::mac_switches::halves_local_for(container) {
         options = crate::mac_switches::halves_apart(options);
     }
+    if options.shader_clean != 0 && crate::mac_switches::clean_for(container) {
+        options.shader_clean = winmac_shader::emit::clean::ALL;
+    }
     let (host, cached) = crate::shader_cache::host_shader_with(container, options);
     (host.and_then(|host| with_resources(container, host)), cached)
 }
@@ -757,8 +760,13 @@ pub(crate) fn translate_linked(
             .map(|pair| (pair.mesh.clone(), pair.pixel.clone()));
     }
     let options = crate::shader_cache::runtime_options();
+    // The mesh program's compute form, when it is not the plain one, has a key of its own.
+    let mesh_hash = match crate::shader_replace::mesh_form() {
+        Some(form) => *blake3::Hasher::new().update(&ms.full_hash[..]).update(&form).finalize().as_bytes(),
+        None => ms.full_hash,
+    };
     let (translated, from_cache) = crate::shader_cache::host_linked(
-        &ms.full_hash,
+        &mesh_hash,
         ps.map(|p| &p.full_hash),
         options,
         merge_mesh_rows(),
@@ -1666,6 +1674,53 @@ impl Prebuild {
         pipeline_key(&self.shaders, self.graphics.as_deref())
     }
 
+    /// Whether its first program is a mesh program.
+    pub fn is_mesh(&self) -> bool {
+        self.shaders.iter().any(|s| s.stage == "mesh")
+    }
+
+    /// This pipeline drawing into the first of its six targets alone, as the title makes some of them in play though
+    /// the pack does not list them so; `None` for other pipelines.
+    pub fn first_target_only(mut self) -> Option<Prebuild> {
+        let mesh = self.is_mesh();
+        let g = self.graphics.as_deref_mut()?;
+        if !mesh || g.targets.NumRenderTargets != 6 || g.targets.RTFormats[0].0 != 29 {
+            return None;
+        }
+        for format in &mut g.targets.RTFormats[1..] {
+            *format = Default::default();
+        }
+        g.targets.NumRenderTargets = 1;
+        g.depth_format.0 = 55; // as the title has them; no part of the Metal pipeline
+        Some(self)
+    }
+
+    /// The keys that pipeline can have: with the pack's cull mode, and culling back faces (diagnostics).
+    pub fn first_target_keys(self) -> Option<[String; 2]> {
+        let mut only = self.first_target_only()?;
+        let own = only.key();
+        if let Some(g) = only.graphics.as_deref_mut() {
+            g.rasterizer.CullMode.0 = 3;
+        }
+        Some([own, only.key()])
+    }
+
+    /// `WINMAC_PREPARE_FORMS=1`: makes the pipeline's compute form, and the pipeline that draws from it, into the
+    /// forms' archives; why not if it gets none.
+    pub fn make_form(&self) -> Result<(), String> {
+        let mut state = metal::MetalPipeline::new_for_prebuild(&self.shaders, self.graphics.as_deref())
+            .ok_or_else(|| "no compute form".to_owned())?;
+        if let Some(device) = crate::metal::metal() {
+            for handle in [&mut state.handle, &mut state.depth] {
+                if *handle != 0 {
+                    device.release(std::mem::take(handle));
+                }
+            }
+        }
+        library::note_form(self.key());
+        Ok(())
+    }
+
     /// Its shaders and state as a diagnostics build logs them.
     pub fn describe(&self) -> String {
         let state = self.graphics.as_ref().map(|g| g.describe()).unwrap_or_default();
@@ -2173,6 +2228,32 @@ mod format_tests {
         assert!(!super::reads_formats(&code(&[0xE030_2000, 0x8002_0400, end])));
         assert!(!super::reads_formats(&code(&[end])));
     }
+}
+
+/// Whether the compute form of the title pipeline `key` is prepared (`WINMAC_PREPARE_FORMS=1`).
+#[cfg(any(windows, target_os = "macos"))]
+pub fn form_prepared(key: &str) -> bool {
+    library::form_prepared(key)
+}
+
+/// Lists the forms made so far as prepared once their archives are written (`now`, or after every 2048).
+#[cfg(any(windows, target_os = "macos"))]
+pub fn save_forms(now: bool) {
+    library::save_forms(now);
+}
+
+/// `WINMAC_FORMS_LOG=<file>` (diagnostics): a line for each render pipeline made in play, after its handle, as
+/// `WINMAC_PREBUILD_KEYS` lists the pack's.
+#[cfg(any(windows, target_os = "macos"))]
+pub(crate) fn forms_log(handle: u64, shaders: &[Arc<Shader>], g: &host::GraphicsState) {
+    use std::io::Write;
+    static FILE: std::sync::OnceLock<Option<std::sync::Mutex<std::fs::File>>> = std::sync::OnceLock::new();
+    let file = FILE.get_or_init(|| {
+        std::env::var_os("WINMAC_FORMS_LOG").and_then(|p| std::fs::File::create(p).ok()).map(std::sync::Mutex::new)
+    });
+    let Some(file) = file else { return };
+    let line = format!("{handle:#x}\t{}\t{shaders:?}\t{}\n", pipeline_key(shaders, Some(g)), g.describe());
+    let _ = file.lock().unwrap_or_else(|e| e.into_inner()).write_all(line.as_bytes());
 }
 
 /// Finish a native offline pass without creating a device on other backends.

@@ -36,6 +36,11 @@ use std::time::SystemTime;
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=exports.def");
+    // What mods look for on the program (`winmac_gpu::mod_overlay`).
+    if std::env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|e| e == "gnu") {
+        println!("cargo:rustc-link-arg-bins={}/exports.def", std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    }
     replacements();
 }
 

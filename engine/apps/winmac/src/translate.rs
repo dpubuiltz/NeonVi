@@ -537,6 +537,11 @@ pub fn warm(paths: Vec<PathBuf>, jobs: Option<usize>, pipelines: bool) -> Result
         anyhow::ensure!(metal, "recent pipelines require Metal");
         return crate::prebuild::run(&paths, threads, true);
     }
+    // Only the compute forms of the pack's mesh pipelines, which fetch their own programs too.
+    if pipelines && crate::prebuild::forms_only() {
+        anyhow::ensure!(metal, "compute forms require Metal");
+        return crate::prebuild::run(&paths, threads, false);
+    }
     // The pre-build's key listing (diagnostics) translates nothing.
     if pipelines && std::env::var_os("WINMAC_PREBUILD_KEYS").is_some() {
         return crate::prebuild::run(&paths, threads, false);

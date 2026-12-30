@@ -590,3 +590,6 @@ mod read_file_tests {
         assert!(super::read_file(&dir.path().join("missing")).is_err());
     }
 }
+// What a mod draws over the picture; plain std, so its tests run everywhere.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub mod mod_overlay;

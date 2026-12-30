@@ -1047,7 +1047,40 @@ pub fn untranslated(hash: &str, stage: &str) {
 /// A replacement never enters the cache; the key keeps a named program's
 /// translation apart, as its interface is what the replacement binds
 /// through. `container`: the console container.
+///
+/// Also what a mesh program's compute form is keyed by when it is not the
+/// plain one (`winmac_shader::emit::geo::forms_key`): here and not in
+/// `shader_cache.rs`, whose text is part of every translation's key.
 pub(crate) fn cache_key(container: &[u8]) -> Option<[u8; 32]> {
+    let form = mesh_form().filter(|_| is_mesh(container));
+    match (replacement_key(container), form) {
+        (Some(replaced), Some(form)) => {
+            let mut key = blake3::Hasher::new();
+            key.update(&replaced);
+            key.update(&form);
+            Some(*key.finalize().as_bytes())
+        }
+        (replaced, form) => replaced.or(form),
+    }
+}
+
+/// What this run's compute form of mesh programs is keyed by; `None` for the plain one.
+pub(crate) fn mesh_form() -> Option<[u8; 32]> {
+    crate::shader_cache::mesh_compute().then(winmac_shader::emit::geo::forms_key).flatten()
+}
+
+/// Whether the console container `container` holds a mesh program.
+fn is_mesh(container: &[u8]) -> bool {
+    let Ok(c) = Container::parse(container) else {
+        return false;
+    };
+    c.part(FourCC::DXIL)
+        .or(c.part(FourCC::ACCC))
+        .and_then(|p| winmac_shader::native_programs(p.data).ok())
+        .is_some_and(|programs| programs.iter().any(|p| p.stage == HwStage::Ms))
+}
+
+fn replacement_key(container: &[u8]) -> Option<[u8; 32]> {
     if !on() {
         return None;
     }

@@ -1,0 +1,5 @@
+EXPORTS
+    winmac_overlay_register
+    winmac_overlay_create_texture
+    winmac_overlay_destroy_texture
+    winmac_overlay_submit

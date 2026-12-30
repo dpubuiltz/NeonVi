@@ -398,7 +398,7 @@ static void mtl4_draw_panels(
 {
     if (!panel_pipeline) return;
     id<MTLTexture> snap[PANELS];
-    u64 pplace[PANELS], pinset[PANELS];
+    u64 pplace[PANELS], pinset[PANELS], pextent[PANELS];
     int shown = 0;
     os_unfair_lock_lock(&panel_lock);
     shown = panels_shown;
@@ -407,6 +407,7 @@ static void mtl4_draw_panels(
             snap[i] = panel_tex[i];
             pplace[i] = panel_place[i];
             pinset[i] = panel_inset[i];
+            pextent[i] = panel_extent[i];
         }
     }
     os_unfair_lock_unlock(&panel_lock);
@@ -425,11 +426,15 @@ static void mtl4_draw_panels(
         u.rect[1] = place == 0 ? floorf((th - h) * 0.5f) : inset;
         u.rect[2] = w;
         u.rect[3] = h;
+        if (place == 2) {
+            memcpy(&u.rect[0], &pinset[i], 8);
+            memcpy(&u.rect[2], &pextent[i], 8);
+        }
         u.inv_target[0] = tw > 0.0f ? 1.0f / tw : 0.0f;
         u.inv_target[1] = th > 0.0f ? 1.0f / th : 0.0f;
         uint64_t ua = mtl4_pres_push(ubuf, uused, &u, sizeof(u), retain, unres);
         if (!ua) continue;
-        [renc setRenderPipelineState:panel_pipeline];
+        [renc setRenderPipelineState:place == 2 && mod_panel_pipeline ? mod_panel_pipeline : panel_pipeline];
         [at_v setAddress:ua atIndex:0];
         [at_f setTexture:t.gpuResourceID atIndex:0];
         [renc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];

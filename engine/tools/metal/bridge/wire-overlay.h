@@ -51,6 +51,19 @@ static id<MTLFunction> wire_overlay_fragment(int opacity, char *err, size_t errl
     return fns[opacity];
 }
 
+static void wire_overlay_target(MTLRenderPipelineColorAttachmentDescriptor *c, u64 color, u64 blend)
+{
+    c.pixelFormat = (MTLPixelFormat)color;
+    c.blendingEnabled = blend & 1;
+    c.sourceRGBBlendFactor = (MTLBlendFactor)(blend >> 1 & 31);
+    c.destinationRGBBlendFactor = (MTLBlendFactor)(blend >> 6 & 31);
+    c.rgbBlendOperation = (MTLBlendOperation)(blend >> 11 & 7);
+    c.sourceAlphaBlendFactor = (MTLBlendFactor)(blend >> 14 & 31);
+    c.destinationAlphaBlendFactor = (MTLBlendFactor)(blend >> 19 & 31);
+    c.alphaBlendOperation = (MTLBlendOperation)(blend >> 24 & 7);
+    c.writeMask = (MTLColorWriteMask)(blend >> 27 & 15);
+}
+
 // The overlay's render pipeline: `first` (a vertex program, or a mesh program when `mesh`) with the coverage
 // fragment program, the caller's two targets (coverage, wire depth) and blending, no depth. Built directly, never through binary archives or the Metal 4 compiler. `opacity`: the fragment
 // program that reads the title's opacity.
@@ -63,16 +76,7 @@ static id<MTLRenderPipelineState> wire_overlay_pipeline_of(id<MTLFunction> first
     NSError *e = nil;
     id<MTLRenderPipelineState> pipeline = nil;
     void (^target)(MTLRenderPipelineColorAttachmentDescriptor *, int) = ^(MTLRenderPipelineColorAttachmentDescriptor *c, int i) {
-        u64 blend = blends[i];
-        c.pixelFormat = (MTLPixelFormat)colors[i];
-        c.blendingEnabled = blend & 1;
-        c.sourceRGBBlendFactor = (MTLBlendFactor)(blend >> 1 & 31);
-        c.destinationRGBBlendFactor = (MTLBlendFactor)(blend >> 6 & 31);
-        c.rgbBlendOperation = (MTLBlendOperation)(blend >> 11 & 7);
-        c.sourceAlphaBlendFactor = (MTLBlendFactor)(blend >> 14 & 31);
-        c.destinationAlphaBlendFactor = (MTLBlendFactor)(blend >> 19 & 31);
-        c.alphaBlendOperation = (MTLBlendOperation)(blend >> 24 & 7);
-        c.writeMask = (MTLColorWriteMask)(blend >> 27 & 15);
+        wire_overlay_target(c, colors[i], blends[i]);
     };
     if (!mesh) {
         MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
@@ -101,11 +105,13 @@ static id<MTLRenderPipelineState> wire_overlay_pipeline_of(id<MTLFunction> first
     return pipeline;
 }
 
+// `opacity`: whether it reads the title's opacity.
 static id<MTLRenderPipelineState> wire_overlay_pipeline(id<MTLFunction> first, int mesh, u64 topology,
                                                         const u64 threads[3], const u64 colors[2], const u64 blends[2],
-                                                        char *err, size_t errlen)
+                                                        char *err, size_t errlen, int *opacity)
 {
     id<MTLRenderPipelineState> p = wire_overlay_pipeline_of(first, 1, mesh, topology, threads, colors, blends, err, errlen);
+    *opacity = p != nil;
     if (p) return p;
     fprintf(stderr, "winmac_metal: wire overlay without the title's opacity: %.200s\n", err);
     p = wire_overlay_pipeline_of(first, 0, mesh, topology, threads, colors, blends, err, errlen);

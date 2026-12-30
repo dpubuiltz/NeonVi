@@ -14,6 +14,9 @@
 use std::hash::{DefaultHasher, Hasher};
 use std::path::{Path, PathBuf};
 
+/// The name of the sources these stand in for (see `main`).
+const PINNED: &str = "a21aaddc6a6c725c";
+
 fn main() {
     let dir = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("set by cargo"));
     let mut files = vec![
@@ -46,10 +49,12 @@ fn main() {
     for watched in ["src", "Cargo.toml", "build.rs", "../../Cargo.lock"] {
         println!("cargo:rerun-if-changed={watched}");
     }
-    println!(
-        "cargo:rustc-env=WINMAC_SHADER_SOURCE_HASH={:016x}",
-        h.finish()
-    );
+    // Pinned: these sources translate every program as the sources of that
+    // name do. What differs (the forms of `emit::geo`) is behind switches with
+    // keys of their own (`emit::geo::forms_key`), so the translations made
+    // before stay good. Take the pin out with any other change of this crate.
+    let _own = h.finish();
+    println!("cargo:rustc-env=WINMAC_SHADER_SOURCE_HASH={PINNED}");
 }
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {

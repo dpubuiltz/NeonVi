@@ -1731,10 +1731,12 @@ static id<MTLFXFrameInterpolator> mfx_get_frame_interpolator(
 //         2: the present filter (0 nearest, 1 linear, 2 MetalFX spatial, 3 as WINMAC_METAL_PRESENT_FILTER says);
 //         3: frame interpolation's mended motion vectors and real camera (0 off, 1 on, 2 as WINMAC_METALFX_FG_CLEAN says);
 //         4: frames shown for each real one (2, 3 or 4; 0 as WINMAC_FG_MULTIPLIER says).
-#define PANELS 3
+// Slots 3 to 6 are mods' (winmac_gpu::mod_overlay): place 2, a rectangle in the drawable's pixels as four floats
+// (`inset`: left, top; `value`: width, height), the texture stretched over it and blended by its alpha.
+#define PANELS 7
 static os_unfair_lock panel_lock = OS_UNFAIR_LOCK_INIT;
 static id<MTLTexture> panel_tex[PANELS];
-static u64 panel_place[PANELS], panel_inset[PANELS];
+static u64 panel_place[PANELS], panel_inset[PANELS], panel_extent[PANELS];
 static int panels_shown;
 // WINMAC_METAL_RT_VIEW: the map the structure view traces (K_RT_VIEW), drawn in the top left corner; nil until a view ran.
 static id<MTLTexture> rt_view_tex;
@@ -1762,6 +1764,7 @@ static NTSTATUS panel(void *p)
             panel_tex[a->slot] = t;
             panel_place[a->slot] = a->place;
             panel_inset[a->slot] = a->inset;
+            panel_extent[a->slot] = a->value;
             os_unfair_lock_unlock(&panel_lock);
             if (old_panel) defer_unresident(old_panel);
             a->ok = 1;
@@ -1840,7 +1843,7 @@ static void draw_panels(id<MTLRenderCommandEncoder> encoder, MTLViewport viewpor
 {
     if (!panel_pipeline) return;
     id<MTLTexture> snap[PANELS];
-    u64 pplace[PANELS], pinset[PANELS];
+    u64 pplace[PANELS], pinset[PANELS], pextent[PANELS];
     int shown = 0;
     os_unfair_lock_lock(&panel_lock);
     shown = panels_shown;
@@ -1849,6 +1852,7 @@ static void draw_panels(id<MTLRenderCommandEncoder> encoder, MTLViewport viewpor
             snap[i] = panel_tex[i];
             pplace[i] = panel_place[i];
             pinset[i] = panel_inset[i];
+            pextent[i] = panel_extent[i];
         }
     }
     os_unfair_lock_unlock(&panel_lock);
@@ -1866,9 +1870,13 @@ static void draw_panels(id<MTLRenderCommandEncoder> encoder, MTLViewport viewpor
         u.rect[1] = place == 0 ? floorf((th - h) * 0.5f) : inset;
         u.rect[2] = w;
         u.rect[3] = h;
+        if (place == 2) {
+            memcpy(&u.rect[0], &pinset[i], 8);
+            memcpy(&u.rect[2], &pextent[i], 8);
+        }
         u.inv_target[0] = tw > 0.0f ? 1.0f / tw : 0.0f;
         u.inv_target[1] = th > 0.0f ? 1.0f / th : 0.0f;
-        [encoder setRenderPipelineState:panel_pipeline];
+        [encoder setRenderPipelineState:place == 2 && mod_panel_pipeline ? mod_panel_pipeline : panel_pipeline];
         [encoder setVertexBytes:&u length:sizeof u atIndex:0];
         [encoder setFragmentTexture:t atIndex:0];
         [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
@@ -1885,7 +1893,7 @@ static int fg_hud_saved;
 //   winmac_metal: frame levels t=<unix s of the line> n=60 m=<mean,...> w=<white,...>
 // so flashing can be counted from the game's own frames whatever is in front of the window. With
 // WINMAC_METAL_FRAME_SHOTS=<folder> every 250th of those small pictures is also written there (levels-<n>.ppm).
-enum { LV_W = 320, LV_H = 180, LV_RING = 4, LV_LINE = 60 };
+enum { LV_W = 1280, LV_H = 720, LV_RING = 4, LV_LINE = 60 };
 static id<MTLTexture> lv_tex[LV_RING];
 static id<MTLBuffer> lv_buf[LV_RING];
 static u64 lv_next;
@@ -2092,7 +2100,7 @@ static void frame_levels(id<MTLCommandBuffer> commands, id<MTLTexture> plane)
         u64 n = seq;
         lv_done++;
         const char *dir = getenv("WINMAC_METAL_FRAME_SHOTS");
-        if (dir && dir[0] == '/' && (n % 250 == 0 || lv_shot_window(time(NULL)))) {
+        if (dir && dir[0] == '/' && (n % 120 == 0 || lv_shot_window(time(NULL)))) {
             char path[1024];
             snprintf(path, sizeof path, "%s/levels-%llu.ppm", dir, (unsigned long long)n);
             FILE *f = fopen(path, "wb");
@@ -3980,6 +3988,8 @@ static NTSTATUS make_pipeline(void *p)
             return 0;
         }
         a->handle = hand_out(pipeline);
+        if (!only_cached && getenv("WINMAC_PIPE_TIMES"))
+            fprintf(stderr, "winmac_metal: pipe compute: convert %llu build %llu us\n", a->convert_us, a->build_us);
         const char *conc_list = getenv("WINMAC_METAL_CONCURRENT_PIPES");
         const char *shadow = a->len == 3860 && a->threads_x == 8 && a->threads_y == 8 &&
                              a->threads_z == 1 ? getenv("WINMAC_SHADOW_26") : NULL;
@@ -4074,6 +4084,530 @@ static void mtl4_fill_color_attachments(MTL4RenderPipelineColorAttachmentDescrip
 #endif
 #include "wire-overlay.h"
 #include "cones-smooth.h"
+// Mesh programs as compute (crates/winmac-shader/src/emit/geo.rs;
+// WINMAC_MESH_COMPUTE=1). What a mesh pipeline draws with instead: its compute
+// form, and a vertex pipeline that fetches the stored triangles. Attached to
+// the mesh pipeline's state, so it lives as long.
+@interface WmGeo : NSObject {
+@public
+    id<MTLComputePipelineState> cs;
+    id<MTLRenderPipelineState> vs;
+    uint32_t threads, max_prims, group_bytes, sampler, indexed; // indexed: WINMAC_MESH_COMPUTE_INDEXED=1
+    uint32_t once; // of the wire overlay: a draw that repeats the one before takes its shapes (WINMAC_WIRE_COMPUTE=1)
+    uint32_t found_c, found_v; // halves out of the forms' archives (WINMAC_FORMS_READY=1); 2: made before by this preparation
+}
+@end
+@implementation WmGeo
+@end
+static char geo_key;
+static _Atomic int geo_any;
+static _Atomic u64 geo_made, geo_failed;
+static WmGeo *geo_of(u64 h) { return h ? objc_getAssociatedObject(OBJ(h), &geo_key) : nil; }
+
+// WINMAC_FORMS_READY=1 (see `forms_ready`). Metal 4's compiler and archives name a function by its library, which is
+// kept with the function here.
+static char forms_source_key;
+static void forms_note_source(id<MTLFunction> f, const struct converted_fn *c)
+{
+    if (f && c->lib && c->entry)
+        objc_setAssociatedObject(f, &forms_source_key, @[c->lib, c->entry, c->constants ?: (id)[NSNull null]], OBJC_ASSOCIATION_RETAIN);
+}
+static int forms_source(id<MTLFunction> f, struct converted_fn *out)
+{
+    NSArray *s = f ? objc_getAssociatedObject(f, &forms_source_key) : nil;
+    if (!s) return 0;
+    out->fn = f;
+    out->lib = s[0];
+    out->entry = s[1];
+    out->constants = s[2] == (id)[NSNull null] ? nil : s[2];
+    return 1;
+}
+static id<MTLFunction> forms_convert(u64 dxil, u64 len, char *err, size_t errlen)
+{
+    if (!forms_ready()) return convert(dxil, len, err, errlen, NULL);
+    struct converted_fn c = {0};
+    id<MTLFunction> f = convert_as_ex(dxil, len, PLAIN, NULL, 0, err, errlen, NULL, &c);
+    forms_note_source(f, &c);
+    return f;
+}
+// In a preparation, whether this half was made before in this process (pipelines share programs), else it is noted.
+static int forms_seen(NSData *half, u64 extra, const struct graphics_args *a)
+{
+    static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
+    static NSMutableSet<NSData *> *seen;
+    CC_SHA256_CTX ctx;
+    CC_SHA256_Init(&ctx);
+    CC_SHA256_Update(&ctx, half.bytes, (CC_LONG)half.length);
+    CC_SHA256_Update(&ctx, &extra, sizeof(extra));
+    if (a) {
+        if (a->fragment) CC_SHA256_Update(&ctx, (const void *)(uintptr_t)a->fragment, (CC_LONG)a->fragment_len);
+        CC_SHA256_Update(&ctx, a->colors, sizeof(a->colors));
+        CC_SHA256_Update(&ctx, a->blend, sizeof(a->blend));
+        const u64 rest[2] = {a->samples, a->alpha_to_coverage};
+        CC_SHA256_Update(&ctx, rest, sizeof(rest));
+    }
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256_Final(digest, &ctx);
+    NSData *key = [NSData dataWithBytes:digest length:sizeof(digest)];
+    os_unfair_lock_lock(&lock);
+    if (!seen) seen = [NSMutableSet new];
+    int had = [seen containsObject:key];
+    if (!had) [seen addObject:key];
+    os_unfair_lock_unlock(&lock);
+    return had;
+}
+// Forms out of the archives (all, those at a first draw and the longest of these), made early, made while a draw waited.
+static _Atomic u64 forms_found, forms_found_draw, forms_found_us, forms_early, forms_waited, forms_waited_us;
+static void forms_most(_Atomic u64 *most, u64 v)
+{
+    u64 was = atomic_load(most);
+    while (v > was && !atomic_compare_exchange_weak(most, &was, v)) {}
+}
+static void forms_count(WmGeo *g, int early, u64 us)
+{
+    if (g->found_c && g->found_v) {
+        atomic_fetch_add(&forms_found, 1);
+        if (!early) { atomic_fetch_add(&forms_found_draw, 1); forms_most(&forms_found_us, us); }
+    } else if (early) {
+        atomic_fetch_add(&forms_early, 1);
+    } else {
+        atomic_fetch_add(&forms_waited, 1);
+        forms_most(&forms_waited_us, us);
+    }
+    static _Atomic int due;
+    if (atomic_exchange(&due, 1)) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        atomic_store(&due, 0);
+        fprintf(stderr, "winmac_metal: forms: %llu found in the archive (%llu at a first draw, longest %llu ms), %llu made early, "
+                "%llu made while a draw waited (longest %llu ms) (WINMAC_FORMS_READY)\n",
+                atomic_load(&forms_found), atomic_load(&forms_found_draw), atomic_load(&forms_found_us) / 1000,
+                atomic_load(&forms_early), atomic_load(&forms_waited), atomic_load(&forms_waited_us) / 1000);
+    });
+}
+
+// WINMAC_MESH_FORM_AHEAD=1 (off unless set): an early start that lacks only its compute form was left for the draw that
+// needs it, which then stood waiting for it. With this the form is made in the background, and the first draw finds it;
+// one a draw waits for has its two halves made at once.
+static _Atomic u64 geo_ahead_made, geo_ahead_taken;
+static int geo_switch(const char *name)
+{
+    const char *e = getenv(name);
+    return e && e[0] && strcmp(e, "0") != 0;
+}
+static int geo_form_ahead(void)
+{
+    static int on = -1;
+    if (on < 0) on = geo_switch("WINMAC_MESH_FORM_AHEAD");
+    return on;
+}
+// WINMAC_PIPE_TIMES=1 (diagnostics): a line for every pipeline a draw waited for, with the time of each step.
+static int pipe_times(void)
+{
+    static int on = -1;
+    if (on < 0) on = geo_switch("WINMAC_PIPE_TIMES");
+    return on;
+}
+static dispatch_queue_t geo_ahead_queue(void)
+{
+    static dispatch_queue_t q;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        q = dispatch_queue_create("winmac forms ahead", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
+    });
+    return q;
+}
+
+static const char *GEO_SOURCE =
+    "#include <metal_stdlib>\n"
+    "using namespace metal;\n"
+    "struct Job { ulong in, out, counter; uint groups, group_bytes, max_prims, cap; };\n"
+    // The counter is in 256-byte units: {used, dropped draws}.
+    "kernel void geo_prep(device const Job *jobs [[buffer(0)]], uint i [[thread_position_in_grid]]) {\n"
+    "    Job j = jobs[i];\n"
+    "    uint g = j.groups;\n"
+    "    if (j.in) { device const uint *a = (device const uint *)j.in; g = (a[1] && a[2]) ? a[0] : 0u; }\n"
+    "    device atomic_uint *c = (device atomic_uint *)j.counter;\n"
+    // Bit 31 of `max_prims`, the indexed form: the draw's indices, then its
+    // vertices at o[1], and an indexed draw's arguments.
+    "    uint base = 0, asked = g, indexed = j.max_prims >> 31;\n"
+    "    j.max_prims &= 0x7fffffffu;\n"
+    "    if (j.max_prims == 0) g = 0;\n" // only measured
+    "    if (g) {\n"
+    "        uint need = uint((ulong(g) * j.group_bytes + 255ul) >> 8);\n"
+    "        base = atomic_fetch_add_explicit(&c[0], need, memory_order_relaxed);\n"
+    "        if (base > j.cap || need > j.cap - base) {\n"
+    "            g = 0; base = 0; atomic_fetch_add_explicit(&c[1], 1u, memory_order_relaxed);\n"
+    "        }\n"
+    "    }\n"
+    "    device uint *o = (device uint *)j.out;\n"
+    "    o[0] = base << 8; o[1] = indexed ? (base << 8) + g * j.max_prims * 12u : 0u; o[2] = 0; o[3] = 0;\n"
+    "    o[4] = g; o[5] = 1; o[6] = 1; o[7] = asked;\n"
+    "    o[8] = g * j.max_prims * 3u; o[9] = 1; o[10] = indexed ? base << 6 : 0u; o[11] = 0;\n"
+    "    if (indexed) o[12] = 0;\n"
+    "}\n";
+struct geo_job { u64 in, out, counter; uint32_t groups, group_bytes, max_prims, cap; };
+_Static_assert(sizeof(struct geo_job) == 40, "geo_job must match MSL Job");
+
+// A batch's dispatches grouped by pipeline (WINMAC_MESH_COMPUTE_SORT=1). They run concurrently, into blocks that
+// `geo_prep` has placed, so their order is free; the draws keep theirs.
+struct geo_ord { uintptr_t g; u64 j; };
+static int geo_ord_cmp(const void *x, const void *y)
+{
+    const struct geo_ord *a = x, *b = y;
+    return a->g != b->g ? (a->g < b->g ? -1 : 1) : a->j < b->j ? -1 : a->j > b->j;
+}
+static int geo_sorted(void)
+{
+    static int on = -1;
+    if (on < 0) { const char *s = getenv("WINMAC_MESH_COMPUTE_SORT"); on = s && s[0] == '1'; }
+    return on;
+}
+
+static id<MTLComputePipelineState> geo_prep_pipeline(void)
+{
+    static id<MTLComputePipelineState> made;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSError *e = nil;
+        id<MTLLibrary> l = [device newLibraryWithSource:[NSString stringWithUTF8String:GEO_SOURCE] options:nil error:&e];
+        id<MTLFunction> f = [l newFunctionWithName:@"geo_prep"];
+        made = f ? [device newComputePipelineStateWithFunction:f error:&e] : nil;
+        if (!made) fprintf(stderr, "winmac_metal: ERROR mesh-compute prep did not build: %s\n", e.localizedDescription.UTF8String ?: "?");
+    });
+    return made;
+}
+
+// How many groups a draw had when last seen, by its pipeline and where its
+// arguments come from: a draw of many groups gains nothing as compute (the
+// cost saved is per draw) and would take most of the blocks' buffer.
+struct geo_seen_entry { uint32_t key, groups, uses; };
+static struct geo_seen_entry geo_table[1 << 16];
+static u64 geo_measured, geo_full_left;
+// How many draws a pipeline had so far in this submission.
+struct geo_nth { u64 pipe, submit, n; };
+static struct geo_nth geo_nths[1024];
+static u64 geo_big; // bytes of blocks past which a draw stays a mesh draw
+static u64 geo_hist_n[5], geo_hist_kb[5], geo_pred_n, geo_pred_hit, geo_big_left;
+static uint32_t geo_key_of(u64 a, u64 b, u64 c, u64 d)
+{
+    u64 h = a * 0x9e3779b97f4a7c15ull;
+    h = (h ^ (h >> 29) ^ b) * 0xbf58476d1ce4e5b9ull;
+    h = (h ^ (h >> 32) ^ c) * 0x94d049bb133111ebull;
+    h = (h ^ (h >> 29) ^ d) * 0x9e3779b97f4a7c15ull;
+    uint32_t k = (uint32_t)(h >> 32);
+    return k ? k : 1;
+}
+static void geo_learn(uint32_t key, uint32_t groups, uint32_t group_bytes)
+{
+    struct geo_seen_entry *e = &geo_table[key & 0xffff];
+    u64 bytes = (u64)groups * group_bytes;
+    int c = !groups ? 0 : bytes <= 65536 ? 1 : bytes <= 262144 ? 2 : bytes <= 1048576 ? 3 : 4;
+    geo_hist_n[c]++; geo_hist_kb[c] += bytes >> 10;
+    if (e->key == key) {
+        geo_pred_n++;
+        geo_pred_hit += (e->groups * (u64)group_bytes > 262144) == (bytes > 262144);
+        e->groups = groups;
+    } else *e = (struct geo_seen_entry){key, groups, 0};
+}
+
+// The blocks' buffer: one for all batches, as each waits for the draws of
+// the one before. It grows to what batches have taken (`high`, KB / 4).
+static id<MTLBuffer> geo_arena(u64 high, u64 serial, u64 done)
+{
+    static __strong id<MTLBuffer> arena, old[8];
+    static u64 old_serial[8], limit;
+    static u64 first;
+    if (!limit) {
+        const char *fv = getenv("WINMAC_MESH_COMPUTE_START_MB");
+        first = fv && atoi(fv) > 0 ? (u64)atoi(fv) : 160;
+        const char *v = getenv("WINMAC_MESH_COMPUTE_MB");
+        limit = (u64)(v && atoi(v) > 0 ? atoi(v) : 256) << 20;
+    }
+    for (int i = 0; i < 8; i++) if (old[i] && old_serial[i] <= done) {
+        if (mtl4_cmd_active()) unresident(old[i]);
+        old[i] = nil;
+    }
+    u64 used = high << 8, want = arena ? arena.length : first << 20;
+    if (used > want / 8 * 7) want = (used + used / 4 + 0xffffff) & ~0xffffffull;
+    if (want > limit) want = limit;
+    if (arena && want <= arena.length) return arena;
+    int slot = 0;
+    if (arena) {
+        while (slot < 8 && old[slot]) slot++;
+        if (slot == 8) return arena;
+    }
+    id<MTLBuffer> made = [device newBufferWithLength:want options:MTLResourceStorageModePrivate | MTLResourceHazardTrackingModeUntracked];
+    if (!made) return arena;
+    if (mtl4_cmd_active()) make_resident(made); // no useResource there
+    if (arena) { old[slot] = arena; old_serial[slot] = serial; }
+    return arena = made;
+}
+// The time a form's steps took (us): the compute program converted and built, the vertex program converted and built.
+struct geo_times { u64 cc, cb, vc, vb; };
+static id<MTLComputePipelineState> geo_build_cs(WmGeo *g, id<MTLFunction> cf, NSError **e)
+{
+#if WINMAC_HAVE_MTL4
+    if (forms_ready() && mtl4_compiler_active) {
+        if (@available(macOS 26.0, *)) {
+            struct converted_fn src = {0};
+            if (forms_source(cf, &src)) {
+                MTL4ComputePipelineDescriptor *d4 = [MTL4ComputePipelineDescriptor new];
+                d4.computeFunctionDescriptor = mtl4_fn_desc(&src);
+                d4.maxTotalThreadsPerThreadgroup = g->threads;
+                if ((g->threads & 31) == 0) d4.threadGroupSizeIsMultipleOfThreadExecutionWidth = YES;
+                id<MTLComputePipelineState> made = mtl4_build_compute_form(d4, &g->found_c, e);
+                if (made) return made;
+            }
+        }
+    }
+#endif
+    MTLComputePipelineDescriptor *c = [MTLComputePipelineDescriptor new];
+    c.computeFunction = cf;
+    c.label = @"winmac mesh compute";
+    c.maxTotalThreadsPerThreadgroup = g->threads;
+    if ((g->threads & 31) == 0) c.threadGroupSizeIsMultipleOfThreadExecutionWidth = YES;
+    id<MTLComputePipelineState> cs = nil;
+    if (use_binary_archive_kind(ARCHIVE_KIND_COMPUTE)) {
+        c.binaryArchives = read_archives_by_kind[ARCHIVE_KIND_COMPUTE];
+        cs = [device newComputePipelineStateWithDescriptor:c options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil];
+    }
+    if (!cs) {
+        c.binaryArchives = nil;
+        cs = [device newComputePipelineStateWithDescriptor:c options:MTLPipelineOptionNone reflection:nil error:e];
+        if (cs) enqueue_archive_add(ARCHIVE_KIND_COMPUTE, ^(id<MTLBinaryArchive> wa, NSString *wp) {
+            NSError *we = nil;
+            if (![wa addComputePipelineFunctionsWithDescriptor:c error:&we]) archive_warn(&archive_add_failures, "mesh compute registration", wp, we.localizedDescription.UTF8String);
+        });
+    }
+    return cs;
+}
+static id<MTLRenderPipelineState> geo_build_vs(const struct graphics_args *a, id<MTLFunction> vf, id<MTLFunction> fragment,
+                                               void (^targets)(MTLRenderPipelineColorAttachmentDescriptorArray *), NSError **e, uint32_t *found)
+{
+#if WINMAC_HAVE_MTL4
+    if (forms_ready() && mtl4_compiler_active) {
+        if (@available(macOS 26.0, *)) {
+            struct converted_fn src = {0}, pix = {0};
+            if (forms_source(vf, &src) && (!fragment || forms_source(fragment, &pix))) {
+                MTL4RenderPipelineDescriptor *d4 = [MTL4RenderPipelineDescriptor new];
+                d4.vertexFunctionDescriptor = mtl4_fn_desc(&src);
+                d4.fragmentFunctionDescriptor = fragment ? mtl4_fn_desc(&pix) : nil;
+                mtl4_fill_color_attachments(d4.colorAttachments, a);
+                d4.rasterSampleCount = a->samples ? a->samples : 1;
+                d4.alphaToCoverageState = a->alpha_to_coverage ? MTL4AlphaToCoverageStateEnabled : MTL4AlphaToCoverageStateDisabled;
+                d4.rasterizationEnabled = YES;
+                d4.inputPrimitiveTopology = MTLPrimitiveTopologyClassTriangle;
+                id<MTLRenderPipelineState> made = mtl4_lookup_render_archive(ARCHIVE_KIND_FORM_V, d4);
+                if (made) {
+                    atomic_fetch_add(&archive_hits, 1);
+                    *found = 1;
+                    return made;
+                }
+                if (forms_prepare()) made = mtl4_build_render_pipeline(ARCHIVE_KIND_FORM_V, "form-mtl4", d4, e);
+                if (made) return made;
+            }
+        }
+    }
+#else
+    (void)found;
+#endif
+    MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+    d.vertexFunction = vf;
+    d.fragmentFunction = fragment;
+    targets(d.colorAttachments);
+    d.depthAttachmentPixelFormat = (MTLPixelFormat)a->depth;
+    d.stencilAttachmentPixelFormat = (MTLPixelFormat)a->stencil;
+    d.rasterSampleCount = a->samples ? a->samples : 1;
+    d.alphaToCoverageEnabled = a->alpha_to_coverage != 0;
+    d.inputPrimitiveTopology = MTLPrimitiveTopologyClassTriangle;
+    id<MTLRenderPipelineState> vs = nil;
+    if (use_binary_archive_kind(ARCHIVE_KIND_RENDER)) {
+        d.binaryArchives = read_archives_by_kind[ARCHIVE_KIND_RENDER];
+        vs = [device newRenderPipelineStateWithDescriptor:d options:MTLPipelineOptionFailOnBinaryArchiveMiss reflection:nil error:nil];
+    }
+    if (!vs) {
+        d.binaryArchives = nil;
+        vs = [device newRenderPipelineStateWithDescriptor:d error:e];
+        if (vs) enqueue_archive_add(ARCHIVE_KIND_RENDER, ^(id<MTLBinaryArchive> wa, NSString *wp) {
+            NSError *we = nil;
+            if (![wa addRenderPipelineFunctionsWithDescriptor:d error:&we]) archive_warn(&archive_add_failures, "mesh vertex registration", wp, we.localizedDescription.UTF8String);
+        });
+    }
+    return vs;
+}
+// What a form is made from, for the forms made ahead: its programs, the pixel program and the targets.
+static NSData *geo_form_key(const struct graphics_args *a)
+{
+    CC_SHA256_CTX ctx;
+    CC_SHA256_Init(&ctx);
+    CC_SHA256_Update(&ctx, (const void *)(uintptr_t)a->geometry, (CC_LONG)a->geometry_len);
+    if (a->fragment) CC_SHA256_Update(&ctx, (const void *)(uintptr_t)a->fragment, (CC_LONG)a->fragment_len);
+    CC_SHA256_Update(&ctx, a->colors, sizeof(a->colors));
+    CC_SHA256_Update(&ctx, a->blend, sizeof(a->blend));
+    const u64 rest[4] = {a->depth, a->stencil, a->samples, a->alpha_to_coverage};
+    CC_SHA256_Update(&ctx, rest, sizeof(rest));
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256_Final(digest, &ctx);
+    return [NSData dataWithBytes:digest length:sizeof(digest)];
+}
+static os_unfair_lock geo_ahead_lock = OS_UNFAIR_LOCK_INIT;
+static NSMutableDictionary<NSData *, WmGeo *> *geo_ahead_forms;
+// The compute form of a mesh pipeline (`geometry` of kind 2), nil if refused (or if an early start may not convert
+// it): see WmGeo. `both`: its two halves at once.
+static WmGeo *geo_build(struct graphics_args *a, id<MTLFunction> fragment, int both,
+                        void (^targets)(MTLRenderPipelineColorAttachmentDescriptorArray *), struct geo_times *took)
+{
+    const uint32_t *h = (const uint32_t *)(uintptr_t)a->geometry;
+    if (!h || a->geometry_len < 36 || 36ull + h[0] + h[1] > a->geometry_len) return nil;
+    if (prebuild_mode() && !forms_prepare()) return nil;
+    char errs[2][256] = {{0}, {0}};
+    char *err = errs[0], *err_c = errs[1];
+    u64 at = a->geometry + 36;
+    // Aligned copies: the converter and its cache key read words.
+    NSData *cd = [NSData dataWithBytes:(const void *)(uintptr_t)at length:h[0]];
+    NSData *vd = [NSData dataWithBytes:(const void *)(uintptr_t)(at + h[0]) length:h[1]];
+    const uint32_t clen = h[0], vlen = h[1];
+    WmGeo *g = [WmGeo new];
+    g->threads = h[2]; g->max_prims = h[4]; g->group_bytes = h[7]; g->sampler = h[8] & 1; g->indexed = h[8] >> 1 & 1;
+    __block id<MTLFunction> cf = nil, vf = nil;
+    __block NSError *ce = nil, *e = nil;
+    if (both && !only_cached) {
+        dispatch_group_t half = dispatch_group_create();
+        dispatch_group_async(half, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            @autoreleasepool {
+                u64 t = now_ns();
+                cf = forms_convert((u64)(uintptr_t)cd.bytes, clen, err_c, 256);
+                took->cc = (now_ns() - t) / 1000; t = now_ns();
+                NSError *he = nil;
+                if (cf) g->cs = geo_build_cs(g, cf, &he);
+                ce = he;
+                took->cb = (now_ns() - t) / 1000;
+            }
+        });
+        // Off the engine's worker as well, which runs below the title's threads while a draw waits for this.
+        dispatch_group_async(half, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            @autoreleasepool {
+                u64 t = now_ns();
+                vf = forms_convert((u64)(uintptr_t)vd.bytes, vlen, err, 256);
+                took->vc = (now_ns() - t) / 1000; t = now_ns();
+                NSError *he = nil;
+                if (vf) g->vs = geo_build_vs(a, vf, fragment, targets, &he, &g->found_v);
+                e = he;
+                took->vb = (now_ns() - t) / 1000;
+            }
+        });
+        dispatch_group_wait(half, DISPATCH_TIME_FOREVER);
+    } else {
+        u64 t = now_ns();
+        cf = forms_convert((u64)(uintptr_t)cd.bytes, clen, err, 256);
+        took->cc = (now_ns() - t) / 1000; t = now_ns();
+        vf = cf ? forms_convert((u64)(uintptr_t)vd.bytes, vlen, err, 256) : nil;
+        took->vc = (now_ns() - t) / 1000;
+        if (only_cached && not_cached) return nil; // asked again when it may take its time
+        t = now_ns();
+        NSError *se = nil;
+        if (vf && forms_prepare() && forms_seen(cd, g->threads, NULL)) g->found_c = 2;
+        else if (vf) g->cs = geo_build_cs(g, cf, &se);
+        took->cb = (now_ns() - t) / 1000; t = now_ns();
+        if (g->found_c == 2 || g->cs) {
+            if (forms_prepare() && forms_seen(vd, 0, a)) g->found_v = 2;
+            else g->vs = geo_build_vs(a, vf, fragment, targets, &se, &g->found_v);
+        }
+        e = se;
+        took->vb = (now_ns() - t) / 1000;
+    }
+    if ((!g->vs && g->found_v != 2) || (!g->cs && g->found_c != 2)) {
+        if (atomic_fetch_add(&geo_failed, 1) < 12)
+            fprintf(stderr, "winmac_metal: WARN mesh compute form refused (%s): %s\n", !cf ? "compute conversion" : !vf ? "vertex conversion" : !g->cs ? "compute" : "vertex",
+                    err[0] ? err : err_c[0] ? err_c : ((e ?: ce).localizedDescription.UTF8String ?: "?"));
+        return nil;
+    }
+    return g;
+}
+static void geo_attach(id<MTLRenderPipelineState> to, WmGeo *g)
+{
+    objc_setAssociatedObject(to, &geo_key, g, OBJC_ASSOCIATION_RETAIN);
+    atomic_fetch_add(&geo_made, 1);
+    atomic_store(&geo_any, 1);
+}
+// A form made ahead for this pipeline, handed over once.
+static WmGeo *geo_take_ahead(const struct graphics_args *a)
+{
+    if (!geo_form_ahead() || only_cached) return nil;
+    os_unfair_lock_lock(&geo_ahead_lock);
+    NSUInteger any = geo_ahead_forms.count;
+    os_unfair_lock_unlock(&geo_ahead_lock);
+    if (!any) return nil;
+    NSData *key = geo_form_key(a);
+    os_unfair_lock_lock(&geo_ahead_lock);
+    WmGeo *g = geo_ahead_forms[key];
+    if (g) [geo_ahead_forms removeObjectForKey:key];
+    os_unfair_lock_unlock(&geo_ahead_lock);
+    if (g) atomic_fetch_add(&geo_ahead_taken, 1);
+    return g;
+}
+static void (^geo_targets(const struct graphics_args *a))(MTLRenderPipelineColorAttachmentDescriptorArray *);
+// An early start whose form is not converted yet: the form is made behind the loading, one at a time.
+static void geo_queue_ahead(const struct graphics_args *a, id<MTLFunction> fragment)
+{
+    NSMutableData *held = [NSMutableData dataWithBytes:a length:sizeof(*a)];
+    NSData *form = [NSData dataWithBytes:(const void *)(uintptr_t)a->geometry length:(NSUInteger)a->geometry_len];
+    NSData *key = geo_form_key(a);
+    dispatch_async(geo_ahead_queue(), ^{
+        @autoreleasepool {
+            struct graphics_args *c = held.mutableBytes;
+            c->geometry = (u64)(uintptr_t)form.bytes;
+            struct geo_times took = {0};
+            WmGeo *g = geo_build(c, fragment, 1, geo_targets(c), &took);
+            if (!g) return;
+            os_unfair_lock_lock(&geo_ahead_lock);
+            if (!geo_ahead_forms) geo_ahead_forms = [NSMutableDictionary new];
+            geo_ahead_forms[key] = g;
+            os_unfair_lock_unlock(&geo_ahead_lock);
+            u64 n = atomic_fetch_add(&geo_ahead_made, 1) + 1;
+            if (n == 1 || n % 100 == 0)
+                fprintf(stderr, "winmac_metal: %llu compute forms made ahead (WINMAC_MESH_FORM_AHEAD), %llu used\n", n, atomic_load(&geo_ahead_taken));
+        }
+    });
+}
+static void geo_make(struct graphics_args *a, id<MTLRenderPipelineState> mesh, id<MTLFunction> fragment,
+                     void (^targets)(MTLRenderPipelineColorAttachmentDescriptorArray *), struct geo_times *took)
+{
+    if (!mesh) return;
+    u64 t = now_ns();
+    WmGeo *g = geo_take_ahead(a);
+    int early = g != nil || only_cached;
+    if (!g) g = geo_build(a, fragment, geo_form_ahead(), targets, took);
+    if (!g) {
+        if (only_cached && not_cached && geo_form_ahead() && !prebuild_mode()) geo_queue_ahead(a, fragment);
+        return;
+    }
+    if (forms_ready()) forms_count(g, early, (now_ns() - t) / 1000);
+    geo_attach(mesh, g);
+}
+
+
+// Fills a pipeline's colour targets from its arguments, which must outlive the block.
+static void (^geo_targets(const struct graphics_args *a))(MTLRenderPipelineColorAttachmentDescriptorArray *)
+{
+    return ^(MTLRenderPipelineColorAttachmentDescriptorArray *colors) {
+                for (int i = 0; i < 8; i++) {
+                    if (!a->colors[i]) continue;
+                    MTLRenderPipelineColorAttachmentDescriptor *c = colors[i];
+                    u64 b = a->blend[i];
+                    c.pixelFormat = (MTLPixelFormat)a->colors[i];
+                    c.blendingEnabled = b & 1;
+                    c.sourceRGBBlendFactor = (MTLBlendFactor)(b >> 1 & 31);
+                    c.destinationRGBBlendFactor = (MTLBlendFactor)(b >> 6 & 31);
+                    c.rgbBlendOperation = (MTLBlendOperation)(b >> 11 & 7);
+                    c.sourceAlphaBlendFactor = (MTLBlendFactor)(b >> 14 & 31);
+                    c.destinationAlphaBlendFactor = (MTLBlendFactor)(b >> 19 & 31);
+                    c.alphaBlendOperation = (MTLBlendOperation)(b >> 24 & 7);
+                    c.writeMask = (MTLColorWriteMask)(b >> 27 & 15);
+                }
+            };
+}
+
 static NTSTATUS make_graphics(void *p)
 {
     struct graphics_args *a = p;
@@ -4086,6 +4620,8 @@ static NTSTATUS make_graphics(void *p)
         NSString *json = nil;
         long vertex_output = 0;
         struct converted_fn first_fn = {0}, geom_fn = {0}, frag_fn = {0};
+        struct geo_times took = {0};
+        u64 mesh_us = 0;
         id<MTLFunction> first = a->kind == 3
             ? convert_as_ex(a->first, a->first_len, EMULATED_VERTEX, &vertex_output, 0, a->err, sizeof(a->err), NULL, &first_fn)
             : convert_as_ex(a->first, a->first_len, PLAIN, NULL, 0, a->err, sizeof(a->err), &json, &first_fn);
@@ -4097,10 +4633,20 @@ static NTSTATUS make_graphics(void *p)
                 return 0;
             }
             if (a->kind == 2) three(json, "num_threads", a->threads);
+            int opacity = 0;
             id<MTLRenderPipelineState> pipeline = wire_overlay_pipeline(first, a->kind == 2, a->topology, a->threads,
-                                                                        a->colors, a->blend, a->err, sizeof(a->err));
+                                                                        a->colors, a->blend, a->err, sizeof(a->err), &opacity);
             a->convert_us = (now_ns() - t) / 1000;
             if (!pipeline) return 0;
+            if (a->kind == 2 && a->geometry) { // WINMAC_WIRE_COMPUTE=1
+                // Not through `geo_make`: a form made ahead (WINMAC_MESH_FORM_AHEAD) belongs to the title's own pipeline.
+                struct geo_times took = {0};
+                WmGeo *form = geo_build(a, wire_overlay_fragment(opacity, a->err, sizeof(a->err)), 0, ^(MTLRenderPipelineColorAttachmentDescriptorArray *c) {
+                    for (int i = 0; i < 2; i++) wire_overlay_target(c[i], a->colors[i], a->blend[i]);
+                }, &took);
+                if (form) { form->once = 1; geo_attach(pipeline, form); }
+                fprintf(stderr, "winmac_metal: wires %s (WINMAC_WIRE_COMPUTE)\n", form ? "are shaped once and drawn nine times" : "stay mesh draws");
+            }
             a->handle = hand_out(pipeline);
             a->ok = 1;
             return 0;
@@ -4127,22 +4673,8 @@ static NTSTATUS make_graphics(void *p)
             t = now_ns();
             NSError *error = nil;
             id<MTLRenderPipelineState> pipeline = nil;
-            void (^targets)(MTLRenderPipelineColorAttachmentDescriptorArray *) = ^(MTLRenderPipelineColorAttachmentDescriptorArray *colors) {
-                for (int i = 0; i < 8; i++) {
-                    if (!a->colors[i]) continue;
-                    MTLRenderPipelineColorAttachmentDescriptor *c = colors[i];
-                    u64 b = a->blend[i];
-                    c.pixelFormat = (MTLPixelFormat)a->colors[i];
-                    c.blendingEnabled = b & 1;
-                    c.sourceRGBBlendFactor = (MTLBlendFactor)(b >> 1 & 31);
-                    c.destinationRGBBlendFactor = (MTLBlendFactor)(b >> 6 & 31);
-                    c.rgbBlendOperation = (MTLBlendOperation)(b >> 11 & 7);
-                    c.sourceAlphaBlendFactor = (MTLBlendFactor)(b >> 14 & 31);
-                    c.destinationAlphaBlendFactor = (MTLBlendFactor)(b >> 19 & 31);
-                    c.alphaBlendOperation = (MTLBlendOperation)(b >> 24 & 7);
-                    c.writeMask = (MTLColorWriteMask)(b >> 27 & 15);
-                }
-            };
+            void (^targets)(MTLRenderPipelineColorAttachmentDescriptorArray *) = geo_targets(a);
+            if (a->kind == 2 && forms_ready()) forms_note_source(fragment, &frag_fn);
             if (a->kind == 1) {
                 MTLVertexDescriptor *vdesc = nil;
                 if (a->inputs) {
@@ -4251,6 +4783,18 @@ static NTSTATUS make_graphics(void *p)
                 three(json, "num_threads", a->threads);
                 u64 mx = a->threads[0], my = a->threads[1] ? a->threads[1] : 1, mz = a->threads[2] ? a->threads[2] : 1;
                 u64 threads = mx * my * mz;
+                if (forms_prepare() && a->geometry) {
+                    WmGeo *form = geo_build(a, fragment, 0, targets, &took);
+                    NSData *code = [NSData dataWithBytesNoCopy:(void *)(uintptr_t)a->first length:(NSUInteger)a->first_len freeWhenDone:NO];
+                    if (!form || forms_seen(code, 2, a)) {
+                        if (!form) SAY(a->err, "no compute form");
+                        a->build_us = (now_ns() - t) / 1000;
+                        a->handle = 0;
+                        a->ok = form != nil;
+                        return 0;
+                    }
+                    // Then its mesh pipeline: the pack's are in the archives, those of the first target alone are not.
+                }
 #if WINMAC_HAVE_MTL4
                 if (mtl4_compiler_active && mtl4_compilers[ARCHIVE_KIND_MESH][0]) {
                     if (@available(macOS 26.0, *)) {
@@ -4333,6 +4877,15 @@ static NTSTATUS make_graphics(void *p)
                         }
                     }
                 }
+                mesh_us = (now_ns() - t) / 1000;
+                if (pipeline && a->geometry) {
+                    geo_make(a, pipeline, fragment, targets, &took);
+                    if (only_cached && not_cached) { a->ok = 2; return 0; }
+                }
+                if (!only_cached && pipe_times() && !prebuild_mode())
+                    fprintf(stderr, "winmac_metal: pipe mesh: convert %llu mesh %llu form convert %llu + %llu build %llu + %llu all %llu us\n",
+                            a->convert_us, mesh_us, took.cc, took.vc, took.cb, took.vb,
+                            a->convert_us + (now_ns() - t) / 1000);
             } else if (a->kind == 3) {
                 long payload = number(json, "max_payload_size_in_bytes", 0);
                 long prims = number(json, "max_input_primitives_per_mesh_threadgroup", 0);
@@ -4440,6 +4993,8 @@ static NTSTATUS make_graphics(void *p)
                 a->ok = 1;
                 return 0;
             }
+            if (!only_cached && a->kind != 2 && pipe_times())
+                fprintf(stderr, "winmac_metal: pipe %s: convert %llu build %llu us\n", a->kind == 1 ? "vertex" : "geometry", a->convert_us, (now_ns() - t) / 1000);
             // Attach the hint to the PSO itself. Reused handle addresses and
             // parallel pipeline creation cannot leave a stale HUD match.
             if ((fg_ui_split_enabled || fg_project_enabled || mfx_fg_ok) && fg_composite_blend(a))
@@ -6257,6 +6812,18 @@ static inline void bind_compute_args(id<MTLComputeCommandEncoder> encoder, const
 #include "mtl4-cmd-submit.h"
 #include "arm64-wine.h"
 
+// Commands that keep to their render pass: what is prepared ahead of one pass (clamped arguments, mesh draws' blocks)
+// may be prepared for the passes behind these too. A barrier, a dispatch, a copy or anything else ends the run.
+// WINMAC_MESH_COMPUTE_SPAN=0: one pass at a time.
+static int geo_spans(u64 k)
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("WINMAC_MESH_COMPUTE_SPAN"); on = !(e && e[0] == '0'); }
+    return on && atomic_load(&geo_any)
+        && (k == K_PASS || k == K_END_PASS || k == K_RENDER_PIPELINE || k == K_RASTER || k == K_VIEWPORTS || k == K_SCISSORS
+            || k == K_BLEND_COLOR || k == K_STENCIL_REF || k == K_ARGS || k == K_DRAW || k == K_DRAW_INDEXED
+            || k == K_VERTEX_BUFFERS || k == K_DRAW_GEOMETRY || k == K_DRAW_MESH || k == K_EXPAND_RECTS_INDIRECT);
+}
 static NTSTATUS submit(void *p)
 {
     struct submit_args *a = p;
@@ -6316,6 +6883,11 @@ static NTSTATUS submit(void *p)
         int cur_ctlab = 0, cur_rtlab[4] = {0, 0, 0, 0};
         const bool reuse_args = bindings_enabled();
         struct bound_args compute_args = {0}, render_args[4] = {0};
+        // Mesh draws as compute (WmGeo); the vertex stage's own arguments, set
+        // again for a draw that follows one of those.
+        __unsafe_unretained WmGeo *cur_geo = nil;
+        int geo_bound = 0, geo_vb = 0, geo_vdirty = 0, geo_slot = -1;
+        int geo_varg = 0; u64 geo_voff = 0, geo_vlen = 0; const void *geo_vptr = NULL;
         const u64 *vertex_slots[25] = {0};
         struct draw_info last_info = {0};
         bool has_info = false, object_scratch = false;
@@ -6398,7 +6970,7 @@ static NTSTATUS submit(void *p)
 #define CLEAR_PASS_O() do {} while (0)
 #endif
 #define RESET_COMPUTE_CACHE() do { previous_indirect_buffer = 0; cur_cpipe = 0; cur_ch0 = 0; cur_ch1 = 0; cur_ctlab = 0; } while (0)
-#define RESET_RENDER_CACHE() do { if (reuse_args) { has_info = object_scratch = false; memset(vertex_slots, 0, sizeof vertex_slots); } \
+#define RESET_RENDER_CACHE() do { geo_bound = geo_vb = geo_vdirty = geo_varg = 0; if (reuse_args) { has_info = object_scratch = false; memset(vertex_slots, 0, sizeof vertex_slots); } \
     cur_rpipe = 0; cur_rdstate = ~0ull; memset(cur_rh, 0, sizeof(cur_rh)); memset(cur_rtlab, 0, sizeof(cur_rtlab)); cur_has_raster = 0; cur_has_blend = 0; cur_has_sref = 0; fg_pipe_writes = 0; fg_pipe_rev_z = -1; RESET_RENDER_SPLIT_STATE(); } while (0)
 #define END_COMPUTE if (compute) { if (compute_need_barrier && profile_cpu) atomic_fetch_add(&bar_skipped, 1); [compute updateFence:fence]; [compute endEncoding]; compute = nil; rt_run.buffer = 0; enc_is_decode = 0; compute_dirty = 0; compute_need_barrier = 0; compute_conc = 0; compute_wrote_since_enc = 0; ind_c_saw_barrier = 0; RESET_COMPUTE_CACHE(); }
 #define END_BLIT if (blit) { [blit updateFence:fence]; [blit endEncoding]; blit = nil; }
@@ -6434,6 +7006,7 @@ static NTSTATUS submit(void *p)
 #define GT_DECODE 0xDEC0D0ull
 #define GT_POSITIONS 0xC0B1E0ull
 #define GT_VIEW 0x51E3E0ull
+#define GT_GEO 0x6E0E0ull
 // Name each ambient pass separately so its time is not charged to the preceding title program.
 #define GT_AMBIENT 0xA8B100ull
 #define GT_OWN(tag) { static int gt_split = -1; \
@@ -6499,6 +7072,7 @@ static NTSTATUS submit(void *p)
         // instead of per-call `setBytes:`.
         u64 indirect = 0, scratch_bytes = 16, tlab_bytes = 0, direct_count = 0;
         int has_indirect_draws = 0;
+        u64 geo_draw_n = 0, geo_rec_n = 0, geo_bytes = 0, geo_alen = 0;
         u64 rect_expands = 0, rect_scratch_bytes = 0;
         u64 rt_scratch_bytes = 0, rt_scratch_one = 0, *rt_scratch_serial_slot = NULL;
         for (u64 i = 0; i < a->words;) {
@@ -6508,8 +7082,12 @@ static NTSTATUS submit(void *p)
                 tlab_bytes += (w[i + 5] + 15) & ~15ull;
             } else if (k == K_ARGS && l == 6) {
                 tlab_bytes += (w[i + 3] + 15) & ~15ull;
+                if (w[i + 1] == 2) geo_alen = w[i + 3];
+            } else if (k == K_DRAW_MESH) {
+                geo_draw_n++; geo_rec_n++; geo_bytes += 240 + geo_alen;
             } else if (k == K_INDIRECT && l == 17) {
                 indirect++;
+                if (w[i + 1] == 3) { geo_draw_n++; geo_rec_n += w[i + 5]; geo_bytes += 80 + w[i + 5] * (240 + geo_alen); }
                 // Preserve ordinal slots for mixed streams, including direct dispatches.
                 u64 bytes = clamp_bytes(w + i + 1, direct_ind_c);
                 scratch_bytes += bytes;
@@ -6582,6 +7160,99 @@ static NTSTATUS submit(void *p)
             if (scratch) memset(scratch.contents, 0, 16);
             clamped_at = calloc(indirect, sizeof(u64));
         }
+        // Mesh draws as compute: the jobs, then per draw what `geo_prep`
+        // writes and both programs' arguments.
+        struct geo_draw { __unsafe_unretained WmGeo *g; u64 out, args, h0, h1; };
+        static u64 geo_serial[32];
+        static __strong id<MTLBuffer> geo_ring[32];
+        static u64 geo_st_submits, geo_st_draws, geo_st_done, geo_st_regions, geo_st_high, geo_st_dropped, geo_st_back;
+        id<MTLBuffer> geo_buf = nil, geo_mem = nil;
+        u64 *geo_slots = NULL, geo_slots_cap = geo_draw_n, geo_jobs_cap = geo_rec_n, geo_jobs_n = 0, geo_used = 0, geo_seen = 0, geo_scan_end = 0, geo_regions = 0;
+        struct geo_draw *geo_draws = NULL;
+        static u64 geo_last[32], geo_newest, geo_why[6];
+        static uint32_t *geo_keys[32], *geo_keys2[32]; static u64 geo_keys_cap[32], geo_keys_n[32];
+        static int geo_use = -1;
+        static int geo_big_read;
+        if (!geo_big_read) { geo_big_read = 1; const char *gv = getenv("WINMAC_MESH_COMPUTE_BIG_KB"); geo_big = gv && atoi(gv) > 0 ? (u64)atoi(gv) << 10 : 32768ull << 10; }
+        static u64 geo_batch_max = 0;
+        if (!geo_batch_max) { const char *bv = getenv("WINMAC_MESH_COMPUTE_BATCH"); geo_batch_max = bv && atoi(bv) > 0 ? (u64)atoi(bv) : ~0ull; }
+        if (geo_use < 0) { const char *uv = getenv("WINMAC_MESH_COMPUTE_USE"); geo_use = !(uv && uv[0] == '0'); }
+        if (geo_draw_n && atomic_load(&geo_any) && geo_use && geo_prep_pipeline()) {
+            u64 want = geo_rec_n * sizeof(struct geo_job) + geo_bytes + 65536;
+            u64 gdone = event.signaledValue;
+            for (int i = 0; i < 32; i++) {
+                if (geo_ring[i] && geo_serial[i] <= gdone && geo_ring[i].length >= want) { geo_buf = geo_ring[i]; geo_slot = i; break; }
+            }
+            if (!geo_buf) {
+                u64 size = (want + want / 2 + 1048575) & ~1048575ull;
+                for (int i = 0; i < 32; i++) {
+                    if (!geo_ring[i] || geo_serial[i] <= gdone) {
+                        geo_last[i] = 0;
+                        geo_keys_n[i] = 0;
+                        geo_ring[i] = geo_buf = [device newBufferWithLength:size options:MTLResourceStorageModeShared | MTLResourceHazardTrackingModeUntracked];
+                        geo_slot = i;
+                        break;
+                    }
+                }
+            }
+            if (geo_buf) {
+                // The buffer's last use is over: what its batches took.
+                const uint8_t *ge = (const uint8_t *)geo_buf.contents + geo_buf.length;
+                for (u64 r = 1; r <= geo_last[geo_slot]; r++) {
+                    const uint32_t *gc = (const uint32_t *)(ge - 16 * r);
+                    if (gc[0] > geo_st_high) geo_st_high = gc[0];
+                    geo_st_dropped += gc[1];
+                }
+                const struct geo_job *gj = (const struct geo_job *)geo_buf.contents;
+                u64 gbase = geo_buf.gpuAddress;
+                for (u64 q = 0; q < geo_keys_n[geo_slot]; q++) {
+                    const uint32_t *go = (const uint32_t *)((const uint8_t *)gj + (gj[q].out - gbase));
+                    geo_learn(geo_keys[geo_slot][q], go[7], gj[q].group_bytes);
+                    geo_table[geo_keys2[geo_slot][q] & 0xffff] = (struct geo_seen_entry){geo_keys2[geo_slot][q], go[7], 0};
+                }
+                geo_keys_n[geo_slot] = 0;
+                if (geo_keys_cap[geo_slot] < geo_rec_n) {
+                    geo_keys_cap[geo_slot] = geo_rec_n + geo_rec_n / 2;
+                    free(geo_keys[geo_slot]); free(geo_keys2[geo_slot]);
+                    geo_keys2[geo_slot] = malloc(geo_keys_cap[geo_slot] * sizeof(uint32_t));
+                    geo_keys[geo_slot] = malloc(geo_keys_cap[geo_slot] * sizeof(uint32_t));
+                    if (!geo_keys[geo_slot] || !geo_keys2[geo_slot]) geo_keys_cap[geo_slot] = 0;
+                }
+                geo_last[geo_slot] = 0;
+                geo_mem = geo_arena(geo_st_high, geo_newest, gdone);
+                if (!geo_mem) geo_buf = nil;
+            }
+            if (geo_buf) {
+                geo_slots = calloc(geo_draw_n, sizeof(u64));
+                geo_draws = calloc(geo_rec_n + 1, sizeof(struct geo_draw));
+                geo_used = (geo_rec_n * sizeof(struct geo_job) + 255) & ~255ull;
+            }
+        }
+#define GEO_MESH_PIPE() do { if (geo_bound) { [render setRenderPipelineState:OBJ(cur_rpipe)]; geo_bound = 0; } } while (0)
+#define GEO_VERTEX_ARGS() do { if (geo_vdirty) { \
+            geo_vdirty = 0; \
+            if (geo_varg == 1) { [render setVertexBuffer:tlab offset:geo_voff atIndex:2]; cur_rtlab[0] = 1; } \
+            else if (geo_varg == 2) { [render setVertexBytes:geo_vptr length:geo_vlen atIndex:2]; cur_rtlab[0] = 0; } \
+        } } while (0)
+// Where a draw's record has the vertex program's arguments: an indexed draw's own take a dword more.
+#define GEO_VA(G) ((G)->indexed ? 64u : 48u)
+#define GEO_DRAW(SLOT, RECS) do { \
+            struct geo_draw *gd_ = &geo_draws[(SLOT) - 1]; \
+            if (!geo_bound) { [render setRenderPipelineState:gd_->g->vs]; geo_bound = 1; } \
+            if (!geo_vb) { \
+                [render useResource:geo_mem usage:MTLResourceUsageRead stages:MTLRenderStageVertex]; \
+                [render useResource:geo_buf usage:MTLResourceUsageRead stages:MTLRenderStageVertex]; \
+                [render setVertexBuffer:geo_buf offset:0 atIndex:2]; geo_vb = 1; cur_rtlab[0] = 0; \
+            } \
+            geo_vdirty = 1; \
+            for (u64 r_ = 0; r_ < (RECS); r_++) { \
+                [render setVertexBufferOffset:(NSUInteger)(gd_[r_].out + GEO_VA(gd_->g)) atIndex:2]; \
+                if (gd_->g->indexed) [render drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexType:MTLIndexTypeUInt32 indexBuffer:geo_mem indexBufferOffset:0 \
+                                                    indirectBuffer:geo_buf indirectBufferOffset:(NSUInteger)(gd_[r_].out + 32)]; \
+                else [render drawPrimitives:MTLPrimitiveTypeTriangle indirectBuffer:geo_buf indirectBufferOffset:(NSUInteger)(gd_[r_].out + 32)]; \
+            } \
+            geo_st_done += (RECS); \
+        } while (0)
         static u64 tlab_serial[32];
         static __strong id<MTLBuffer> tlab_buf[32];
         id<MTLBuffer> tlab = nil;
@@ -6643,7 +7314,8 @@ static NTSTATUS submit(void *p)
                     if (fg_pipe_rev_z >= 0) fg_draw_rev_z = fg_pipe_rev_z;
                 }
                 FP_COUNT(o[0] == 2 ? o[8] : fp_rp);
-                u64 k = indirect_seen++, records = o[4];
+                u64 k = indirect_seen++, records = o[4], gslot = 0;
+                if (o[0] == 3 && geo_slots) { gslot = geo_seen < geo_slots_cap ? geo_slots[geo_seen] : 0; geo_seen++; }
                 if (!records) break;
                 u64 off = ~0ull;
                 if (o[0] == 2) {
@@ -6781,6 +7453,9 @@ static NTSTATUS submit(void *p)
                 if (!off || off == ~0ull) break;
                 FLUSH_RENDER_BARRIER();
                 render_dirty = 1;
+                if (gslot) { GEO_DRAW(gslot, records); rect_expanded_next = 0; break; }
+                if (o[0] == 3) { if (geo_slots) geo_st_back++; GEO_MESH_PIPE(); }
+                if (o[0] <= 1) GEO_VERTEX_ARGS();
                 if (o[0] == 4 || o[0] == 5) {
                     uint32_t vertices = (uint32_t)o[8], prims = (uint32_t)o[9];
                     if (!vertices || !prims) break;
@@ -7578,10 +8253,19 @@ static NTSTATUS submit(void *p)
                 // The pass's indirect draws, clamped in one batched compute dispatch before it starts.
                 if (has_indirect_draws && clamped_at && scratch) {
                     u64 n_jobs = 0;
-                    for (u64 i = at + len; i < a->words;) {
+                    // The run: this pass, and those after it that nothing but passes stands between.
+                    u64 run_end = at + len;
+                    for (int own = 1; run_end < a->words;) {
+                        u64 h = w[run_end], l = (h >> 16) & 0xffff, kk = h & 0xffff;
+                        if (l == 0) break;
+                        if (kk == K_END_PASS || kk == K_PASS) own = 0;
+                        if (!own && !geo_spans(kk) && !(kk == K_INDIRECT && l == 17 && w[run_end + 1] != 2)) break;
+                        run_end += l;
+                    }
+                    for (u64 i = at + len, k = indirect_seen; i < run_end;) {
                         u64 h = w[i], l = (h >> 16) & 0xffff;
-                        if (l == 0 || (h & 0xffff) == K_END_PASS || (h & 0xffff) == K_PASS) break;
-                        if ((h & 0xffff) == K_INDIRECT && l == 17 && w[i + 1] != 2 && w[i + 5] && w[i + 2]) n_jobs++;
+                        if (l == 0) break;
+                        if ((h & 0xffff) == K_INDIRECT && l == 17) { if (w[i + 1] != 2 && w[i + 5] && w[i + 2] && !clamped_at[k]) n_jobs++; k++; }
                         i += l;
                     }
                     if (n_jobs > 0) {
@@ -7589,12 +8273,12 @@ static NTSTATUS submit(void *p)
                         scratch_used += n_jobs * sizeof(struct clamp_job);
                         struct clamp_job *jobs = (struct clamp_job *)((uint8_t *)scratch.contents + jobs_off);
                         u64 ji = 0;
-                        for (u64 i = at + len, k = indirect_seen; i < a->words && ji < n_jobs;) {
+                        for (u64 i = at + len, k = indirect_seen; i < run_end && ji < n_jobs;) {
                             u64 h = w[i], l = (h >> 16) & 0xffff;
-                            if (l == 0 || (h & 0xffff) == K_END_PASS || (h & 0xffff) == K_PASS) break;
+                            if (l == 0) break;
                             if ((h & 0xffff) == K_INDIRECT && l == 17) {
                                 const u64 *c = w + i + 1;
-                                if (c[0] != 2 && c[4] && c[1]) {
+                                if (c[0] != 2 && c[4] && c[1] && !clamped_at[k]) {
                                     u64 rec_bytes = c[0] >= 4 ? 32 : 20;
                                     u64 out_off = scratch_used;
                                     scratch_used += (c[4] * rec_bytes + 15) & ~15ull;
@@ -7712,6 +8396,147 @@ static NTSTATUS submit(void *p)
                         }
                     }
                 }
+                // Mesh draws as compute (WmGeo): those of this
+                // render pass, up to a barrier, in one batch.
+                if (geo_slots && geo_buf && at >= geo_scan_end) {
+                    u64 first = geo_jobs_n, batch_pred = 0, counter = 0, i = at + len, k = indirect_seen, n = geo_seen;
+                    __unsafe_unretained WmGeo *g = nil; u64 geo_scan_pipe = 0;
+                    const void *ap = NULL; u64 al = 0, ah0 = 0, ah1 = 0;
+                    uint8_t *gp = (uint8_t *)geo_buf.contents;
+                    u64 ga = geo_buf.gpuAddress;
+                    while (i < a->words) {
+                        u64 h = w[i], l = (h >> 16) & 0xffff, sk = h & 0xffff;
+                        const u64 *c = w + i + 1;
+                        if (l == 0 || i + l > a->words) break;
+                        if (sk == K_RENDER_PIPELINE) {
+                            g = geo_of(c[0]); geo_scan_pipe = c[0];
+                        } else if (sk == K_ARGS && l == 6) {
+                            if (c[0] == 2) { ap = (const void *)(uintptr_t)c[1]; al = c[2]; if (c[3]) ah0 = c[3]; if (c[4]) ah1 = c[4]; }
+                        } else if (sk == K_DRAW_MESH || (sk == K_INDIRECT && l == 17)) {
+                            u64 recs = 1, in = 0; uint32_t groups = 0; int take = g != nil && ap != NULL;
+                            if (sk == K_INDIRECT) {
+                                if (c[0] == 2) break;
+                                u64 ko = clamped_at ? clamped_at[k] : 0;
+                                k++;
+                                recs = c[4];
+                                if (c[0] != 3) { i += l; continue; }
+                                if (!ko || ko == ~0ull || !recs || !scratch) take = 0;
+                                else in = scratch.gpuAddress + ko;
+                            } else {
+                                groups = (uint32_t)c[0];
+                                if (c[1] != 1 || c[2] != 1 || !c[0] || c[0] > 65535) take = 0;
+                            }
+                            u64 slot = n++;
+                            uint32_t dkey = geo_key_of(geo_scan_pipe, sk == K_INDIRECT ? c[1] : 0, sk == K_INDIRECT ? c[2] : groups, sk == K_INDIRECT ? c[3] : 0);
+                            // The same draw of an earlier frame: by its arguments'
+                            // address, else the pipeline's n-th draw.
+                            struct geo_nth *nt = &geo_nths[(geo_scan_pipe >> 4 ^ geo_scan_pipe >> 14) & 1023];
+                            if (nt->pipe != geo_scan_pipe || nt->submit != geo_st_submits) *nt = (struct geo_nth){geo_scan_pipe, geo_st_submits, 0};
+                            uint32_t dkey2 = geo_key_of(geo_scan_pipe, 0x6e7468, nt->n++, recs);
+                            int measure = 0;
+                            if (take) {
+                                const struct geo_seen_entry *e1 = &geo_table[dkey & 0xffff], *e2 = &geo_table[dkey2 & 0xffff];
+                                u64 gs = 0; int known = 1;
+                                if (sk != K_INDIRECT) gs = groups;
+                                else if (e1->key == dkey) gs = e1->groups;
+                                else if (e2->key == dkey2) gs = e2->groups;
+                                else known = 0;
+                                u64 need = gs * recs * g->group_bytes;
+                                // A draw not seen before is taken as well (`geo_prep` drops what does not
+                                // fit): drawn one way in the depth pass and the other in the colour pass,
+                                // its surface fails the test for equal depth in spots.
+                                if (!known) { geo_measured++; }
+                                else if (need > geo_big) { measure = 1; geo_big_left++; }
+                                else if (batch_pred + need > geo_mem.length / 8 * 7) { measure = 1; geo_full_left++; }
+                                else batch_pred += (need + 255) & ~255ull;
+                                if (measure && sk != K_INDIRECT) { geo_why[5]++; i += l; continue; }
+                            }
+                            if (!take && !g) {
+                                // Which pipelines have no compute form, once each.
+                                static u64 said[24]; static int said_n;
+                                u64 ph = geo_scan_pipe; int known = 0;
+                                for (int q = 0; q < said_n; q++) known |= said[q] == ph;
+                                if (!known && said_n < 24) {
+                                    said[said_n++] = ph;
+                                    id<MTLRenderPipelineState> po = ph ? OBJ(ph) : nil;
+                                    fprintf(stderr, "winmac_metal: mesh compute: no form: pipeline %llx label %s\n", ph, po.label.UTF8String ?: "(none)");
+                                }
+                            }
+                            if (!take) { if (!g) geo_why[0]++; else if (!ap) geo_why[1]++; else if (sk == K_INDIRECT) geo_why[2]++; else if (!c[0]) geo_why[3]++; else geo_why[4]++; }
+                            geo_why[5]++;
+                            u64 body = al + 24 + 15;
+                            if (take && geo_regions < 4000 && geo_used + 32 + recs * (128 + body) <= geo_buf.length - 65536 && geo_jobs_n + recs <= geo_jobs_cap && slot < geo_slots_cap) {
+                                if (!counter) { counter = geo_buf.length - 16 * ++geo_regions; memset(gp + counter, 0, 16); }
+                                if (!measure) geo_slots[slot] = geo_jobs_n + 1;
+                                for (u64 r = 0; r < recs; r++) {
+                                    struct geo_draw *gd = &geo_draws[geo_jobs_n];
+                                    u64 out = geo_used, va = GEO_VA(g), args = out + va + 16, room = al;
+                                    // {record, dispatch, draw}, the vertex
+                                    // program's arguments, the compute one's.
+                                    *(u64 *)(gp + out + va) = ga + out;
+                                    *(u64 *)(gp + out + va + 8) = geo_mem.gpuAddress;
+                                    memcpy(gp + args, ap, al);
+                                    u64 tail = 0;
+                                    if (g->sampler && al >= 8) { room = al - 8; memcpy(&tail, (const uint8_t *)ap + room, 8); }
+                                    while (room & 7) gp[args + room++] = 0;
+                                    *(u64 *)(gp + args + room) = ga + out;
+                                    *(u64 *)(gp + args + room + 8) = geo_mem.gpuAddress;
+                                    if (g->sampler) *(u64 *)(gp + args + room + 16) = tail;
+                                    geo_used = (args + room + 24 + 15) & ~15ull;
+                                    ((struct geo_job *)gp)[geo_jobs_n] = (struct geo_job){
+                                        .in = in ? in + 20 * r : 0, .out = ga + out, .counter = ga + counter,
+                                        .groups = groups, .group_bytes = g->group_bytes, .max_prims = measure ? 0 : (g->max_prims | g->indexed << 31),
+                                        .cap = (uint32_t)(geo_mem.length >> 8),
+                                    };
+                                    *gd = (struct geo_draw){ .g = measure ? nil : g, .out = out, .args = args, .h0 = ah0, .h1 = ah1 };
+                                    if (geo_jobs_n < geo_keys_cap[geo_slot]) { geo_keys[geo_slot][geo_jobs_n] = dkey; geo_keys2[geo_slot][geo_jobs_n] = dkey2; geo_keys_n[geo_slot] = geo_jobs_n + 1; }
+                                    geo_jobs_n++;
+                                }
+                            }
+                        } else if (sk == K_PASS && batch_pred > geo_mem.length / 2) {
+                            break; // enough for one batch
+                        } else if ((sk == K_PASS || sk == K_END_PASS) && geo_spans(sk)) {
+                            if (sk == K_PASS) { g = nil; geo_scan_pipe = 0; }
+                        } else if (sk == K_RASTER || sk == K_VIEWPORTS || sk == K_SCISSORS
+                                   || sk == K_BLEND_COLOR || sk == K_STENCIL_REF
+                                   || sk == K_DRAW || sk == K_DRAW_INDEXED || sk == K_VERTEX_BUFFERS
+                                   || sk == K_DRAW_GEOMETRY || sk == K_EXPAND_RECTS_INDIRECT) {
+                        } else {
+                            break;
+                        }
+                        i += l;
+                    }
+                    geo_scan_end = i;
+                    u64 jobs = geo_jobs_n - first;
+                    if (jobs) {
+                        GT_OWN(GT_GEO)
+                        COMPUTE
+                        [compute memoryBarrierWithScope:MTLBarrierScopeBuffers | MTLBarrierScopeTextures];
+                        compute_dirty = 0;
+                        [compute useResource:geo_mem usage:MTLResourceUsageRead | MTLResourceUsageWrite];
+                        [compute useResource:geo_buf usage:MTLResourceUsageRead | MTLResourceUsageWrite];
+                        if (scratch) [compute useResource:scratch usage:MTLResourceUsageRead];
+                        [compute setComputePipelineState:geo_prep_pipeline()];
+                        [compute setBuffer:geo_buf offset:first * sizeof(struct geo_job) atIndex:0];
+                        [compute dispatchThreads:MTLSizeMake(jobs, 1, 1) threadsPerThreadgroup:MTLSizeMake(jobs < 64 ? jobs : 64, 1, 1)];
+                        [compute memoryBarrierWithScope:MTLBarrierScopeBuffers];
+                        __unsafe_unretained WmGeo *lg = nil; u64 l0 = 0, l1 = 0;
+                        [compute setBuffer:geo_buf offset:0 atIndex:2];
+                        for (u64 j = first; j < geo_jobs_n; j++) {
+                            struct geo_draw *gd = &geo_draws[j];
+                            if (!gd->g) continue; // only measured
+                            if (gd->g != lg) { lg = gd->g; [compute setComputePipelineState:lg->cs]; }
+                            if (gd->h0 && gd->h0 != l0) { [compute setBuffer:OBJ(gd->h0) offset:0 atIndex:0]; l0 = gd->h0; }
+                            if (gd->h1 && gd->h1 != l1) { [compute setBuffer:OBJ(gd->h1) offset:0 atIndex:1]; l1 = gd->h1; }
+                            [compute setBufferOffset:(NSUInteger)gd->args atIndex:2];
+                            [compute dispatchThreadgroupsWithIndirectBuffer:geo_buf indirectBufferOffset:(NSUInteger)(gd->out + 16) threadsPerThreadgroup:MTLSizeMake(lg->threads, 1, 1)];
+                        }
+                        compute_wrote_since_enc = 1;
+                        compute_dirty = 1;
+                        GT_OWNED(GT_GEO)
+                        RESET_COMPUTE_CACHE();
+                    }
+                }
                 END_COMPUTE
                 MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
                 static const MTLLoadAction loads[3] = {MTLLoadActionLoad, MTLLoadActionClear, MTLLoadActionDontCare};
@@ -7810,7 +8635,12 @@ static NTSTATUS submit(void *p)
             case K_RENDER_PIPELINE:
                 if (len != 3 || !render) { ok = 0; break; }
                 fp_rp = o[0];
-                if (cur_rpipe != o[0]) { [render setRenderPipelineState:OBJ(o[0])]; cur_rpipe = o[0]; }
+                if (cur_rpipe != o[0]) {
+                    cur_geo = geo_slots ? geo_of(o[0]) : nil;
+                    geo_bound = cur_geo != nil;
+                    [render setRenderPipelineState:cur_geo ? cur_geo->vs : OBJ(o[0])];
+                    cur_rpipe = o[0];
+                }
                 if (cur_rdstate != o[1]) { [render setDepthStencilState:o[1] ? OBJ(o[1]) : default_depth]; cur_rdstate = o[1]; }
                 if (fg_pass_desc) {
                     NSNumber *cw = objc_getAssociatedObject(OBJ(o[0]), &fg_color_writes_key);
@@ -7897,6 +8727,8 @@ static NTSTATUS submit(void *p)
                 }
                 switch (o[0]) {
                 case 0:
+                    geo_vb = 0; geo_vdirty = 0;
+                    if (use_tlab) { geo_varg = 1; geo_voff = toff; } else { geo_varg = 2; geo_vptr = bytes; geo_vlen = o[2]; }
                     if (o[3] && cur_rh[0][0] != o[3]) { [render setVertexBuffer:OBJ(o[3]) offset:0 atIndex:0]; cur_rh[0][0] = o[3]; }
                     if (o[4] && cur_rh[0][1] != o[4]) { [render setVertexBuffer:OBJ(o[4]) offset:0 atIndex:1]; cur_rh[0][1] = o[4]; }
                     if (use_tlab) {
@@ -7975,6 +8807,7 @@ static NTSTATUS submit(void *p)
                 render_dirty = 1;
                 FP_COUNT(fp_rp);
                 FP_ADD(fp_rp, o[3]);
+                GEO_VERTEX_ARGS();
                 [render drawPrimitives:(MTLPrimitiveType)o[0] vertexStart:o[1] vertexCount:o[2] instanceCount:o[3] baseInstance:o[4]];
                 break;
             case K_DRAW_INDEXED:
@@ -7987,6 +8820,7 @@ static NTSTATUS submit(void *p)
                 render_dirty = 1;
                 FP_COUNT(fp_rp);
                 FP_ADD(fp_rp, o[5]);
+                GEO_VERTEX_ARGS();
                 [render drawIndexedPrimitives:(MTLPrimitiveType)o[0] indexCount:o[1]
                                     indexType:o[2] ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16
                                   indexBuffer:OBJ(o[3]) indexBufferOffset:o[4]
@@ -8155,6 +8989,13 @@ static NTSTATUS submit(void *p)
                 FP_ADD(fp_rp, o[0] * o[1] * o[2]);
                 FLUSH_RENDER_BARRIER();
                 render_dirty = 1;
+                if (geo_slots) {
+                    u64 gs = geo_seen < geo_slots_cap ? geo_slots[geo_seen] : 0;
+                    geo_seen++;
+                    if (gs) { GEO_DRAW(gs, 1); break; }
+                    geo_st_back++;
+                    GEO_MESH_PIPE();
+                }
                 [render drawMeshThreadgroups:MTLSizeMake(o[0], o[1], o[2])
                  threadsPerObjectThreadgroup:MTLSizeMake(1, 1, 1)
                    threadsPerMeshThreadgroup:MTLSizeMake(o[3], o[4], o[5])];
@@ -8524,8 +9365,12 @@ static NTSTATUS submit(void *p)
         END_BLIT
         END_RENDER
         END_ACCEL
-        free(clamped_at);
+        free(geo_slots); free(geo_draws); free(clamped_at);
         free(rect_offs);
+#undef GEO_MESH_PIPE
+#undef GEO_VERTEX_ARGS
+#undef GEO_DRAW
+#undef GEO_VA
 #undef GT_OWN
 #undef GT_OWNED
 #undef ENC_LABEL
@@ -8564,6 +9409,20 @@ static NTSTATUS submit(void *p)
         u64 serial = ++last_serial;
         if (scratch_slot >= 0) scratch_serial[scratch_slot] = serial;
         if (tlab_slot >= 0) tlab_serial[tlab_slot] = serial;
+        if (geo_slot >= 0) {
+            geo_serial[geo_slot] = serial;
+            geo_newest = serial;
+            geo_last[geo_slot] = geo_regions;
+            static int geo_stats = -1;
+            if (geo_stats < 0) { const char *gv = getenv("WINMAC_MESH_COMPUTE_STATS"); geo_stats = gv && atoi(gv); }
+            geo_st_submits++; geo_st_draws += geo_seen; geo_st_regions += geo_regions;
+            if (geo_stats && geo_st_submits % 64 == 0) {
+                fprintf(stderr, "winmac_metal: mesh sizes: draws/MB empty %llu, 64K %llu/%llu, 256K %llu/%llu, 1M %llu/%llu, more %llu/%llu; predicted %llu right %llu; big left %llu unknown %llu full %llu\n",
+                        geo_hist_n[0], geo_hist_n[1], geo_hist_kb[1] >> 10, geo_hist_n[2], geo_hist_kb[2] >> 10, geo_hist_n[3], geo_hist_kb[3] >> 10, geo_hist_n[4], geo_hist_kb[4] >> 10, geo_pred_n, geo_pred_hit, geo_big_left, geo_measured, geo_full_left);
+                fprintf(stderr, "winmac_metal: mesh compute: pipelines %llu refused %llu; submits %llu mesh draws %llu as compute %llu left %llu batches %llu (scanned %llu: no form %llu, no args %llu, unclamped %llu, zero %llu, 3d %llu) most %llu KB dropped %llu\n",
+                        atomic_load(&geo_made), atomic_load(&geo_failed), geo_st_submits, geo_st_draws, geo_st_done, geo_st_back, geo_st_regions, geo_why[5], geo_why[0], geo_why[1], geo_why[2], geo_why[3], geo_why[4], geo_st_high / 4, geo_st_dropped);
+            }
+        }
         if (rt_scratch_serial_slot) *rt_scratch_serial_slot = serial;
         [commands encodeSignalEvent:event value:serial];
         struct gt_rec *gt_copy = NULL;
@@ -8590,6 +9449,7 @@ static NTSTATUS submit(void *p)
             // Keep pooled scratch and TLAB buffers alive until the GPU finishes.
             (void)scratch;
             (void)tlab;
+            (void)geo_buf; (void)geo_mem;
             (void)rt_scratch;
             (void)cb_retain;
             if (gt_copy) {

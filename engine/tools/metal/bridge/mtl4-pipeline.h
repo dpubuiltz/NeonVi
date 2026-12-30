@@ -22,7 +22,9 @@ enum {
     ARCHIVE_KIND_COMPUTE = 1,
     ARCHIVE_KIND_MESH = 2,
     ARCHIVE_KIND_GEOM = 3,
-    ARCHIVE_KINDS = 4
+    ARCHIVE_KIND_FORM_C = 4, // the compute forms of mesh programs (WINMAC_FORMS_READY=1), in files of their own
+    ARCHIVE_KIND_FORM_V = 5, // and the vertex pipelines that draw from them
+    ARCHIVE_KINDS = 6
 };
 static NSArray<id<MTLBinaryArchive>> *read_archives_by_kind[ARCHIVE_KINDS];
 static _Atomic int write_shard_idx[ARCHIVE_KINDS];
@@ -115,6 +117,28 @@ static int prebuild_mode(void)
         env_on = (e && strcmp(e, "1") == 0);
     }
     return env_on;
+}
+
+// WINMAC_FORMS_READY=1 (off unless set): the compute forms of mesh programs (WINMAC_MESH_COMPUTE=1) and the pipelines
+// that draw from them are looked for in archives of their own (forms-c-NN, forms-v-NN); one that is not there is made
+// as without the switch. WINMAC_PREPARE_FORMS=1 (tools/macos/prewarm-metal.sh): a preparation fills those archives.
+static int forms_prepare(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *e = getenv("WINMAC_PREPARE_FORMS");
+        on = e && strcmp(e, "1") == 0 && prebuild_mode();
+    }
+    return on;
+}
+static int forms_ready(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *e = getenv("WINMAC_FORMS_READY");
+        on = (e && strcmp(e, "1") == 0) || forms_prepare();
+    }
+    return on;
 }
 
 static int req_tpg_enabled(void)
@@ -301,7 +325,8 @@ static int init_mtl4_compilers(int with_serializers)
 #if WINMAC_HAVE_MTL4
     if (@available(macOS 26.0, *)) {
         static const char *const k_labels[ARCHIVE_KINDS] = {
-            "winmac-mtl4-render", "winmac-mtl4-compute", "winmac-mtl4-mesh", "winmac-mtl4-geom"
+            "winmac-mtl4-render", "winmac-mtl4-compute", "winmac-mtl4-mesh", "winmac-mtl4-geom",
+            "winmac-mtl4-form-c", "winmac-mtl4-form-v"
         };
         int low_mem = host_is_low_mem(host_physical_mem_bytes(), device ? (u64)device.recommendedMaxWorkingSetSize : 0);
         int slots = !with_serializers ? 1 : (prebuild_mode() ? (low_mem ? 2 : MTL4_SLOTS) : 2);
@@ -316,6 +341,7 @@ static int init_mtl4_compilers(int with_serializers)
             }
         }
         for (int kind = 0; kind < ARCHIVE_KINDS; kind++) {
+            if (kind >= ARCHIVE_KIND_FORM_C && !forms_prepare()) continue;
             for (int s = 0; s < slots; s++) {
                 NSError *err = nil;
                 id<MTL4PipelineDataSetSerializer> ser = nil;
@@ -392,6 +418,10 @@ static NSString *archive_shard_path(int kind, int idx)
     }
     if (kind == ARCHIVE_KIND_GEOM) {
         return [archive_root stringByAppendingPathComponent:[NSString stringWithFormat:@"pipelines-g-%02d.metallib", idx]];
+    }
+    if (kind == ARCHIVE_KIND_FORM_C || kind == ARCHIVE_KIND_FORM_V) {
+        return [archive_root stringByAppendingPathComponent:[NSString stringWithFormat:@"forms-%c-%02d.metallib",
+            kind == ARCHIVE_KIND_FORM_C ? 'c' : 'v', idx]];
     }
     if (idx <= 0) return [archive_root stringByAppendingPathComponent:@"pipelines.metallib"];
     return [archive_root stringByAppendingPathComponent:[NSString stringWithFormat:@"pipelines-%02d.metallib", idx]];
@@ -638,10 +668,16 @@ static BOOL parse_shard_filename(NSString *name, int *out_kind, int *out_idx)
         return YES;
     }
     const char *s = name.UTF8String;
-    if (!s || strncmp(s, "pipelines-", 10) != 0) return NO;
-    const char *p = s + 10;
+    int form = s && forms_ready() && strncmp(s, "forms-", 6) == 0;
+    if (!s || (!form && strncmp(s, "pipelines-", 10) != 0)) return NO;
+    const char *p = s + (form ? 6 : 10);
     int kind = ARCHIVE_KIND_RENDER;
-    if (p[0] == 'c' && p[1] == '-') { kind = ARCHIVE_KIND_COMPUTE; p += 2; }
+    if (form) {
+        if ((p[0] != 'c' && p[0] != 'v') || p[1] != '-') return NO;
+        kind = p[0] == 'c' ? ARCHIVE_KIND_FORM_C : ARCHIVE_KIND_FORM_V;
+        p += 2;
+    }
+    else if (p[0] == 'c' && p[1] == '-') { kind = ARCHIVE_KIND_COMPUTE; p += 2; }
     else if (p[0] == 'm' && p[1] == '-') { kind = ARCHIVE_KIND_MESH; p += 2; }
     else if (p[0] == 'g' && p[1] == '-') { kind = ARCHIVE_KIND_GEOM; p += 2; }
     int digits = 0;
@@ -805,7 +841,8 @@ static void init_cache(const char *given, BOOL archive_write)
             if (external_cache_path(p)) unlink(p.UTF8String);
             continue;
         }
-        if (![name hasPrefix:@"pipelines"] || ![name hasSuffix:@".metallib"]) continue;
+        int form = forms_ready() && [name hasPrefix:@"forms-"];
+        if ((!form && ![name hasPrefix:@"pipelines"]) || ![name hasSuffix:@".metallib"]) continue;
         u64 sz = file_size_bytes(p);
         if (!sz) {
             if (external_cache_path(p)) unlink(p.UTF8String);
@@ -1355,6 +1392,51 @@ static id<MTLRenderPipelineState> mtl4_build_render_pipeline(int archive_kind, c
             fprintf(stderr, "winmac_metal: MTL4Compiler %s failed (%s); falling back to Metal 3\n",
                     label, err.localizedDescription.UTF8String ?: "?");
         if (out_err) *out_err = err;
+    }
+    return pipeline;
+}
+
+// The compute pipeline of a mesh program's form: out of the forms' archives (`found`), else nil in play; a preparation
+// compiles it and keeps it there.
+API_AVAILABLE(macos(26.0))
+static id<MTLComputePipelineState> mtl4_build_compute_form(MTL4ComputePipelineDescriptor *d4, uint32_t *found, NSError **out_err)
+{
+    const int kind = ARCHIVE_KIND_FORM_C;
+    NSArray *arcs = read_mtl4_archives_by_kind[kind];
+    NSUInteger n = binary_archives_enabled() ? arcs.count : 0;
+    NSUInteger start = atomic_load_explicit(&mtl4_last_hit_shard[kind], memory_order_relaxed);
+    if (start >= n) start = 0;
+    for (NSUInteger off = 0; off < n; off++) {
+        NSUInteger idx = (start + off) % n;
+        id<MTL4Archive> arc = arcs[idx];
+        id<MTLComputePipelineState> pso = [arc newComputePipelineStateWithDescriptor:d4 error:nil];
+        if (!pso) continue;
+        if (idx != start) atomic_store_explicit(&mtl4_last_hit_shard[kind], idx, memory_order_relaxed);
+        atomic_fetch_add(&archive_hits, 1);
+        *found = 1;
+        return pso;
+    }
+    if (n) atomic_fetch_add(&archive_misses, 1);
+    if (!forms_prepare()) return nil;
+    NSError *err = nil;
+    __block int compiled_slot = 0;
+    __block u64 dirty_after = 0;
+    id<MTLComputePipelineState> pipeline = compile_with_retry("form-compute", &err, ^id(NSError **e) {
+        int s = mtl4_acquire_slot_rdlock(kind);
+        id<MTL4Compiler> comp4 = mtl4_compilers[kind][s];
+        id<MTLComputePipelineState> pso = [comp4 newComputePipelineStateWithDescriptor:d4 compilerTaskOptions:nil error:e];
+        if (pso && mtl4_serializers[kind][s]) {
+            compiled_slot = s;
+            dirty_after = atomic_fetch_add_explicit(&mtl4_slot_dirty[kind][s], 1, memory_order_acq_rel) + 1;
+        }
+        pthread_rwlock_unlock(&mtl4_slot_rwlock[kind][s]);
+        return pso;
+    });
+    if (pipeline) {
+        atomic_fetch_add(&archive_added, 1);
+        if (dirty_after) schedule_mtl4_archive_flush(kind, compiled_slot, dirty_after);
+    } else if (out_err) {
+        *out_err = err;
     }
     return pipeline;
 }
