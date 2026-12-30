@@ -1,37 +1,60 @@
-# Silvex M1
+<p align="center"><img src="docs/logo.png" width="140" alt="NeonVi logo: a white star with a pink glow"></p>
+<h1 align="center">NeonVi</h1>
+<p align="center"><b>Play your game on your Mac.</b> Tuned for M1 and M2, with a mode for every Apple chip.</p>
+<p align="center"><img src="docs/city.png" alt="The NeonVi city at night"></p>
 
-Makes [Silvex](https://github.com/zidhuship/silvex) faster on Macs whose chip has no hardware mesh shaders and no ray tracing: M1 and M2, with Pro, Max and Ultra. The picture stays as Silvex makes it.
+NeonVi is a launcher with its own graphics engine for Macs with Apple chips. You bring a game you own, and NeonVi sets it up, prepares the graphics and starts it. It is built on [Silvex](https://github.com/zidhuship/silvex) 3.0.0.
 
-Base: Silvex Engine 1.3-29 from Silvex 2.5.0. Tested on one Mac only, a MacBook Pro 14" with M1 Pro (14 GPU cores, 16 GB) and macOS 27.2.1. Nobody has tried it on an M2 yet.
+## What NeonVi adds
 
-## What it brings
+- **A mode for M1 and M2.** Its own options for resolution, picture, frames, world and light, and a faster way to draw shapes on these chips.
+- **Steadier starts.** Preparing the graphics notices when it hangs and starts itself again. A setting made for M5 stays off on older chips, where it could freeze the picture right at the start.
+- **Chip signs on every mode.** You see at once which one suits your Mac.
+- **An honest FPS counter.** It shows the frames you see and, next to them, the real ones the game draws.
+- **A look of its own.** Black and neon, a living city at night, and five looks that change by themselves.
+- **Updates inside the app,** with notes on what changed.
+- **To try out:** 1440p and HDR.
 
-The same save, standing at the same spot, 960x544 scaled to 1080p:
+Mods, saves, controls and everything else from Silvex are there too.
 
-| Version | Real frames a second | GPU time a frame |
-|---|---|---|
-| Silvex 2.5.0 | 12.0 | 83 ms |
-| with the first M1 shapes part | 13.8 | 71 ms |
-| with everything in `main` | 15.4 | 64 ms |
+![The modes in NeonVi](docs/modes.png)
 
-With 3x, 45 pictures a second reach the screen there instead of 31, because finished pictures are no longer thrown away. Driving is harder: about 12 real frames on average in a ten minute drive with mods, and 13 to 14 while the Mac is still cool.
+## Speed
 
-## What is in here
+Measured on a MacBook Pro with M1 Pro (14 GPU cores) and 16 GB, on macOS 27.2.1, in the city at night. Mode "M1 and M2" at 1080p with 3x:
 
-| Folder | Content |
+| | Real frames per second |
 |---|---|
-| `engine/` | the complete engine source. The first commit is the untouched Silvex engine, the second one is our work, so the difference between them shows exactly what we changed |
-| `launchers/` | the start files: without mods, with mods, and the one that prepares the shapes |
-| `settings/` | the classic key layout and the settings of the mod loader |
-| `silvex-2.5.0/` | the start scripts of Silvex 2.5.0, which the launchers use |
-| `docs/` | every switch, what we found out, how to build, the plan for the public version |
+| Without mods | 13 to 14 |
+| With ViceMenu and Superman | about 12 |
 
-The branch `next` has the newest work: less load on the processor and a choice of how in-between pictures are made. It ran without errors in short test runs, but nobody has played with it yet.
+With 3x, NeonVi shows two made frames after each real one, so you see about 40 to 44 without mods. That looks smoother, but the controls don't react faster. Two of six test starts were slower, with 8 to 9 real frames.
 
-## What is not in here
+## What you need
 
-No game files, no mods and no saves. The prepared shapes (about 2 GB) are not here either, because every Mac makes its own in about 8 minutes. Built programs are left out because they contain folder names of the Mac they were built on.
+- A Mac with an Apple chip and macOS 26.4 or newer. 16 GB of memory is best.
+- A game you own. NeonVi comes without games and never changes your files.
 
-## License and credits
+So far it has only been tested on the Mac above. If you have another one, please tell us under Issues how it runs.
 
-GPL-3.0-or-later, like Silvex. The engine is the work of the Silvex and WinMac makers, see `NOTICE`. Play only games you own.
+## Install
+
+1. Download `NeonVi.dmg` under Releases and drag NeonVi into Applications.
+2. Open it. If macOS blocks it the first time, go to System Settings, Privacy & Security, and choose Open Anyway. NeonVi isn't registered with Apple, because that costs a yearly fee.
+3. Follow the setup and choose your game.
+
+The first start prepares all the graphics and can take more than 20 minutes, so keep your Mac plugged in. After that it starts much faster.
+
+## Good to know
+
+- 1440p can freeze the game on Macs with 16 GB, because the graphics memory is full there. Stay at 1080p.
+- HDR is new and still needs work.
+- Long, fast rides heat up the Mac, and then it slows down for a while.
+
+## Thanks and license
+
+NeonVi is built on Silvex by zidhuship and everyone who worked on it, and on Wine and other open projects. Their licenses are inside the app. NeonVi is free software under GPL-3.0-or-later, like Silvex, and its full source is in this repository.
+
+NeonVi is an independent project. It has no connection to any game maker, to Apple or to the makers of Silvex.
+
+Made by GanZero.
