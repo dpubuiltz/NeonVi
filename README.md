@@ -8,7 +8,7 @@
 <p align="center"><b>Tuned for M1 and M2, with a mode for every Apple chip.</b></p>
 <p align="center"><a href="#what-neonvi-adds">What it adds</a> &nbsp;★&nbsp; <a href="#which-mode-fits-your-mac">Modes</a> &nbsp;★&nbsp; <a href="#speed">Speed</a> &nbsp;★&nbsp; <a href="#install">Install</a> &nbsp;★&nbsp; <a href="#good-to-know">Good to know</a></p>
 
-NeonVi is a launcher for Macs with Apple chips. You bring a game you own, and NeonVi sets it up, prepares the graphics and starts it. It is built on [Silvex](https://github.com/zidhuship/silvex) 3.0.0, with our own work on the graphics engine for M1 and M2.
+NeonVi is a launcher for Macs with Apple chips. You bring a game you own, and NeonVi sets it up, prepares the graphics and starts it. The graphics engine has our own work for M1 and M2 in it.
 
 <p align="center"><img src="docs/play.jpg" alt="The Play page of NeonVi" width="860"></p>
 
@@ -27,7 +27,7 @@ NeonVi is a launcher for Macs with Apple chips. You bring a game you own, and Ne
 - **Updates inside the app,** with notes on what changed.
 - **To try out:** 1440p and HDR.
 
-Mods, saves, controls and everything else from Silvex are there too.
+Mods, saves, controls and controllers are there too.
 
 <table>
 <tr><td><img src="docs/modes.jpg" alt="The modes on the Graphics page"></td><td><img src="docs/mods.jpg" alt="The Mods page"></td></tr>
@@ -43,7 +43,7 @@ Mods, saves, controls and everything else from Silvex are there too.
 | Newer Pro chips | Quality 1080 |
 | Newer Max chips | Detail 1080 |
 
-Automatic picks it for you. The modes for newer chips come from Silvex, and we haven't been able to test them ourselves yet.
+Automatic picks it for you. We haven't been able to test the modes for newer chips ourselves yet.
 
 ## Speed
 
@@ -82,8 +82,8 @@ The first start prepares all the graphics. On our M1 Pro that took about 20 minu
 
 ## Thanks and license
 
-NeonVi is built on [Silvex](https://github.com/zidhuship/silvex) by zidhuship and everyone who worked on it. It also uses parts of [WinMac](https://github.com/sahib453/WinMac) 0.1.22 by sahib453 and its contributors, and Wine and other open projects. Their licenses are inside the app. NeonVi is free software under GPL-3.0-or-later, like Silvex, and its full source is in this repository.
+NeonVi is built on [Silvex](https://github.com/zidhuship/silvex) 3.0.0 by zidhuship and everyone who worked on it. It also uses parts of [WinMac](https://github.com/sahib453/WinMac) 0.1.22 by sahib453 and its contributors, and Wine and other open projects. Their licenses are inside the app. NeonVi is free software under GPL-3.0-or-later, and its full source is in this repository.
 
-NeonVi is an independent project. It has no connection to any game maker, to Apple or to the makers of Silvex.
+NeonVi is an independent project. It has no connection to any game maker, to Apple or to the makers of the projects above.
 
 Made by GanZero.
