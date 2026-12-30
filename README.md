@@ -13,7 +13,7 @@ NeonVi is a launcher for Macs with Apple chips. You bring a game you own, and Ne
 <p align="center"><img src="docs/play.jpg" alt="The Play page of NeonVi" width="860"></p>
 
 > [!NOTE]
-> **This is an early version.** On our M1 Pro, about 1 in 12 starts hangs while the world loads, and the game then crawls. Quit and start again. We are working on a fix for the next version.
+> **This is an early version.** If something doesn't work on your Mac, please tell us under [Issues](../../issues).
 
 ## What NeonVi adds
 
@@ -75,15 +75,14 @@ The first start prepares all the graphics. On our M1 Pro that took about 20 minu
 
 ## Good to know
 
-- If the game crawls at a few frames right after loading, quit and start again. That is the start problem from above.
 - 1440p can freeze the game on Macs with 16 GB, because the graphics memory is full there. Stay at 1080p.
 - HDR is new and still needs work.
 - Long, fast rides heat up the Mac, and then it slows down for a while.
 
 ## Thanks and license
 
-NeonVi is built on [Silvex](https://github.com/zidhuship/silvex) 3.0.0 by zidhuship and everyone who worked on it. It also uses parts of [WinMac](https://github.com/sahib453/WinMac) 0.1.22 by sahib453 and its contributors, and Wine and other open projects. Their licenses are inside the app. NeonVi is free software under GPL-3.0-or-later, and its full source is in this repository.
+NeonVi stands on the work of other open projects. [NOTICE](NOTICE) names all of them, and their licenses are inside the app. NeonVi is free software under GPL-3.0-or-later, and its full source is in this repository.
 
-NeonVi is an independent project. It has no connection to any game maker, to Apple or to the makers of the projects above.
+NeonVi is an independent project. It has no connection to any game maker, to Apple or to the makers of the projects in NOTICE.
 
 Made by GanZero.
