@@ -44,3 +44,8 @@ Changes in this repository
 --------------------------
 Silvex M1, December 2026, by dpubuiltz (https://github.com/dpubuiltz), made with Claude. The changes start with the
 second commit; docs/SWITCHES.md lists them. The Silvex and WinMac makers neither made nor checked them.
+
+NeonVi also contains parts of WinMac 0.1.22 by sahib453 and the WinMac contributors
+(https://github.com/sahib453/WinMac, GPL-3.0-or-later), changed to fit this engine:
+engine/crates/silvex-gpu/src/pause.rs, engine/crates/silvex-hle/src/modules/task_yields.rs,
+engine/crates/silvex-loader/src/hidden_check.rs and engine/crates/silvex-loader/src/bone_matrices.rs.
