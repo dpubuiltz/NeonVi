@@ -55,7 +55,7 @@ struct BirdView {
         }
         // The air between: the further, the more of the city's own light.
         context.fill(Path(CGRect(x:0,y:horizon-46,width:stage.w,height:stage.horizon-horizon)),
-                     with:.linearGradient(Gradient(stops:[.init(color:look.pair[0].opacity(0),location:0),.init(color:look.pair[0].opacity(0.24),location:0.20),.init(color:look.pair[0].opacity(0.08),location:0.52),.init(color:look.pair[0].opacity(0),location:1)]),
+                     with:.linearGradient(Gradient(stops:[.init(color:look.pair[0].opacity(0),location:0),.init(color:look.pair[0].opacity(0.24*look.wash),location:0.20),.init(color:look.pair[0].opacity(0.08*look.wash),location:0.52),.init(color:look.pair[0].opacity(0),location:1)]),
                                           startPoint:CGPoint(x:0,y:horizon-46),endPoint:CGPoint(x:0,y:stage.horizon-46)))
     }
     private func house(_ context: inout GraphicsContext,_ look: Look,_ x: CGFloat,_ wide: CGFloat,_ z: CGFloat,_ deep: CGFloat,_ up: CGFloat,_ fade: CGFloat,_ random: inout Seeded) {

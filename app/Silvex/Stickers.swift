@@ -3,12 +3,12 @@ import SwiftUI
 
 enum StickerKind: CaseIterable { case pad, bolt, chip, save, puzzle, display, layers, cup, frames, star }
 
-/// The drawing of a sticker. `flat`: all of it in white, which the cut-out rim is made of.
+/// The drawing of a sticker. `flat`: all of it in black, which the cut-out rim is made of.
 private struct StickerArt: View {
     let kind:StickerKind
     let size:CGFloat
     var flat = false
-    private func tone(_ a:UInt32,_ b:UInt32) -> LinearGradient { LinearGradient(colors:flat ? [.white,.white]:[Color(rgb:a),Color(rgb:b)],startPoint:.top,endPoint:.bottom) }
+    private func tone(_ a:UInt32,_ b:UInt32) -> LinearGradient { LinearGradient(colors:flat ? [.black,.black]:[Color(rgb:a),Color(rgb:b)],startPoint:.top,endPoint:.bottom) }
     private func symbol(_ name:String,_ a:UInt32,_ b:UInt32,_ part:CGFloat) -> some View {
         Image(systemName:name).font(.system(size:size*part,weight:.bold)).foregroundStyle(tone(a,b))
     }
@@ -28,7 +28,7 @@ private struct StickerArt: View {
                     Capsule().fill(tone(0xD6AE50,0xD6AE50)).frame(width:60*u,height:4.5*u).offset(y:at)
                 }
                 RoundedRectangle(cornerRadius:9*u,style:.continuous).fill(tone(0x34343A,0x0C0C0E)).frame(width:48*u,height:48*u)
-                word(Hardware.chip.replacingOccurrences(of:"Apple ",with:"").components(separatedBy:" ")[0],0.30,0xFFFFFF)
+                word("M",0.36,0xFFFFFF)
             }
         case .save:
             ZStack(alignment:.top) {
@@ -41,7 +41,7 @@ private struct StickerArt: View {
         case .display:
             VStack(spacing:0) {
                 RoundedRectangle(cornerRadius:6*u,style:.continuous).fill(tone(0x2A2A2E,0x141416)).frame(width:62*u,height:41*u)
-                    .overlay(RoundedRectangle(cornerRadius:3*u,style:.continuous).fill(LinearGradient(colors:flat ? [.white]:[Color(rgb:0xFF9A5A),Color(rgb:0xE2568C),Color(rgb:0x5670FF)],startPoint:.topLeading,endPoint:.bottomTrailing)).padding(4*u))
+                    .overlay(RoundedRectangle(cornerRadius:3*u,style:.continuous).fill(LinearGradient(colors:flat ? [.black]:[Color(rgb:0xFF9A5A),Color(rgb:0xE2568C),Color(rgb:0x5670FF)],startPoint:.topLeading,endPoint:.bottomTrailing)).padding(4*u))
                 Rectangle().fill(tone(0x8E8E93,0xC7C7CC)).frame(width:12*u,height:8*u)
                 Capsule().fill(tone(0xD1D1D6,0xAEAEB2)).frame(width:28*u,height:4*u)
             }
@@ -62,7 +62,7 @@ private struct StickerArt: View {
     }
 }
 
-/// Cut out like a real one: the drawing, a white rim that follows its outline, and a short shadow on what it is stuck to.
+/// Cut out like a real one: the drawing, a black rim that follows its outline, and a short shadow on what it is stuck to.
 /// Drawn here, so there is no picture file, and sharp at any size. Decoration only.
 struct Sticker: View {
     let kind:StickerKind
@@ -71,7 +71,7 @@ struct Sticker: View {
     var body:some View {
         let rim = max(2.2,size*0.06)
         ZStack {
-            // A white copy at every angle makes the rim.
+            // A black copy at every angle makes the rim.
             ForEach(0..<24,id:\.self) { i in
                 let angle = Double(i)/24*2 * .pi
                 StickerArt(kind:kind,size:size,flat:true).offset(x:cos(angle)*rim,y:sin(angle)*rim)
@@ -107,18 +107,30 @@ struct StickerLid: View {
     }
 }
 
-/// The mark in its own light metal and blue, as on the icon.
+/// The mark on the lid: our star.
 struct BrandStrip: View {
     var body:some View {
-        Canvas { context,size in
-            let u = min(size.width/66,size.height/56)
-            func at(_ x:CGFloat,_ y:CGFloat) -> CGPoint { CGPoint(x:size.width/2+x*u,y:size.height/2+y*u) }
-            var strip = Path()
-            strip.addLines([at(25,-22),at(-12,-22),at(-23,-7),at(23,7),at(12,22),at(-25,22)])
-            context.stroke(strip,with:.linearGradient(
-                Gradient(stops:[.init(color:.white,location:0),.init(color:Color(rgb:0xC4C2BA),location:0.55),.init(color:Color(rgb:0x4A63F0),location:0.86)]),
-                startPoint:at(10,-24),endPoint:at(-14,26)),style:StrokeStyle(lineWidth:11.5*u,lineCap:.butt,lineJoin:.miter,miterLimit:3))
-        }
+        Canvas { context,size in NeonStar.draw(&context,CGPoint(x:size.width/2,y:size.height/2+size.height*0.03),min(size.width,size.height)*0.40,1,.now,haze:1.6) }
+    }
+}
+/// A chip with a name on it: which Macs something is made for.
+struct ChipSign: View {
+    let name:String
+    var size:CGFloat = 26
+    /// The family of this Mac's own chip, as "M1".
+    static var here:String { Hardware.chip.replacingOccurrences(of:"Apple ",with:"").components(separatedBy:" ")[0] }
+    var body:some View {
+        Canvas { context,box in
+            let u = box.width/100
+            for i in 0..<5 {
+                let p = (23+CGFloat(i)*13.5)*u
+                for pin in [CGRect(x:p-3.4*u,y:2*u,width:6.8*u,height:96*u),CGRect(x:2*u,y:p-3.4*u,width:96*u,height:6.8*u)] { context.fill(Path(roundedRect:pin,cornerRadius:2.6*u),with:.color(Color(rgb:0xEBBB52))) }
+            }
+            let plate = Path(roundedRect:CGRect(x:11*u,y:11*u,width:78*u,height:78*u),cornerRadius:16*u,style:.continuous)
+            context.fill(plate,with:.linearGradient(Gradient(colors:[Color(rgb:0x2E2E39),.black]),startPoint:CGPoint(x:20*u,y:10*u),endPoint:CGPoint(x:70*u,y:90*u)))
+            context.stroke(plate,with:.color(Look.now.pair[0]),lineWidth:3.4*u)
+            context.draw(Text(verbatim:name).font(.system(size:(name.count > 2 ? 25:35)*u,weight:.black)).foregroundStyle(.white),at:CGPoint(x:50*u,y:50*u))
+        }.frame(width:size,height:size).accessibilityElement().accessibilityLabel(Text(verbatim:name))
     }
 }
 

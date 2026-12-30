@@ -414,6 +414,11 @@ preset_next() {
   if [[ -n "${SILVEX_MODS:-}" ]]; then
     [[ "$SILVEX_MODS" == /* && -d "$SILVEX_MODS" ]] || fail 'The mods folder is missing. Open Mods in Silvex.'
     export SVX_MODS_DIR="Z:${SILVEX_MODS//\//\\}"
+    # Ours: Superman brings a loader of its own, which stands beside the engine. It runs together with the other mods, and
+    # the switch for all mods turns it off as well.
+    if [[ -f "$engine/target/x86_64-pc-windows-gnullvm/release/xinput1_4.dll" && -d "$engine/target/x86_64-pc-windows-gnullvm/release/packages/superman" ]]; then
+      export WINEDLLOVERRIDES="xinput1_4=n,b${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}"
+    fi
     print 'Mods on.'
   fi
   # Esc opens the game's menu and shows the mouse pointer. A click in the game hides it again.

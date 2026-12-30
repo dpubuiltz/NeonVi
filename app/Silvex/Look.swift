@@ -26,9 +26,9 @@ enum Look: String, CaseIterable, Identifiable {
     }
     private func tones(_ s:[UInt32],_ a:[UInt32],_ b:[UInt32],_ c:[UInt32],_ d:[UInt32]) -> [Color] { pick(s,a,b,c,d).map { Color(rgb:$0) } }
     var symbol: String { pick("star.fill","sun.horizon.fill","moon.stars.fill","water.waves","leaf.fill") }
-    var sky: [Color] { tones([0x0D0D14,0x15151F,0x20202C,0x2E2738],[0x140A33,0x4A1A78,0xC72E86,0xFF7A4D],[0x04030D,0x0C0A2E,0x2B1266,0x7A2AA0],[0x04263F,0x0A5E80,0x2FB9B4,0xFFD59A],[0x05150F,0x0F3D2C,0x4C8A4E,0xE6DC7A]) }
+    var sky: [Color] { tones([0x000000,0x040406,0x0A0A0E,0x15151B],[0x140A33,0x4A1A78,0xC72E86,0xFF7A4D],[0x04030D,0x0C0A2E,0x2B1266,0x7A2AA0],[0x04263F,0x0A5E80,0x2FB9B4,0xFFD59A],[0x05150F,0x0F3D2C,0x4C8A4E,0xE6DC7A]) }
     var sun: [Color] { tones([0xFFF6FB,0xFFA9D6,0xFF2F92],[0xFFE96B,0xFF8A4C,0xFF2E7E],[0xE8FBFF,0x8FB6FF,0x7A4DFF],[0xFFF6C2,0xFFC061,0xFF7E5F],[0xFBFFB0,0xD9E85A,0x7CC64B]) }
-    var water: [Color] { tones([0x1B1924,0x08080D],[0x7A1F66,0x0E0619],[0x2A1160,0x04030D],[0x0B7C86,0x03202E],[0x1B5A3A,0x03110C]) }
+    var water: [Color] { tones([0x0C0C10,0x000000],[0x7A1F66,0x0E0619],[0x2A1160,0x04030D],[0x0B7C86,0x03202E],[0x1B5A3A,0x03110C]) }
     var city: Color { tones([0x111119],[0x150827],[0x07051C],[0x052B3D],[0x061D14])[0] }
     /// The walls of the hotels, top and bottom.
     var wall: [Color] { tones([0x34343F,0x15151C],[0x3A2358,0x170C28],[0x3A2358,0x170C28],[0x3A2358,0x170C28],[0x3A2358,0x170C28]) }
@@ -43,10 +43,12 @@ enum Look: String, CaseIterable, Identifiable {
     /// The traffic.
     var paints: [Color] { tones([0x6D6D80,0xC9C9D8,0x4A4A5C,0x8E8EA3,0x34343F],[0x2FB9C8,0xD9D3E6,0xE8A33A,0x7A56D8,0x4C5570],[0x2FB9C8,0xD9D3E6,0xE8A33A,0x7A56D8,0x4C5570],[0x2FB9C8,0xD9D3E6,0xE8A33A,0x7A56D8,0x4C5570],[0x2FB9C8,0xD9D3E6,0xE8A33A,0x7A56D8,0x4C5570]) }
     /// The air far away, and the houses: roofs, walls that face us, walls that do not.
-    var haze: UInt32 { pick(0x3A2338,0x7A2C6E,0x35206B,0x1C6E80,0x3E6B45) }
-    var stone: (UInt32,UInt32,UInt32) { pick((0x3B3B49,0x2A2A35,0x15151D),(0x4B2E66,0x35204F,0x1B0F2E),(0x2C2A63,0x1E1C49,0x0E0D28),(0x1F5C6E,0x164555,0x0A2733),(0x2D5A41,0x1F4531,0x0D241A)) }
+    var haze: UInt32 { pick(0x17171E,0x7A2C6E,0x35206B,0x1C6E80,0x3E6B45) }
+    var stone: (UInt32,UInt32,UInt32) { pick((0x33333D,0x22222A,0x0E0E13),(0x4B2E66,0x35204F,0x1B0F2E),(0x2C2A63,0x1E1C49,0x0E0D28),(0x1F5C6E,0x164555,0x0A2733),(0x2D5A41,0x1F4531,0x0D241A)) }
     /// The neon as numbers, for what is mixed with it.
     var tint: (Double,Double,Double) { pick((1,0.45,0.72),(1,0.52,0.56),(0.68,0.58,1),(0.42,0.90,0.90),(0.56,0.92,0.55)) }
+    /// How much of the neon lies in the air. Little of it on black, or the black turns dark red.
+    var wash: Double { pick(0.22,0.70,0.70,0.70,0.70) }
     var dots: Int { pick(60,46,140,0,14) }
     var blend: LinearGradient { LinearGradient(colors:pair,startPoint:.topLeading,endPoint:.bottomTrailing) }
 }
@@ -59,7 +61,7 @@ struct Seeded {
     }
 }
 
-/// Our star: five points, plain white, straight edges, and neon light around it. It is a path, so it is as sharp on a 4K screen as in
+/// Our star: five points, plain white, straight edges, a thick black rim, and neon light around that. It is a path, so it is as sharp on a 4K screen as in
 /// the menu bar.
 enum NeonStar {
     static func path(_ c: CGPoint,_ r: CGFloat,round: CGFloat = 0.012) -> Path {
@@ -76,18 +78,24 @@ enum NeonStar {
     /// `power` 0 is a dark star, 1 burns with full light. `haze`: how far its light reaches, in radii.
     static func draw(_ context: inout GraphicsContext,_ c: CGPoint,_ r: CGFloat,_ power: Double,_ look: Look,haze: CGFloat = 0) {
         let star = path(c,r)
-        context.fill(star,with:.color(Color(rgb:0x3C3B4A).opacity(0.85*(1-power))))
-        guard power > 0 else { return }
+        let rim = StrokeStyle(lineWidth:r*0.24,lineJoin:.miter,miterLimit:8)
+        guard power > 0 else {
+            context.stroke(star,with:.color(.black),style:rim)
+            context.fill(star,with:.color(Color(rgb:0x3C3B4A)))
+            return
+        }
         if haze > 0 {
             context.fill(Path(ellipseIn:CGRect(x:c.x-r*haze,y:c.y-r*haze,width:2*r*haze,height:2*r*haze)),
-                         with:.radialGradient(Gradient(colors:[look.pair[0].opacity(0.55*power),look.pair[0].opacity(0.14*power),look.pair[0].opacity(0)]),center:c,startRadius:r*0.25,endRadius:r*haze))
+                         with:.radialGradient(Gradient(colors:[look.pair[0].opacity(0.26*power),look.pair[0].opacity(0.05*power),look.pair[0].opacity(0)]),center:c,startRadius:r*0.25,endRadius:r*haze))
         }
-        for (blur,grown,strength) in [(CGFloat(0.50),CGFloat(1.12),0.95),(0.20,1.06,1),(0.06,1.02,0.90)] {
+        for (blur,grown,strength) in [(CGFloat(0.26),CGFloat(1.40),0.80),(0.12,1.40,1),(0.04,1.37,1)] {
             context.drawLayer { layer in
                 layer.addFilter(.blur(radius:r*blur))
                 layer.fill(path(c,r*grown),with:.color(look.pair[0].opacity(strength*power)))
             }
         }
+        context.stroke(star,with:.color(.black),style:rim)
+        context.fill(star,with:.color(Color(rgb:0x3C3B4A)))
         context.fill(star,with:.linearGradient(Gradient(colors:[Color.white.opacity(power),Color(rgb:0xF7F2FA).opacity(power)]),startPoint:CGPoint(x:c.x,y:c.y-r),endPoint:CGPoint(x:c.x,y:c.y+r)))
     }
 }
@@ -123,10 +131,10 @@ struct Scenery: View {
                 context.fill(all,with:.radialGradient(Gradient(colors:[color.opacity(strength),color.opacity(0)]),center:centre,startRadius:0,endRadius:r*w))
             }
             if quiet {
-                context.fill(all,with:.linearGradient(Gradient(colors:[look.sky[0],Color(rgb:0x07050C)]),startPoint:.zero,endPoint:CGPoint(x:0,y:h)))
-                light(0.98,-0.05,0.62,look.pair[0],0.50)
-                light(0.45,1.12,0.52,look.pair[1],0.26)
-                light(0.0,0.35,0.42,look.sky[1],0.60)
+                context.fill(all,with:.linearGradient(Gradient(colors:[look.sky[0],Color(rgb:0x020204)]),startPoint:.zero,endPoint:CGPoint(x:0,y:h)))
+                light(0.98,-0.05,0.62,look.pair[0],0.50*look.wash)
+                light(0.45,1.12,0.52,look.pair[1],0.26*look.wash)
+                light(0.0,0.35,0.42,look.sky[1],0.60*look.wash)
                 return
             }
             var random = Seeded(state:11)
@@ -136,9 +144,9 @@ struct Scenery: View {
                 let p = CGPoint(x:random.next()*w,y:random.next()*BirdView(stage:stage).horizon), d = 0.8+random.next()*1.6
                 context.fill(Path(ellipseIn:CGRect(x:p.x,y:p.y,width:d,height:d)),with:.color(.white.opacity(0.25+0.6*Double(random.next()))))
             }
-            light(0.90,0.05,0.30,look.pair[0],0.34)
-            light(0.60,0.18,0.42,look.pair[0],0.16)
-            light(0.30,0.16,0.40,look.pair[1],0.10)
+            light(0.90,0.05,0.30,look.pair[0],0.34*look.wash)
+            light(0.60,0.18,0.42,look.pair[0],0.16*look.wash)
+            light(0.30,0.16,0.40,look.pair[1],0.10*look.wash)
             let bird = BirdView(stage:stage)
             bird.ground(&context,look)
             let shore = horizon+stage.road

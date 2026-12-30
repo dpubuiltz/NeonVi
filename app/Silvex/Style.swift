@@ -21,7 +21,7 @@ extension Color {
                   blue: Double(rgb&255)/255, opacity:1)
     }
     static let ground = Color(rgb:0x000000)
-    static var well: Color { Look.now == .stars ? Color(rgb:0x13131B):Color(rgb:0x0D0915) }
+    static var well: Color { Look.now == .stars ? Color(rgb:0x0A0A0D):Color(rgb:0x08070B) }
     static let paper = Color(rgb:0xF5F5F7)
     static let soft = Color(rgb:0xA1A1A8)
     static var signal: Color { Look.now.pair[0] }

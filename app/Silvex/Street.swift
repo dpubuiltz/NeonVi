@@ -258,7 +258,7 @@ struct StarRow: View {
         Canvas { context,size in
             for i in 0..<6 {
                 let (power,pop) = Self.power(i,time)
-                NeonStar.draw(&context,Self.place(i,size.width),(16+5*pop)*(1+0.018*CGFloat(sin(time*2.1+Double(i)*0.8))),power,look,haze:2.7)
+                NeonStar.draw(&context,Self.place(i,size.width),(13+4*pop)*(1+0.018*CGFloat(sin(time*2.1+Double(i)*0.8))),power,look,haze:3.2)
             }
         }.accessibilityHidden(true)
     }

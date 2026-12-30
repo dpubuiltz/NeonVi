@@ -94,6 +94,12 @@ struct Graphics: Codable, Equatable {
     // Ours, for every Mac. On for M1 and M2, where they are tested, off for the others unless turned on.
     var fullFrames: Bool?
     var lighterLoad: Bool?
+    // Ours: the mode for M1 and M2. It stays this mode when its own options change.
+    var earlyMode: Bool?
+    /// The render scale that belongs to a finished size in that mode. 0 is faster, 1 balanced, 2 sharper: about as many pixels each time.
+    static func share(_ size: Output,_ level: Int) -> Int { size == .qhd ? [43,45,49][level] : max(45,Int(([486.0,540,626][level]/Double(size.rawValue)*100).rounded())) }
+    var fineness: Int { (0...2).min { abs(Self.share(output,$0)-percent) < abs(Self.share(output,$1)-percent) } ?? 1 }
+    mutating func fit(_ size: Output,_ level: Int) { output = size; upscalerMode = nil; scale = Self.share(size,level) }
     // The game's own quality levels above Series S. Off unless turned on.
     var richPlants: Bool?
     var richLight: Bool?
@@ -199,7 +205,7 @@ struct Graphics: Codable, Equatable {
     /// Measured on an M1 Pro with 16 GB: 45 shown from 15 real ones standing still, 12 to 14 real ones on a drive.
     static var m1: Self {
         var g = Graphics(preset:7,output:.full,scale:50,generation:true,multiplier:3)
-        g.presentHz = 15; g.lightWorld = true; g.screenBlur = false; g.heatHaze = false; g.quickResponse = false
+        g.presentHz = 15; g.lightWorld = true; g.screenBlur = false; g.heatHaze = false; g.quickResponse = false; g.earlyMode = true
         return g
     }
     static var airM5 = Hardware.fanless && Hardware.chip.hasSuffix(" M5")
@@ -210,7 +216,7 @@ struct Graphics: Codable, Equatable {
         return airM5 && choice.preset == 7 && !linked ? home : refined(choice.base,linked:linked)
     }
     /// The name of the set, or of the preset it started from.
-    var title: String { self == .forty ? "Steady 40" : self == .best ? "Best picture" : Self.early && self == .m1 ? "Made for M1 and M2" : Self.airM5 && self == .home ? "MacBook Air M5" : base.name }
+    var title: String { self == .forty ? "Steady 40" : self == .best ? "Best picture" : earlyMode == true ? "M1 and M2" : Self.airM5 && self == .home ? "MacBook Air M5" : base.name }
     /// What the set was in earlier builds of 2.4.0.
     static var earlierForty: [Self] { var g = air(fine:false); g.steadyForty = true; return [g] }
     /// Forty shown a second, the lightest world to have the most real frames under them, and a third fewer pictures to make

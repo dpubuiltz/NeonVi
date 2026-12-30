@@ -42,7 +42,9 @@ struct Sidebar: View {
             if let page = Links.coffee {
                 Button { Links.open(page) } label: { face("cup.and.saucer.fill","Coffee") }.buttonStyle(.plain).help(page.absoluteString)
             }
-        }.padding(.bottom,8).frame(width:Self.width).frame(maxHeight:.infinity).liquidGlass(26)
+        }.padding(.bottom,8).frame(width:Self.width).frame(maxHeight:.infinity)
+            // Black, whatever lies behind it.
+            .background(Color.black.opacity(0.90),in:RoundedRectangle(cornerRadius:26,style:.continuous))
     }
 }
 

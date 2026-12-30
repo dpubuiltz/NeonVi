@@ -100,20 +100,17 @@ struct GuideView: View {
     private let clock = Timer.publish(every:4,on:.main,in:.common).autoconnect()
     private var ready:Bool { !store.needsEngine && !store.installing }
 
-    // MARK: The mark, folded one stroke further with every step
+    // MARK: Six stars, and more of them burn with every step
 
     private var strokes:Double {
         if step < Self.last { return Double(step+1) }
         return ready ? 5 : 4 + (store.installing ? store.setupProgress.fraction ?? 0 : 0)
     }
     private func strip(_ width:CGFloat) -> some View {
-        let line = StrokeStyle(lineWidth:width*0.18,lineJoin:.miter,miterLimit:3)
-        return ZStack {
-            FoldedS().stroke(Color.paper.opacity(0.10),style:line)
-            FoldedS().trim(from:0,to:FoldedS.portion(strokes)).stroke(
-                LinearGradient(stops:[.init(color:.white,location:0),.init(color:Color(rgb:0xC4C2BA),location:0.55),.init(color:Color(rgb:0x4A63F0),location:0.86)],
-                               startPoint:UnitPoint(x:0.66,y:0.07),endPoint:UnitPoint(x:0.27,y:0.96)),style:line)
-        }.frame(width:width,height:width*0.9)
+        let r:CGFloat = width < 100 ? 11:25, gap = r*2.9, lit = strokes*1.2
+        return Canvas { context,size in
+            for i in 0..<6 { NeonStar.draw(&context,CGPoint(x:size.width/2+(CGFloat(i)-2.5)*gap,y:size.height/2),r,max(0,min(1,lit-Double(i))),.now,haze:2.6) }
+        }.frame(width:gap*6+r*3,height:r*4.4)
             .environment(\.layoutDirection,.leftToRight)
             .accessibilityElement(children:.ignore).accessibilityLabel(tr("Step \(step+1) of \(Self.last+1)"))
     }

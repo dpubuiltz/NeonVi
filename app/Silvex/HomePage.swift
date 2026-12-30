@@ -192,13 +192,14 @@ struct ModePicker:View {
     @ObservedObject var store:Store
     private static func hint(_ id:Int) -> String {
         if id == 0 { return "Silvex picks what suits this Mac. Press 0." }
+        if id == 12 { return "Faster shapes, and three frames for each real one. Its options are on the Graphics page" }
         if id == 40 { return "Aims at 40 frames a second on screen, with fewer pictures to make than 60" }
         let preset = Preset.find(id)
         return "\(preset.hint) Press \(preset.position)."
     }
     var body:some View {
         let selected = store.picked
-        let names = store.picks.map { id in (id,id == 40 ? "Steady 40" : Preset.find(id).name) }
+        let names = store.picks.map { id in (id,id == 40 ? "Steady 40" : id == 12 ? "M1 and M2" : Preset.find(id).name) }
         return HStack(spacing:12) {
             GlassPicker(choices:[(0,"Automatic")] + names,
                         selected:Binding(get:{ selected },set:{ id in

@@ -224,14 +224,16 @@ extension Store {
     }
     /// The choices beside Automatic, and what the keys 1 to 5 pick. A MacBook Air M5 has Steady 40 where others have the
     /// largest picture, which is for chips with a fan. 40 stands for that set: it is no preset of its own.
-    var picks:[Int] { Graphics.easy && modernEngine && canTune ? Preset.visible.dropLast().map(\.id) + [40] : Preset.visible.map(\.id) }
+    /// 12 stands for the mode for M1 and M2, which only these Macs show.
+    var picks:[Int] { Graphics.early && modernEngine && canTune ? [12] + Preset.visible.map(\.id) : Graphics.easy && modernEngine && canTune ? Preset.visible.dropLast().map(\.id) + [40] : Preset.visible.map(\.id) }
     var picked:Int? {
         if library.automatic { return 0 }
-        return picks.first { library.graphics == ($0 == 40 ? .forty : profile(.find($0))) }
+        if library.graphics.earlyMode == true { return picks.contains(12) ? 12:nil }
+        return picks.first { $0 != 12 && library.graphics == ($0 == 40 ? .forty : profile(.find($0))) }
     }
     func pick(_ id:Int) {
         guard !locked, game?.supportsTuning != false else { return }
-        if id == 0 { library.automatic = true } else if id == 40 { library.graphics = .forty } else { chooseProfile(.find(id)) }
+        if id == 0 { library.automatic = true } else if id == 40 { library.graphics = .forty } else if id == 12 { library.graphics = .m1 } else { chooseProfile(.find(id)) }
     }
     func chooseProfile(_ preset:Preset) {
         guard !locked else { return }

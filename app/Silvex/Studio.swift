@@ -55,6 +55,27 @@ struct GraphicsPanel: View {
             Toggle(tr(title),isOn:Binding(get:{store.library.graphics[keyPath:path] ?? usual},set:{store.library.graphics[keyPath:path] = $0 == usual ? nil : $0})).toggleStyle(.switch)
         }
     }
+    private func change(_ edit:(inout Graphics) -> Void) { var next = store.library.graphics; edit(&next); store.library.graphics = next }
+    /// The options of the mode for M1 and M2, in one place.
+    @ViewBuilder private var early:some View {
+        let config = store.library.graphics
+        HStack(spacing:7) {
+            ChipSign(name:"M1",size:34)
+            ChipSign(name:"M2",size:34)
+            Text(tr:"Options for M1 and M2").font(.system(size:15,weight:.heavy).width(.expanded)).padding(.leading,5)
+        }.padding(.top,30).padding(.bottom,4).accessibilityAddTraits(.isHeader)
+        Row(title:"Resolution",detail:config.output == .qhd ? "Experimental. The finest edges, for some of the real frames" : "The size of the finished picture") {
+            GlassPicker(Binding(get:{config.output},set:{ size in change { $0.fit(size,$0.fineness) } }),[(Output.hd,"720p"),(.plus,"936p"),(.full,"1080p"),(.qhd,"1440p test")])
+        }
+        Row(title:"Picture",detail:["More real frames, a little softer","The balance we tested","Sharper, for fewer real frames"][config.fineness] + ". The game draws \(config.render)") {
+            GlassPicker(Binding(get:{config.fineness},set:{ level in change { $0.fit($0.output,level) } }),[(0,"Faster"),(1,"Balanced"),(2,"Sharper")])
+        }
+        Row(title:"Frames shown for each real one",detail:config.frames == 4 ? "The most frames on screen. The controls lag a little more" : config.frames == 3 ? "The most even on an M1 Pro" : "The least lag") {
+            GlassPicker(Binding(get:{config.frames},set:{ count in change { $0.generate(count) } }),[(2,"2x"),(3,"3x"),(4,"4x")])
+        }
+        option("Lighter world","Fewer cars and people, and a shorter view. Keeps more real frames in the city",\.lightWorld,usual:false)
+        option("HDR test","Experimental. The game's own HDR picture, not tuned for our engine yet",\.hdr,usual:false)
+    }
     @ViewBuilder private var fixes:some View {
         Heading("Picture fixes","wand.and.stars")
         option("Steady edges","Stops railings, wires and window bars from blinking",\.steadyEdges,usual:store.library.graphics.finished)
@@ -268,6 +289,7 @@ struct GraphicsPanel: View {
                     SetCards(store:store)
                     Text(tr:!store.canTune && store.game != nil ? "This linked game uses its own presets." : why).font(.system(size:12)).foregroundStyle(Color.soft).padding(.leading,4)
                 }.padding(.top,20)
+                if Graphics.early && store.modernEngine && store.library.graphics.earlyMode == true { early }
                 Inspector(config:store.library.graphics,modern:store.modernEngine).padding(.top,18)
                 air
                 Row(title:"Share settings",detail:"Your code is \(store.setupCode). Enter it in Silvex on another Mac for the same graphics",reset:store.canUndoShared && !store.locked ? { store.undoShared() } : nil) {
@@ -291,16 +313,29 @@ struct GraphicsPanel: View {
 /// The sets side by side: what each is for, and what it draws.
 struct SetCards: View {
     @ObservedObject var store:Store
-    private static let use = [6:"No made frames, for the quickest response",7:"The smoothest choice, and the coolest",8:"A sharper picture. Runs hotter",9:"The largest picture, for a Mac with a fan",10:"For a Mac that runs out of memory",40:"Even motion on a Mac without a fan"]
+    private static let use = [12:"Our own mode, with faster shapes. Its options are below",6:"No made frames, for the quickest response",7:"The smoothest choice, and the coolest",8:"A sharper picture. Runs hotter",9:"The largest picture, for a Mac with a fan",10:"For a Mac that runs out of memory",40:"Even motion on a Mac without a fan"]
+    /// The chips a mode is made for, as Automatic picks it for them.
+    private static func chips(_ id:Int) -> [String] {
+        switch id {
+        case 0: return [ChipSign.here]
+        case 12: return ["M1","M2"]
+        case 7: return ["M3","M4","M5"]
+        case 8: return ["Pro"]
+        case 9: return ["Max"]
+        case 40: return ["M5"]
+        default: return []
+        }
+    }
     private func card(_ id:Int) -> some View {
         let on = store.picked == id, shape = RoundedRectangle(cornerRadius:14,style:.continuous)
-        let config:Graphics = id == 0 ? .auto() : id == 40 ? .forty : store.profile(.find(id))
+        let config:Graphics = id == 0 ? .auto() : id == 12 ? .m1 : id == 40 ? .forty : store.profile(.find(id))
         let rate = config.resolvedRate() ?? 30
         return Button { store.pick(id) } label: {
             VStack(alignment:.leading,spacing:4) {
                 HStack {
-                    Text(tr:id == 0 ? "Automatic" : id == 40 ? "Steady 40" : Preset.find(id).name).font(.system(size:14,weight:.semibold)).lineLimit(1)
+                    Text(tr:id == 0 ? "Automatic" : id == 12 ? "M1 and M2" : id == 40 ? "Steady 40" : Preset.find(id).name).font(.system(size:14,weight:.semibold)).lineLimit(1)
                     Spacer(minLength:6)
+                    HStack(spacing:3) { ForEach(Self.chips(id),id:\.self) { ChipSign(name:$0) } }
                     Image(systemName:on ? "checkmark.circle.fill":"circle").font(.system(size:16)).foregroundStyle(on ? Color.paper:Color.soft.opacity(0.5))
                 }
                 Text(tr:id == 0 ? "Silvex picks what suits this Mac" : Self.use[id] ?? Preset.find(id).hint).font(.system(size:12)).foregroundStyle(Color.soft).lineLimit(2).multilineTextAlignment(.leading)
