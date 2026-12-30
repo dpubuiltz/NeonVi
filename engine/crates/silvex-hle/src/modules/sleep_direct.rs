@@ -16,6 +16,14 @@
 //! returns at once. `audio`: the title's audio threads only. `1`: timed
 //! sleeps of every thread; `Sleep(0)` still only on audio threads, since
 //! other threads spin on it and would hold a core.
+//!
+//! `SVX_SPIN_REST=<microseconds>` (off unless set; 50 to 1000; with `SVX_SLEEP_DIRECT=1` only): one of the
+//! title's frame threads does spin. It asks some 450,000 times a second, 20 ms of a frame of 65, whether what it waits
+//! for is there, and calls `Sleep(0)` in between. Each of those yields: that holds a third of a fast core for nothing,
+//! whose heat a hot Mac takes from the clock of all of them, and with every core busy a yield puts the thread behind
+//! all others for up to 10 ms, so it sees late that it can go on. With the switch the first [`FREE`] such calls in a
+//! row return at once and each one after them is a wait of that many microseconds, without a yield. The audio threads
+//! keep what they have.
 #![allow(non_snake_case)]
 
 use std::cell::Cell;
@@ -65,6 +73,92 @@ pub(crate) fn mark_audio_thread() {
     AUDIO.with(|a| a.set(true));
 }
 
+/// `Sleep(0)` calls in a row, each within [`IN_A_ROW`] of the end of the one before, that return at once.
+const FREE: u32 = 16;
+const IN_A_ROW: std::time::Duration = std::time::Duration::from_micros(200);
+
+/// `SVX_SPIN_REST`, in microseconds; 0: off.
+fn rest_us() -> u32 {
+    static REST: OnceLock<u32> = OnceLock::new();
+    *REST.get_or_init(|| {
+        let us = parse_rest(std::env::var("SVX_SPIN_REST").ok().as_deref());
+        if us != 0 {
+            tracing::info!(us, "SVX_SPIN_REST: a thread of the title that spins on Sleep(0) rests between its looks");
+        }
+        us
+    })
+}
+
+pub(crate) fn parse_rest(value: Option<&str>) -> u32 {
+    match value.and_then(|v| v.trim().parse::<u32>().ok()) {
+        None | Some(0) => 0,
+        Some(us) => us.clamp(50, 1000),
+    }
+}
+
+/// `SVX_SPIN_REST_TURNS=<seconds>`, for a test: the switch works and does not in turn, that long each.
+#[cfg(windows)]
+fn rest_now() -> u32 {
+    use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+    static TURNS: OnceLock<(u64, std::time::Instant)> = OnceLock::new();
+    static TURN: AtomicU64 = AtomicU64::new(u64::MAX);
+    let us = rest_us();
+    if us == 0 {
+        return 0;
+    }
+    let (seconds, start) = *TURNS.get_or_init(|| {
+        let s = std::env::var("SVX_SPIN_REST_TURNS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+        (s, std::time::Instant::now())
+    });
+    if seconds == 0 {
+        return us;
+    }
+    let turn = start.elapsed().as_secs() / seconds;
+    if TURN.swap(turn, Relaxed) != turn {
+        tracing::info!(on = turn % 2 == 1, "SVX_SPIN_REST_TURNS");
+    }
+    if turn % 2 == 1 { us } else { 0 }
+}
+
+/// How many calls in a row this one makes, `since` the end of the one before it (`None`: the first), which was the
+/// `row`th.
+pub(crate) fn in_a_row(since: Option<std::time::Duration>, row: u32) -> u32 {
+    if since.is_some_and(|d| d < IN_A_ROW) { row.saturating_add(1) } else { 0 }
+}
+
+/// A `Sleep(0)` with the switch on.
+#[cfg(windows)]
+fn spin(us: u32) {
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn NtWaitForSingleObject(handle: *mut std::ffi::c_void, alertable: u8, timeout: *const i64) -> i32;
+    }
+    thread_local! {
+        static LAST: Cell<(Option<std::time::Instant>, u32)> = const { Cell::new((None, 0)) };
+    }
+    let (last, row) = LAST.with(Cell::get);
+    let row = in_a_row(last.map(|t| t.elapsed()), row);
+    let event = never();
+    if row < FREE || event == 0 {
+        std::hint::spin_loop();
+    } else {
+        // `WaitForSingleObject` counts in milliseconds, this in 100 ns; below zero: from now.
+        let limit = -(i64::from(us) * 10);
+        // SAFETY: a wait on our own live handle; the limit lives through the call.
+        unsafe { NtWaitForSingleObject(event as _, 0, &limit) };
+    }
+    LAST.with(|l| l.set((Some(std::time::Instant::now()), row)));
+}
+
+/// An unnamed manual-reset event that nothing sets, kept for the life of the process; 0: none could be made.
+#[cfg(windows)]
+fn never() -> usize {
+    use windows_sys::Win32::System::Threading::CreateEventW;
+    static NEVER: OnceLock<usize> = OnceLock::new();
+    // SAFETY: no name and no security attributes.
+    *NEVER.get_or_init(|| unsafe { CreateEventW(std::ptr::null(), 1, 0, std::ptr::null()) } as usize)
+}
+
 /// What a `Sleep(ms)` on this thread does.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Action {
@@ -86,15 +180,14 @@ pub(crate) fn action(mode: Mode, audio: bool, ms: u32) -> Action {
 /// `Sleep(ms)` for the title: the host's, or the one without the yield.
 #[cfg(windows)]
 pub(crate) fn sleep(ms: u32) {
-    use windows_sys::Win32::System::Threading::{CreateEventW, Sleep, WaitForSingleObject};
+    use windows_sys::Win32::System::Threading::{Sleep, WaitForSingleObject};
     match action(mode(), AUDIO.with(Cell::get), ms) {
+        Action::Host if ms == 0 && mode() == Mode::All && rest_now() != 0 => spin(rest_us()),
         // SAFETY: the title's call, passed on.
         Action::Host => unsafe { Sleep(ms) },
         Action::Return => std::hint::spin_loop(),
         Action::Wait => {
-            static NEVER: OnceLock<usize> = OnceLock::new();
-            // SAFETY: an unnamed manual-reset event that nothing sets, kept for the life of the process.
-            let event = *NEVER.get_or_init(|| unsafe { CreateEventW(std::ptr::null(), 1, 0, std::ptr::null()) } as usize);
+            let event = never();
             if event == 0 {
                 // SAFETY: as above.
                 unsafe { Sleep(ms) }
@@ -130,6 +223,15 @@ mod tests {
         assert_eq!(parse(Some("0")), Mode::Off);
         assert_eq!(parse(Some("audio")), Mode::Audio);
         assert_eq!(parse(Some("1")), Mode::All);
+    }
+
+    #[test]
+    fn a_spinning_thread_rests() {
+        assert_eq!([None, Some("0"), Some("x"), Some("10"), Some("200"), Some("9999")].map(parse_rest), [0, 0, 0, 50, 200, 1000]);
+        let (near, far) = (std::time::Duration::from_micros(2), std::time::Duration::from_millis(5));
+        assert_eq!(in_a_row(None, 9), 0);
+        assert_eq!(in_a_row(Some(near), 9), 10);
+        assert_eq!(in_a_row(Some(far), 9), 0);
     }
 
     #[test]

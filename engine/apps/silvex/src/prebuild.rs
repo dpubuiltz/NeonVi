@@ -74,11 +74,14 @@ const FIRST_GRAPHICS_STAGES: &[HwStage] = &[HwStage::Vs, HwStage::Ms];
 enum Job {
     Graphics(usize),
     Compute(usize),
+    /// A graphics record drawing into its first target alone (`Prebuild::first_target_only`).
+    FirstTarget(usize),
 }
 
 pub fn run(paths: &[PathBuf], threads: usize, recent: bool) -> Result<()> {
     let started = Instant::now();
     let metal = std::env::var("SVX_GPU").is_ok_and(|v| v.eq_ignore_ascii_case("metal"));
+    let forms = metal && forms_only();
     let cfg = silvex_core::Config::load()?;
     if metal {
         pipeline::enable_prebuild_mode();
@@ -188,7 +191,7 @@ pub fn run(paths: &[PathBuf], threads: usize, recent: bool) -> Result<()> {
     // A job's pipeline, or why it has none.
     let prepare = |job: Job| -> Result<Prebuild, String> {
         let g = match job {
-            Job::Graphics(i) => &graphics[i],
+            Job::Graphics(i) | Job::FirstTarget(i) => &graphics[i],
             Job::Compute(i) => {
                 let record = &compute[i];
                 if let Some((cs, _)) = container(record.stage.program, Some(record.shader_hash), &[HwStage::Cs]) {
@@ -225,7 +228,11 @@ pub fn run(paths: &[PathBuf], threads: usize, recent: bool) -> Result<()> {
         let stream = pipelines::stream(g, &named, &first, mesh, pixel.as_deref()).map_err(unnamed_state)?;
         // SAFETY: the stream points at `first`, `pixel` and its own input
         // elements, all alive here.
-        Ok(unsafe { Prebuild::graphics(stream.bytes()) })
+        let made = unsafe { Prebuild::graphics(stream.bytes()) };
+        match job {
+            Job::FirstTarget(_) => made.first_target_only().ok_or_else(|| "no pipeline of the first target".to_owned()),
+            _ => Ok(made),
+        }
     };
 
     // A job's shaders as a run names them (diagnostics).
@@ -236,7 +243,7 @@ pub fn run(paths: &[PathBuf], threads: usize, recent: bool) -> Result<()> {
         };
         let names = match job {
             Job::Compute(i) => vec![label("compute", compute[i].stage.program, Some(compute[i].shader_hash), &[HwStage::Cs])],
-            Job::Graphics(i) => {
+            Job::Graphics(i) | Job::FirstTarget(i) => {
                 let g = &graphics[i];
                 let [ps, vs, gs, ..] = g.stages;
                 let first = vs
@@ -285,11 +292,33 @@ pub fn run(paths: &[PathBuf], threads: usize, recent: bool) -> Result<()> {
     let listed = AtomicUsize::new(0);
     each(&jobs, threads, |job| match prepare(job) {
         Ok(p) if keys_only.is_some() => {
-            lock(&lines).push(format!("{}\t{job:?}\t{}", p.key(), p.describe()))
+            lock(&lines).push(format!("{}\t{job:?}\t{}", p.key(), p.describe()));
+            if forms && let (Job::Graphics(i), Some([own, back])) = (job, p.first_target_keys()) {
+                lock(&lines).push(format!("{own}\t{:?}\t{back}\t", Job::FirstTarget(i)));
+            }
         }
         Ok(p) => {
             let key = p.key();
             let early = pipeline::wanted_early(&key);
+            if forms {
+                let choose = |key: String, job: Job| {
+                    if !lock(&selected).insert(key.clone()) {
+                        return;
+                    }
+                    if pipeline::form_prepared(&key) {
+                        listed.fetch_add(1, Ordering::Relaxed);
+                    } else {
+                        lock(&todo).push((!pipeline::wanted_early(&key), job));
+                    }
+                };
+                if let (true, Job::Graphics(i)) = (p.is_mesh(), job) {
+                    choose(key, job);
+                    if let Some(only) = p.first_target_only() {
+                        choose(only.key(), Job::FirstTarget(i));
+                    }
+                }
+                return;
+            }
             if recent && !early {
                 return;
             }
@@ -332,6 +361,12 @@ pub fn run(paths: &[PathBuf], threads: usize, recent: bool) -> Result<()> {
             }
             return Ok(());
         }
+    } else if forms {
+        println!("Compute forms: {} mesh pipelines, {listed} prepared before, {} to make", todo.len() + listed, todo.len());
+        lock(&skipped).clear();
+        if todo.is_empty() {
+            return Ok(());
+        }
     } else if metal && todo.is_empty() && listed > 0 {
         println!("Metal pipelines: all {listed} pipelines already cached");
         return Ok(());
@@ -351,6 +386,19 @@ pub fn run(paths: &[PathBuf], threads: usize, recent: bool) -> Result<()> {
             .map(|_| {
                 s.spawn(|| {
                     while let Some(&job) = todo.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        if forms {
+                            if stop_asked() {
+                                break;
+                            }
+                            match prepare(job).and_then(|p| p.make_form()) {
+                                Ok(()) => {
+                                    resolved.fetch_add(1, Ordering::Relaxed);
+                                    pipeline::save_forms(false);
+                                }
+                                Err(why) => skip(why),
+                            }
+                            continue;
+                        }
                         if let Err(why) = prepare(job).and_then(|p| p.make()) {
                             skip(why);
                         } else if metal {
@@ -360,7 +408,7 @@ pub fn run(paths: &[PathBuf], threads: usize, recent: bool) -> Result<()> {
                 })
             })
             .collect();
-        let (n, what) = (todo.len(), "pipelines to make");
+        let (n, what) = (todo.len(), if forms { "forms to make" } else { "pipelines to make" });
         crate::translate::report(pack_path, n, what, &next, started, &workers, || {
             if metal {
                 return format!("; {} Metal states resolved", resolved.load(Ordering::Relaxed));
@@ -369,6 +417,23 @@ pub fn run(paths: &[PathBuf], threads: usize, recent: bool) -> Result<()> {
             format!("; {made} made, {loaded} found in the library")
         });
     });
+    if forms {
+        pipeline::save_forms(true);
+        let made = resolved.into_inner();
+        println!(
+            "Compute forms: {made} made in {:.0} s, {} left{}",
+            started.elapsed().as_secs_f64(),
+            todo.len() - made,
+            if stop_asked() { " (stopped, the next start goes on)" } else { "" }
+        );
+        if let Some(summary) = pipeline::metal_archive_summary() {
+            println!("metal_archive    {summary}");
+        }
+        for (why, n) in lock(&skipped).iter() {
+            println!("  {n:>7}  skipped: {why}");
+        }
+        return Ok(());
+    }
     if metal {
         pipeline::save_pipeline_cache();
         let [hits, added, failed, saved] = pipeline::finish_metal_prebuild()
@@ -410,6 +475,16 @@ pub fn run(paths: &[PathBuf], threads: usize, recent: bool) -> Result<()> {
         println!("  {n:>7}  skipped: {why}");
     }
     Ok(())
+}
+
+/// `SVX_PREPARE_FORMS=1`: only the compute forms (`SVX_MESH_COMPUTE=1`) of mesh pipelines not prepared yet.
+pub(crate) fn forms_only() -> bool {
+    std::env::var("SVX_PREPARE_FORMS").is_ok_and(|v| v == "1")
+}
+
+/// Whether the file `SVX_PREPARE_STOP` names is there: the forms made so far are kept and the rest is left.
+fn stop_asked() -> bool {
+    std::env::var_os("SVX_PREPARE_STOP").is_some_and(|p| std::path::Path::new(&p).exists())
 }
 
 fn unnamed_state(error: Unnamed) -> String {

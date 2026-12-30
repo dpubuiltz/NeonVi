@@ -9,6 +9,7 @@
 // More waiting than one rendered frame's `worth`: made frames are left out, so what is shown never falls far behind.
 
 #include "silvex-delay.h"
+#include "fg-line-log.h"
 enum { FG_LINE_TEX = 12 };
 
 // Textures in use: a rendered frame's worth and two.
@@ -68,7 +69,9 @@ static BOOL fg_line_setup(MTLPixelFormat format)
 static id<MTLTexture> fg_line_take(CAMetalLayer *to, int *place)
 {
     int i = (int)(fg_line_next % fg_line_ring());
+    const u64 asked = fg_line_log_on() ? now_ns() : 0;
     if (dispatch_semaphore_wait(fg_line_sem[i], dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC))) return nil;
+    if (asked) fg_line_log_texture(asked);
     CGSize size = to.drawableSize;
     NSUInteger w = (NSUInteger)size.width, h = (NSUInteger)size.height;
     id<MTLTexture> t = fg_line_tex[i];
@@ -109,9 +112,18 @@ static void fg_line_show(CAMetalLayer *to, id<MTLTexture> t, int place, id<MTLSh
     dispatch_async(fg_line_queue, ^{
         @autoreleasepool {
             // Counting this one: more than a rendered frame's worth, so the next one's are here already.
-            BOOL late = atomic_fetch_sub(&fg_line_left, 1) > worth + (fg_fill_on() ? 2 : 0);
+            const int most = worth + (fg_fill_on() ? 2 : 0);
+            BOOL late = atomic_fetch_sub(&fg_line_left, 1) > most;
+            const BOOL log = fg_line_log_on(), given = late, unborn = log && ev.signaledValue < value;
             BOOL done = [ev waitUntilSignaledValue:value timeoutMS:(u64)limit_s * 1000ull];
+            // The title hands its next frame over while the GPU still draws this one, the more so the fuller the GPU is.
+            // Those pictures are in the count above and wait for nothing yet. Each picture is one step of `ev`, so this
+            // counts the drawn ones (SVX_FG_LINE_DRAWN=1).
+            const BOOL drawn = (log || fg_line_drawn_now()) && ev.signaledValue >= value + (u64)most;
+            if (fg_line_drawn_now()) late = drawn;
+            const u64 asked = log ? now_ns() : 0;
             id<CAMetalDrawable> drawable = done && !(made && late) ? [to nextDrawable] : nil;
+            if (log) fg_line_log_one(made, drawable != nil, given, drawn, unborn, drawable ? (double)(now_ns() - asked) * 1e-6 : 0);
             id<MTLCommandBuffer> cb = drawable ? [fg_line_gpu commandBuffer] : nil;
             if (!cb) {
                 atomic_fetch_add(&fg_line_dropped, 1);
@@ -133,6 +145,7 @@ static void fg_line_show(CAMetalLayer *to, id<MTLTexture> t, int place, id<MTLSh
             }];
             if (pace_on()) pace_display(drawable, value, made);
             silvex_delay_watch(drawable, began);
+            if (log) fg_line_log_screen(drawable, began);
             if (apart > 0) [cb presentDrawable:drawable afterMinimumDuration:apart];
             else [cb presentDrawable:drawable];
             [cb commit];

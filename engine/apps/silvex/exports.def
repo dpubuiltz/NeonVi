@@ -1,0 +1,5 @@
+EXPORTS
+    silvex_overlay_register
+    silvex_overlay_create_texture
+    silvex_overlay_destroy_texture
+    silvex_overlay_submit

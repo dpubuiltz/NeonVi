@@ -66,7 +66,7 @@ static BOOL fg_flow_init(NSUInteger outW, NSUInteger outH, NSUInteger cells)
     if (fg_flow_failed) return NO;
     if (!fg_flow_luma) {
         NSError *e = nil;
-        id<MTLLibrary> lib = [device newLibraryWithSource:FG_FLOW_SOURCE options:nil error:&e];
+        id<MTLLibrary> lib = [device newLibraryWithSource:fg_smart_any() ? [@"#define FG_ANYTIME 1\n" stringByAppendingString:FG_FLOW_SOURCE] : FG_FLOW_SOURCE options:nil error:&e];
         if (!lib) {
             fprintf(stderr, "silvex_metal: FG settle: flow: %s\n", e.localizedDescription.UTF8String ?: "not compiled");
             fg_flow_failed = YES;
@@ -230,5 +230,5 @@ static BOOL fg_settle_now(void)
 {
     int mode = fg_settle_mode();
     if (!mode || fg_flow_failed || fg_project_failed || !fg_settle_pso) return NO;
-    return mode == 1 || (now_ns() / 8000000000ull) % 2 == 0;
+    return (mode == 1 && fg_smart_any() != 2) || (now_ns() / 8000000000ull) % 2 == 0;
 }

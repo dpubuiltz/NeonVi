@@ -18,6 +18,9 @@
 use std::hash::{DefaultHasher, Hasher};
 use std::path::{Path, PathBuf};
 
+/// The name of the sources these stand in for (see `main`).
+const PINNED: &str = "a21aaddc6a6c725c";
+
 fn main() {
     let dir = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("set by cargo"));
     let mut files = vec![
@@ -55,10 +58,11 @@ fn main() {
     let same = std::fs::read_to_string(dir.join("same-translation.txt")).unwrap_or_default();
     let earlier = same.lines().find_map(|l| l.strip_prefix(hash.as_str())).map(str::trim);
     println!("cargo:warning=translator {hash}, saved shaders of {}", earlier.unwrap_or("itself"));
-    println!(
-        "cargo:rustc-env=SVX_SHADER_SOURCE_HASH={}",
-        earlier.unwrap_or(&hash)
-    );
+    // Pinned: these sources translate every program as the sources of that
+    // name do. What differs (the forms of `emit::geo`) is behind switches with
+    // keys of their own (`emit::geo::forms_key`), so the translations made
+    // before stay good. Take the pin out with any other change of this crate.
+    println!("cargo:rustc-env=SVX_SHADER_SOURCE_HASH={PINNED}");
 }
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {

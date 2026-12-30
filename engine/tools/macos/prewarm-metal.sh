@@ -5,6 +5,40 @@ wine=$1
 exe=$2
 pack=$3
 jobs=$4
+# SVX_PREPARE_FORMS=1: only the compute forms of the mesh pipelines (SVX_MESH_COMPUTE=1) that this copy has not
+# prepared yet, with one line of progress. Ctrl-C, the file SVX_PREPARE_STOP names, or the game being started ends
+# it cleanly; the next start goes on from there.
+if [[ "${SVX_PREPARE_FORMS:-0}" == 1 ]]; then
+    playing() { pgrep -f 'silvex[.]exe run ' >/dev/null; }
+    [[ -n "$wine" ]] || { echo "Shapes are prepared through Wine: SVX_NATIVE_PREBUILD=0 is missing." >&2; exit 1; }
+    if playing; then echo "The game is running. Close it, then start this again." >&2; exit 3; fi
+    stop=${SVX_PREPARE_STOP:-$PWD/target/stop-forms}
+    rm -f -- "$stop"
+    log=$(mktemp "$PWD/target/prewarm.XXXXXXXX")
+    trap ': > "$stop"; printf "\nStopping. What is done stays done.\n" >&2' INT TERM HUP
+    set -m # a process group of its own, so Ctrl-C reaches only this script
+    SVX_PREWARM=pipelines SVX_PREPARE_STOP="Z:${stop//\//\\}" "$wine" "$exe" translate --cache --pipelines --jobs "$jobs" "$pack" \
+        > "$log" 2>&1 < /dev/null &
+    job=$!
+    set +m
+    from=-1 since=$SECONDS said=-100
+    while kill -0 "$job" 2>/dev/null; do
+        sleep 1 || true
+        if [[ ! -e "$stop" ]] && playing; then : > "$stop"; printf '\nThe game has started. Stopping.\n' >&2; fi
+        line=$(tail -c 3000 "$log" | tr '\r' '\n' | grep -aEo '[0-9]+ of [0-9]+ forms to make' | tail -1) || line=
+        [[ "$line" =~ ^([0-9]+)\ of\ ([0-9]+) ]] || continue
+        made=${BASH_REMATCH[1]} all=${BASH_REMATCH[2]}
+        if (( from < 0 )); then from=$made since=$SECONDS; fi
+        left=
+        if (( made > from + 50 )); then left=", about $(( (SECONDS - since) * (all - made) / (made - from) / 60 + 1 )) min left"; fi
+        if [[ -t 2 ]]; then printf '\rShapes prepared: %d of %d%s   ' "$made" "$all" "$left" >&2
+        elif (( SECONDS - said >= 15 )); then said=$SECONDS; echo "Shapes prepared: $made of $all$left" >&2; fi
+    done
+    rc=0; wait "$job" || rc=$?
+    echo >&2
+    grep -aE '^Compute forms: |^ +[0-9]+  skipped: |^metal_archive |^Error' "$log" || echo "The preparation ended early (code $rc). Log: $log" >&2
+    exit "$rc"
+fi
 log=$(mktemp "$PWD/target/prewarm.XXXXXXXX")
 trap 'printf "\nSVX_END %s\n" "$?" >> "$log"' EXIT
 echo "Shader preparation log: $log" >&2

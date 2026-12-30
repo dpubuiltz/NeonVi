@@ -114,6 +114,8 @@ pub(crate) struct MetalPipeline {
 struct OverlaySrc {
     first: Vec<u8>,
     mesh: bool,
+    /// A mesh program's compute form ([`mesh_form`]), with `SVX_WIRE_COMPUTE=1`.
+    form: Option<Vec<u8>>,
     topology: u64,
 }
 
@@ -188,6 +190,20 @@ fn stage_containers(stages: &[(Arc<Shader>, Visibility)], layout: &Layout) -> Op
         .iter()
         .map(|(s, v)| with_root_signature(&s.translated()?.host.dxil, &layout.root.for_stage(*v).serialize()).ok())
         .collect()
+}
+
+/// The compute form a mesh stage's container carries (`SVX_MESH_COMPUTE=1`), taken out of it.
+fn mesh_form(containers: &mut [Vec<u8>], layout: &Layout) -> Option<Vec<u8>> {
+    if !crate::shader_cache::mesh_compute() {
+        return None;
+    }
+    let stage = layout.root.for_stage(Visibility::Mesh);
+    let Some((mesh, compute)) = silvex_shader::emit::geo::bind(containers.first()?, &stage) else {
+        tracing::warn!("metal: a mesh program without a compute form");
+        return None;
+    };
+    containers[0] = mesh;
+    Some(compute)
 }
 
 /// The parts of a render pipeline that is made again for other target formats, beside its programs
@@ -459,6 +475,14 @@ fn static_glass(mesh: &str, pixel: &str, color: u64, blend: u64) -> bool {
     mesh == STATIC_GLASS_MESH && pixel == STATIC_GLASS_PIXEL && color == 115 && blend == 0x788843c3
 }
 
+/// `SVX_WIRE_COMPUTE=1` (with `SVX_MESH_COMPUTE=1`): the wires the overlay draws again are mesh programs, nine draws
+/// a wire, and M1 emulates every mesh draw at a fixed cost. With it a wire's shape is computed once, as the title's own
+/// mesh draws are, and drawn nine times with ordinary draws: the same triangles at the same offsets.
+fn wire_compute_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| crate::switch::on("SVX_WIRE_COMPUTE"))
+}
+
 /// `SVX_WIRE_OVERLAY` (Windows side: the module that draws the overlay).
 fn wire_overlay_on() -> bool {
     #[cfg(windows)]
@@ -488,7 +512,7 @@ impl MetalPipeline {
             return None;
         };
         let started = std::time::Instant::now();
-        let h = match crate::metal::metal().map(|m| m.wire_overlay_pipeline(&src.first, src.mesh, src.topology)) {
+        let h = match crate::metal::metal().map(|m| m.wire_overlay_pipeline(&src.first, src.form.as_deref(), src.mesh, src.topology)) {
             Some(Ok(h)) => {
                 tracing::info!(
                     first = %self.stages.first().map_or("", |(s, _)| s.hash.as_str()),
@@ -566,10 +590,14 @@ impl MetalPipeline {
             return h;
         }
         let Some(m) = crate::metal::metal() else { return self.handle };
-        let Some(containers) = stage_containers(&self.stages, &self.layout) else { return self.handle };
+        let Some(mut containers) = stage_containers(&self.stages, &self.layout) else { return self.handle };
+        let mesh_compute = if src.mesh { mesh_form(&mut containers, &self.layout) } else { None };
         let first = match &src.geometry {
             Some(gs) => Program::Geometry { vertex: &containers[0], geometry: gs },
-            None if src.mesh => Program::Mesh(&containers[0]),
+            None if src.mesh => match &mesh_compute {
+                Some(compute) => Program::MeshCompute { mesh: &containers[0], compute },
+                None => Program::Mesh(&containers[0]),
+            },
             None => Program::Vertex(&containers[0]),
         };
         let fragment = containers.get(1).map(Vec::as_slice);
@@ -815,14 +843,18 @@ impl MetalPipeline {
         } else {
             geometry
         };
-        let Some(containers) = stage_containers(&stages, &layout) else {
+        let Some(mut containers) = stage_containers(&stages, &layout) else {
             return refuse(2, "container", shaders);
         };
         let is_mesh = stages[0].1 == Visibility::Mesh;
+        let mesh_compute = if is_mesh { mesh_form(&mut containers, &layout) } else { None };
         let fragment = (containers.len() > 1).then(|| containers[1].as_slice());
         let first = match &geometry {
             Some(gs) => Program::Geometry { vertex: &containers[0], geometry: gs },
-            None if is_mesh => Program::Mesh(&containers[0]),
+            None if is_mesh => match &mesh_compute {
+                Some(compute) => Program::MeshCompute { mesh: &containers[0], compute },
+                None => Program::Mesh(&containers[0]),
+            },
             None => Program::Vertex(&containers[0]),
         };
         let glass = if let Some(limit) = glass_limit()
@@ -894,6 +926,9 @@ impl MetalPipeline {
                 return refuse(2, "render pipeline", shaders);
             }
         };
+        if !prebuild {
+            super::forms_log(pipeline.handle, shaders, g);
+        }
         // With the bridge's GPU times or frame pipelines: which programs a render pipeline it names holds.
         if names_handles() {
             tracing::info!(handle = format_args!("{:#x}", pipeline.handle), ?shaders, "metal: render pipeline made");
@@ -913,7 +948,12 @@ impl MetalPipeline {
         });
         let raster = Raster { scene_wire: raster.scene_wire && !writes, ..raster };
         let overlay_src = (raster.scene_wire && wire_overlay_on() && geometry.is_none() && inputs.is_empty() && !prebuild)
-            .then(|| Box::new(OverlaySrc { first: containers[0].clone(), mesh: is_mesh, topology: targets.topology }));
+            .then(|| Box::new(OverlaySrc {
+                first: containers[0].clone(),
+                mesh: is_mesh,
+                form: mesh_compute.clone().filter(|_| wire_compute_on()),
+                topology: targets.topology,
+            }));
         let made = count_made(if geometry.is_some() { 3 } else if is_mesh { 2 } else { 1 }, MetalPipeline {
             compute: false,
             mesh: is_mesh,

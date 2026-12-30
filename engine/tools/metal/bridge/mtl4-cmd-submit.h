@@ -21,6 +21,8 @@
 #define M4_CE_ALL3 (MTLStageDispatch | MTLStageBlit | MTLStageAccelerationStructure)
 #define M4_ALL_RENDER (MTLStageVertex | MTLStageFragment | MTLStageObject | MTLStageMesh)
 
+#include "mtl4-geo.h"
+
 // Title memory often has more than one GPU address: the wrap of a commit, and the buffer of a span over several commits
 // (crates/silvex-gpu/src/metal/memory.rs), are separate MTLBuffers over the same pages. A write through one stays unseen
 // through the other behind MTL4VisibilityOptionDevice or a fence alone (measured on Apple10). ResourceAlias makes it seen.
@@ -256,6 +258,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
         int has_indirect_draws = 0;
         u64 rect_expands = 0, rect_scratch_bytes = 0;
         u64 rt_scratch_bytes = 0, rt_scratch_one = 0;
+        u64 geo_draw_n = 0, geo_rec_n = 0, geo_bytes = 0, geo_alen = 0; // mesh draws as compute (mtl4-geo.h)
         for (u64 i = 0; i < a->words;) {
             u64 h = w[i], k = h & 0xffff, l = (h >> 16) & 0xffff;
             if (!l || l > a->words - i) break;
@@ -263,6 +266,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 tlab_bytes += (w[i + 5] + 15) & ~15ull;
             } else if (k == K_ARGS && l == 6) {
                 tlab_bytes += (w[i + 3] + 15) & ~15ull;
+                if (w[i + 1] == 2) geo_alen = w[i + 3];
+            } else if (k == K_DRAW_MESH) {
+                geo_draw_n++; geo_rec_n++; geo_bytes += 240 + geo_alen;
             } else if (k == K_AMBIENT && l == 10) {
                 tlab_bytes += (w[i + 9] + 31) & ~15ull;
             } else if (k == K_INDIRECT && l == 17) {
@@ -271,6 +277,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 scratch_bytes += bytes;
                 if (w[i + 1] == 2) tlab_bytes += (w[i + 13] + 15) & ~15ull;
                 else has_indirect_draws = 1;
+                if (w[i + 1] == 3) { geo_draw_n++; geo_rec_n += w[i + 5]; geo_bytes += 80 + w[i + 5] * (240 + geo_alen); }
             } else if (k == K_EXPAND_RECTS_INDIRECT && l >= 9) {
                 rect_expands++;
                 u64 stride = w[i + 4] & 0xffffffffu, max_r = w[i + 5];
@@ -424,6 +431,13 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
         size_t tlab_cap = mtl4_tlab_cap[slot];
         size_t tlab_used = 0;
 
+        // Mesh draws as compute: jobs and results; which pipeline is set, and the vertex stage's own arguments, set
+        // again for a draw that follows one of those.
+        struct m4_geo geo = {0};
+        m4_geo_begin(&geo, geo_draw_n, geo_rec_n, geo_bytes, done_serial);
+        int geo_bound = 0, geo_vdirty = 0;
+        uint64_t geo_vaddr = 0;
+
         // GPU timestamp profiler state for this CB.
         id gt4_heap = mtl4_gt_acquire(a->words);
         struct gt_rec gt_rec[GT_MAX];
@@ -516,7 +530,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
     compute_args = (struct bound_args){0}; \
 } while (0)
 #define M4_RESET_R() do { \
-    cur_rpipe = 0; cur_rdstate = ~0ull; memset(cur_rh, 0, sizeof(cur_rh)); \
+    cur_rpipe = 0; geo_bound = 0; cur_rdstate = ~0ull; memset(cur_rh, 0, sizeof(cur_rh)); \
     memset(cur_rtlab, 0, sizeof(cur_rtlab)); memset(render_args, 0, sizeof(render_args)); \
     memset(at_r_bound, 0, sizeof(at_r_bound)); memset(vertex_slots, 0, sizeof(vertex_slots)); \
     has_info = false; \
@@ -675,6 +689,27 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
         } \
     } \
 } while (0)
+// A mesh draw from its stored triangles: the jobs from SLOT - 1 on.
+#define M4_GEO_DRAW(SLOT, RECS) do { \
+    const struct m4_geo_draw *_gd = &geo.draws[(SLOT) - 1]; \
+    if (!geo_bound) { [r4 setRenderPipelineState:_gd->g->vs]; geo_bound = 1; } \
+    geo_vdirty = 1; \
+    for (u64 _r = 0; _r < (RECS); _r++) { \
+        [at_r0 setAddress:geo.gpu + _gd[_r].out + M4_GEO_VA(_gd->g) atIndex:2]; \
+        if (_gd->g->indexed) [r4 drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexType:MTLIndexTypeUInt32 indexBuffer:geo.mem_gpu \
+                                     indexBufferLength:(NSUInteger)geo.mem_len indirectBuffer:(geo.gpu + _gd[_r].out + 32)]; \
+        else [r4 drawPrimitives:MTLPrimitiveTypeTriangle indirectBuffer:(geo.gpu + _gd[_r].out + 32)]; \
+    } \
+    m4_geo_done++; \
+} while (0)
+// Before a draw that stays a mesh draw, and before one with a vertex program of the title's.
+#define M4_GEO_MESH_PIPE() do { \
+    if (geo.on) m4_geo_back++; \
+    if (geo_bound) { [r4 setRenderPipelineState:OBJ(cur_rpipe)]; geo_bound = 0; } \
+} while (0)
+#define M4_GEO_VERTEX_ARGS() do { \
+    if (geo_vdirty) { geo_vdirty = 0; if (geo_vaddr) [at_r0 setAddress:geo_vaddr atIndex:2]; } \
+} while (0)
 #define M4_FLUSH_MID_CB(wait_cpu) do { \
     M4_END_CE4(); \
     M4_END_R4(); \
@@ -774,7 +809,10 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 if (adj && kind == K_BARRIER && profile_cpu) atomic_fetch_add(&bp_bar, 1);
                 adj = 0;
             }
-            if (r4 && native_empty_draw(kind, len, o)) { at += len; continue; }
+            if (r4 && native_empty_draw(kind, len, o)) {
+                if (kind == K_DRAW_MESH) m4_geo_empty_draw(&geo);
+                at += len; continue;
+            }
             if (gt_cur && r4
                 && (kind == K_DRAW || kind == K_DRAW_INDEXED || kind == K_DRAW_MESH || kind == K_DRAW_GEOMETRY))
                 gt_cur->calls++;
@@ -947,7 +985,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                             at_r_bound[0] = 1; at_r_bound[1] = 1;
                             if (saved_bound[2]) { [r4 setArgumentTable:at_r2 atStages:MTLRenderStageMesh]; at_r_bound[2] = 1; }
                             if (saved_bound[3]) { [r4 setArgumentTable:at_r3 atStages:MTLRenderStageObject]; at_r_bound[3] = 1; }
-                            if (saved_rp) { [r4 setRenderPipelineState:OBJ(saved_rp)]; cur_rpipe = saved_rp; }
+                            if (saved_rp) { [r4 setRenderPipelineState:OBJ(saved_rp)]; cur_rpipe = saved_rp; geo_bound = 0; }
                             if (saved_rds != ~0ull) {
                                 [r4 setDepthStencilState:saved_rds ? OBJ(saved_rds) : default_depth];
                                 cur_rdstate = saved_rds;
@@ -1135,6 +1173,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 }
                 FP_COUNT(o[0] == 2 ? o[8] : fp_rp);
                 u64 k = indirect_seen++, records = o[4];
+                const u64 gslot = o[0] == 3 ? m4_geo_next(&geo) : 0;
                 if (!records) break;
                 u64 off = ~0ull;
                 if (o[0] == 2) {
@@ -1322,6 +1361,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 if (!off || off == ~0ull) break;
                 render_dirty = 1;
                 r_draws += records;
+                if (gslot) { M4_GEO_DRAW(gslot, records); rect_expanded_next = 0; break; }
+                if (o[0] == 3) M4_GEO_MESH_PIPE();
+                if (o[0] <= 1) M4_GEO_VERTEX_ARGS();
                 uint64_t sgpu = scratch.gpuAddress;
                 if (o[0] == 4 || o[0] == 5) {
                     uint32_t vertices = (uint32_t)o[8], prims = (uint32_t)o[9];
@@ -1553,7 +1595,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                         i += l;
                     }
                     u64 n_jobs = 0, scan_end = at + len;
-                    if (pass0_jobs > 0 || (hoist_draws && ce4 != nil)) {
+                    // Mesh draws as compute need the later passes' arguments too: a run of them starts here.
+                    const int geo_due = geo.on && at >= geo.scan_end;
+                    if (pass0_jobs > 0 || (hoist_draws && (ce4 != nil || geo_due))) {
                         int in_first = 1, first_saw_barrier = 0;
                         for (u64 i = at + len, k = indirect_seen; i < a->words;) {
                             u64 h = w[i], l = (h >> 16) & 0xffff, kk = h & 0xffff;
@@ -1733,6 +1777,60 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                         }
                     }
                 }
+                // Mesh draws as compute: those of this pass, and of the passes behind it that nothing but passes stands
+                // before, in one batch. It reuses the blocks of the batch before; the encoder's fences have it wait for
+                // the passes that draw from those.
+                if (geo.on && at >= geo.scan_end) {
+                    const u64 first = geo.jobs_n;
+                    const u64 n_jobs = m4_geo_scan(&geo, w, a->words, at + len, indirect_seen, clamped_at, scratch ? scratch.gpuAddress : 0);
+                    if (n_jobs) {
+                        M4_GT_OWN(GT_GEO);
+                        M4_PREP_DISPATCH();
+                        if (!ok) break;
+                        [ce4 barrierAfterEncoderStages:MTLStageDispatch
+                                   beforeEncoderStages:MTLStageDispatch
+                                     visibilityOptions:MTL4VisibilityOptionDevice | alias_vis];
+                        [ce4 setComputePipelineState:geo_prep_pipeline()];
+                        [at_c setAddress:geo.gpu + first * sizeof(struct geo_job) atIndex:0];
+                        [ce4 dispatchThreads:MTLSizeMake((NSUInteger)n_jobs, 1, 1)
+                            threadsPerThreadgroup:MTLSizeMake(n_jobs < 64 ? (NSUInteger)n_jobs : 64, 1, 1)];
+                        ce4_stages_dirty |= MTLStageDispatch;
+                        M4_GT_OWNED(GT_GEO);
+                        if (m4_geo_split()) {
+                            // The dispatch arguments were just written: in an encoder of their own, as the clamped ones.
+                            M4_END_CE4();
+                            M4_PREP_DISPATCH();
+                            if (!ok) break;
+                        } else {
+                            [ce4 barrierAfterEncoderStages:MTLStageDispatch
+                                       beforeEncoderStages:MTLStageDispatch
+                                         visibilityOptions:MTL4VisibilityOptionDevice];
+                        }
+                        __unsafe_unretained WmGeo *lg = nil;
+                        u64 l0 = 0, l1 = 0;
+                        struct geo_ord *ord = geo_sorted() ? malloc(n_jobs * sizeof *ord) : NULL;
+                        if (ord) {
+                            for (u64 q = 0; q < n_jobs; q++) ord[q] = (struct geo_ord){(uintptr_t)(__bridge void *)geo.draws[first + q].g, first + q};
+                            qsort(ord, n_jobs, sizeof *ord, geo_ord_cmp);
+                        }
+                        for (u64 q = 0; q < n_jobs; q++) {
+                            const struct m4_geo_draw *gd = &geo.draws[ord ? ord[q].j : first + q];
+                            if (!gd->g) continue; // only measured
+                            if (gd->g != lg) { lg = gd->g; [ce4 setComputePipelineState:lg->cs]; }
+                            if (gd->h0 && gd->h0 != l0) { [at_c setAddress:((id<MTLBuffer>)OBJ(gd->h0)).gpuAddress atIndex:0]; l0 = gd->h0; }
+                            if (gd->h1 && gd->h1 != l1) { [at_c setAddress:((id<MTLBuffer>)OBJ(gd->h1)).gpuAddress atIndex:1]; l1 = gd->h1; }
+                            [at_c setAddress:geo.gpu + gd->args atIndex:2];
+                            [ce4 dispatchThreadgroupsWithIndirectBuffer:(geo.gpu + gd->out + 16)
+                                                  threadsPerThreadgroup:MTLSizeMake(lg->threads, 1, 1)];
+                        }
+                        free(ord);
+                        ce4_stages_dirty |= MTLStageDispatch;
+                        compute_dirty = 1;
+                        compute_wrote_since_enc = 1;
+                        M4_GT_OWNED(GT_GEO);
+                        M4_RESET_C();
+                    }
+                }
                 M4_END_CE4();
                 BOOL will_split = mtl4_pass_has_inpass_split(w, at + len, a->words) ? YES : NO;
                 MTL4RenderPassDescriptor *rpd4 = mtl4_make_render_pass_desc(o, NO, will_split);
@@ -1794,7 +1892,12 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 if (len != 3 || !r4) { ok = 0; break; }
                 m4q_note_work(M4Q_PIPE, o[0]);
                 fp_rp = o[0];
-                if (cur_rpipe != o[0]) { [r4 setRenderPipelineState:OBJ(o[0])]; cur_rpipe = o[0]; }
+                if (cur_rpipe != o[0]) {
+                    __unsafe_unretained WmGeo *pg = geo.on ? geo_of(o[0]) : nil;
+                    geo_bound = pg != nil;
+                    [r4 setRenderPipelineState:pg ? pg->vs : OBJ(o[0])];
+                    cur_rpipe = o[0];
+                }
                 if (cur_rdstate != o[1]) {
                     [r4 setDepthStencilState:o[1] ? OBJ(o[1]) : default_depth];
                     cur_rdstate = o[1];
@@ -1892,6 +1995,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 }
                 uint64_t addr = M4_TLAB(bytes, o[2]);
                 [tbl setAddress:addr atIndex:2];
+                if (stage == 0) { geo_vaddr = addr; geo_vdirty = 0; }
                 if (reuse_args && o[2] <= 256 && addr >= tlab_gpu && addr < tlab_gpu + tlab_cap) {
                     render_args[stage] = (struct bound_args){ tlab_ptr + (addr - tlab_gpu), o[2] };
                     cur_rtlab[stage] = 1;
@@ -1926,6 +2030,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 m4q_note_work(M4Q_DRAW, 0);
                 render_dirty = 1; r_draws++;
                 FP_COUNT(fp_rp); FP_ADD(fp_rp, o[3]);
+                M4_GEO_VERTEX_ARGS();
                 [r4 drawPrimitives:(MTLPrimitiveType)o[0]
                        vertexStart:(NSUInteger)o[1]
                        vertexCount:(NSUInteger)o[2]
@@ -1941,6 +2046,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 m4q_note_work(M4Q_DRAW, 0);
                 render_dirty = 1; r_draws++;
                 FP_COUNT(fp_rp); FP_ADD(fp_rp, o[5]);
+                M4_GEO_VERTEX_ARGS();
                 __unsafe_unretained id<MTLBuffer> ib = OBJ(o[3]);
                 int is_u32 = o[2] != 0;
                 u64 ib_align = is_u32 ? 3ull : 1ull;
@@ -1966,6 +2072,11 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
                 m4q_note_work(M4Q_DRAW, 0);
                 render_dirty = 1; r_draws++;
                 FP_COUNT(fp_rp); FP_ADD(fp_rp, o[0] * o[1] * o[2]);
+                {
+                    const u64 gslot = m4_geo_next(&geo);
+                    if (gslot) { M4_GEO_DRAW(gslot, 1); break; }
+                }
+                M4_GEO_MESH_PIPE();
                 M4_MESH_DIRTY_WAR(0);
                 [r4 drawMeshThreadgroups:MTLSizeMake((NSUInteger)o[0], (NSUInteger)o[1], (NSUInteger)o[2])
              threadsPerObjectThreadgroup:MTLSizeMake(1, 1, 1)
@@ -3743,6 +3854,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
 
         if (!ok) {
             if (cb_open) [cb4 endCommandBuffer];
+            m4_geo_end(&geo, mid_committed ? last_serial + 1 : 0);
             if (mid_committed) {
                 u64 err_serial = ++last_serial;
                 atomic_store_explicit(&mtl4_last_serial_pub, err_serial, memory_order_release);
@@ -3772,6 +3884,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
 
         [cb4 endCommandBuffer];
         u64 serial = ++last_serial;
+        m4_geo_end(&geo, serial);
         atomic_store_explicit(&mtl4_last_serial_pub, serial, memory_order_release);
         if (scratch_used_slot >= 0) m4_scratch_serial[scratch_used_slot] = serial;
         if (rt_used_slot >= 0) m4_rt_serial[rt_used_slot] = serial;
@@ -3838,6 +3951,9 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
 #undef M4_GT_OWN
 #undef M4_GT_OWNED
 #undef M4_MESH_DIRTY_WAR
+#undef M4_GEO_DRAW
+#undef M4_GEO_MESH_PIPE
+#undef M4_GEO_VERTEX_ARGS
 #undef M4_FLUSH_MID_CB
 }
 

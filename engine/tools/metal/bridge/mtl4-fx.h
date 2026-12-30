@@ -398,7 +398,7 @@ static void mtl4_draw_panels(
 {
     if (!panel_pipeline) return;
     id<MTLTexture> snap[PANELS];
-    u64 pplace[PANELS], pinset[PANELS];
+    u64 pplace[PANELS], pinset[PANELS], pextent[PANELS];
     int shown = 0;
     os_unfair_lock_lock(&panel_lock);
     shown = panels_shown;
@@ -407,6 +407,7 @@ static void mtl4_draw_panels(
             snap[i] = panel_tex[i];
             pplace[i] = panel_place[i];
             pinset[i] = panel_inset[i];
+            pextent[i] = panel_extent[i];
         }
     }
     os_unfair_lock_unlock(&panel_lock);
@@ -425,11 +426,15 @@ static void mtl4_draw_panels(
         u.rect[1] = place == 0 ? floorf((th - h) * 0.5f) : inset;
         u.rect[2] = w;
         u.rect[3] = h;
+        if (place == 2) {
+            memcpy(&u.rect[0], &pinset[i], 8);
+            memcpy(&u.rect[2], &pextent[i], 8);
+        }
         u.inv_target[0] = tw > 0.0f ? 1.0f / tw : 0.0f;
         u.inv_target[1] = th > 0.0f ? 1.0f / th : 0.0f;
         uint64_t ua = mtl4_pres_push(ubuf, uused, &u, sizeof(u), retain, unres);
         if (!ua) continue;
-        [renc setRenderPipelineState:panel_pipeline];
+        [renc setRenderPipelineState:place == 2 && mod_panel_pipeline ? mod_panel_pipeline : panel_pipeline];
         [at_v setAddress:ua atIndex:0];
         [at_f setTexture:t.gpuResourceID atIndex:0];
         [renc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6];
@@ -647,6 +652,10 @@ static BOOL fg_project_encode_mtl4(
         bind();
         [ce dispatchThreads:MTLSizeMake(w, h, 1) threadsPerThreadgroup:shape];
     };
+    void (^then)(void) = ^{
+        [ce barrierAfterEncoderStages:MTLStageDispatch beforeEncoderStages:MTLStageDispatch
+                    visibilityOptions:MTL4VisibilityOptionDevice];
+    };
     if (settle) {
         void (^around)(void) = ^{
             [ce setComputePipelineState:fg_around_pso];
@@ -654,9 +663,14 @@ static BOOL fg_project_encode_mtl4(
             [at_c setAddress:fg_flow_around.gpuAddress atIndex:3];
             [ce dispatchThreads:MTLSizeMake(w, h, 1) threadsPerThreadgroup:shape];
         };
-        void (^const beside[FG_BESIDE])(void) = { camera, land, around };
-        float to[2] = { sx, sy };
-        fg_flow_encode(ce, at_c, current, previous, mv, mtl4_pres_push(ubuf, uused, to, sizeof(to), fg_retain, NULL), beside);
+        if (run_camera) {
+            void (^const beside[FG_BESIDE])(void) = { camera, land, around };
+            float to[2] = { sx, sy };
+            fg_flow_encode(ce, at_c, current, previous, mv, mtl4_pres_push(ubuf, uused, to, sizeof(to), fg_retain, NULL), beside);
+        } else { // the same two pictures at another time: the camera, the flow and the light are there
+            land(); then();
+            around(); then();
+        }
         bind();
         [at_c setAddress:fg_flow_around.gpuAddress atIndex:0];
     } else {
@@ -670,8 +684,8 @@ static BOOL fg_project_encode_mtl4(
                     visibilityOptions:MTL4VisibilityOptionDevice];
     }
     if (settle) {
-        // Flow blocks across and down, luma's scale, and what is on: the flow, the scene check, the swap mode's dot.
-        int32_t flow[4] = { (int32_t)fg_flow_vec[0][0].width, (int32_t)fg_flow_vec[0][0].height, (int32_t)fg_flow_div(), fg_settle_mode() == 2 ? 7 : 3 };
+        // Flow blocks across and down, luma's scale, and what is on: the flow, the scene check, the swap mode's dot, and that a quick turn is no cut (8).
+        int32_t flow[4] = { (int32_t)fg_flow_vec[0][0].width, (int32_t)fg_flow_vec[0][0].height, (int32_t)fg_flow_div(), (fg_settle_mode() == 2 ? 7 : 3) | (fg_smart_any() ? 8 : 0) };
         [at_c setAddress:fg_flow_field.gpuAddress atIndex:3];
         [at_c setAddress:fg_flow_scene.gpuAddress atIndex:4];
         [at_c setAddress:mtl4_pres_push(ubuf, uused, flow, sizeof(flow), fg_retain, NULL) atIndex:5];
@@ -866,6 +880,7 @@ static BOOL fg_multi_encode_mtl4(
     }
     size_t used = 0;
     int made = 0;
+    BOOL settle = !m->ahead && fg_smart_any() && fg_project_compile(device) && fg_settle_now();
     const BOOL keep_text = !m->ahead && !split && still_text_ready(m);
     if (m->ahead && fg_ahead_ready_for(m, fg_depth_r32f)
         && fg_ahead_encode_mtl4(cb, (id<MTL4ArgumentTable>)mtl4_at_pres_c, mtl4_pres_ubuf[slot], &used, m, src, fg_depth_r32f, fg_motion_snap, fg_snap_depth_rev != 0))
@@ -873,8 +888,21 @@ static BOOL fg_multi_encode_mtl4(
     while (!m->ahead && made < m->n && fg_project_encode_mtl4(
                cb, (id<MTL4ArgumentTable>)mtl4_at_pres_c, mtl4_pres_ubuf[slot], &used, m->cur, m->prev, src,
                m->out[made], fg_depth_r32f, fg_motion_snap, m->mv_sx, m->mv_sy, m->fov, fg_snap_depth_rev != 0,
-               m->reset, (float)m->at[made], made == 0, made == m->n - 1, m->retain, NO))
+               m->reset, (float)m->at[made], made == 0, made == m->n - 1, m->retain, settle))
         made++;
+    if (settle && !made && fg_flow_failed) { // no memory or no program for it: as without
+        settle = NO;
+        while (made < m->n && fg_project_encode_mtl4(
+                   cb, (id<MTL4ArgumentTable>)mtl4_at_pres_c, mtl4_pres_ubuf[slot], &used, m->cur, m->prev, src,
+                   m->out[made], fg_depth_r32f, fg_motion_snap, m->mv_sx, m->mv_sy, m->fov, fg_snap_depth_rev != 0,
+                   m->reset, (float)m->at[made], made == 0, made == m->n - 1, m->retain, NO))
+            made++;
+    }
+    if (settle && made) {
+        static dispatch_once_t told;
+        dispatch_once(&told, ^{ fprintf(stderr, "silvex_metal: FG settle active for %dx (Metal 4, %lux%lu, flow in 1/%lu size)\n", m->n + 1,
+            (unsigned long)m->cur.width, (unsigned long)m->cur.height, (unsigned long)fg_flow_div()); });
+    }
     if (keep_text && made == m->n) still_text_mtl4(cb, (id<MTL4ArgumentTable>)mtl4_at_pres_c, mtl4_pres_ubuf[slot], &used, m, fg_motion_snap);
     [cb endCommandBuffer];
     NSMutableArray *retain = m->retain;

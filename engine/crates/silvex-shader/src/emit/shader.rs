@@ -228,6 +228,13 @@ pub(crate) struct Shader {
     pub prims: Vec<SigElement>,
     /// A mesh shader (`threads` is its thread-group size).
     pub mesh: Option<Mesh>,
+    /// A mesh program lowered as compute (`geo`): its output operations are
+    /// stores, set up by the first of them.
+    pub geo_mode: bool,
+    pub geo: Option<super::geo::State>,
+    /// It stores an index buffer (`geo`, the indexed form).
+    pub geo_indexed: bool,
+    pub geo_binds: Vec<(u32, bool, V)>,
     /// A geometry shader taking triangles and emitting triangle strips of
     /// at most this many vertices (`rect`).
     pub gs: Option<u32>,
@@ -327,6 +334,10 @@ impl Shader {
             outputs: Vec::new(),
             prims: Vec::new(),
             mesh: None,
+            geo_mode: false,
+            geo: None,
+            geo_indexed: false,
+            geo_binds: Vec::new(),
             gs: None,
             user_data: 0,
             samplers: 0,
@@ -379,6 +390,9 @@ impl Shader {
         opcode: u32,
         args: &[V],
     ) -> V {
+        if self.geo_mode && matches!(opcode, 168 | 169 | 171 | 172) {
+            return self.geo_op(block, opcode, args);
+        }
         let mut params = vec![self.t.i32];
         params.extend(args.iter().map(|&a| self.m.type_of(a)));
         let fty = self.m.func_ty(ret, params);
@@ -661,6 +675,13 @@ impl Shader {
         h
     }
 
+    /// A buffer of `geo`, declared once.
+    pub fn geo_handle(&mut self, register: u32, uav: bool) -> V {
+        let h = self.memory_space_handle(register, uav);
+        self.geo_binds.push((register, uav, h));
+        h
+    }
+
     /// A raw buffer bound at `register` in [`MEMORY_SPACE`] (`uav`: `u`,
     /// else `t`), made in the entry block.
     fn memory_space_handle(&mut self, register: u32, uav: bool) -> V {
@@ -768,6 +789,11 @@ impl Shader {
 
     /// The finished container.
     pub fn finish(mut self) -> Vec<u8> {
+        if self.geo_mode && self.mesh.is_some() {
+            return self.finish_geo();
+        }
+        let geo = |uav: bool| self.geo_binds.iter().filter(move |g| g.1 == uav).map(|g| g.0).collect::<Vec<u32>>();
+        let (geo_srvs, geo_uavs) = (geo(false), geo(true));
         let ud_size = (self.user_data * 4).next_multiple_of(16);
         self.fix_user_data_size(ud_size);
         // Mac: the clean-up passes, before anything is declared about the
@@ -799,7 +825,7 @@ impl Shader {
         // ranges declared below, not UAVs indexed from the heap.
         let compute = self.threads.is_some() && self.mesh.is_none() && self.gs.is_none();
         let declared_uavs =
-            !self.root_uavs.is_empty() || self.memory_dirty.is_some() || self.view_writes.is_some();
+            !self.root_uavs.is_empty() || self.memory_dirty.is_some() || self.view_writes.is_some() || !geo_uavs.is_empty();
         if declared_uavs && !self.pixel && !compute {
             self.flags |= flags::UAVS_EVERY_STAGE;
         }
@@ -820,6 +846,7 @@ impl Shader {
             || self.view_addresses.is_some()
             || self.view_marks.is_some()
             || self.view_writes.is_some()
+            || !self.geo_binds.is_empty()
         {
             let empty = self.m.md_str("");
             let mut cbvs = None;
@@ -879,6 +906,7 @@ impl Shader {
                 || self.memory.is_some()
                 || self.view_addresses.is_some()
                 || self.view_marks.is_some()
+                || !geo_srvs.is_empty()
             {
                 let ty = self
                     .m
@@ -901,6 +929,7 @@ impl Shader {
                     .chain(self.memory.map(|_| (MEMORY_SPACE, 0, 11)))
                     .chain(self.view_addresses.map(|_| (MEMORY_SPACE, 1, 11)))
                     .chain(self.view_marks.map(|_| (MEMORY_SPACE, VIEW_MARKS, 11)))
+                    .chain(geo_srvs.iter().map(|&r| (MEMORY_SPACE, r, 11)))
                     .collect();
                 for (n, (space, slot, kind)) in all.into_iter().enumerate() {
                     let ops = vec![
@@ -942,6 +971,7 @@ impl Shader {
                     .map(|&(slot, _, coh)| (ROOT_CBV_SPACE, u32::from(slot), coh))
                     .chain(self.memory_dirty.map(|_| (MEMORY_SPACE, 0, false)))
                     .chain(self.view_writes.map(|_| (MEMORY_SPACE, VIEW_WRITES, false)))
+                    .chain(geo_uavs.iter().map(|&r| (MEMORY_SPACE, r, false)))
                     .collect();
                 for (n, (space, slot, coh)) in all.into_iter().enumerate() {
                     let ops = vec![

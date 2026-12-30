@@ -56,6 +56,16 @@ pub fn counts() -> (u64, u64) {
 /// translation settings (the loop limit, which a diagnostics build can
 /// change at run time, and whether the host's waves are 32 lanes at most,
 /// [`host_wave32`]).
+/// `SVX_MESH_COMPUTE=1`: mesh programs also as compute (`emit::geo`).
+pub(crate) fn mesh_compute() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var("SVX_MESH_COMPUTE").is_ok_and(|v| v == "1");
+        silvex_shader::emit::geo::set_mesh_compute(on);
+        on
+    })
+}
+
 fn build() -> &'static [u8; 32] {
     static BUILD: OnceLock<[u8; 32]> = OnceLock::new();
     BUILD.get_or_init(|| {
@@ -426,6 +436,15 @@ pub(crate) fn translation_build(options: silvex_shader::emit::Options) -> &'stat
         let mut h = blake3::Hasher::new();
         h.update(&key);
         h.update(b"ray places");
+        *h.finalize().as_bytes()
+    } else {
+        key
+    };
+    // And mesh programs as compute (`SVX_MESH_COMPUTE=1`); off, nothing.
+    let key = if mesh_compute() {
+        let mut h = blake3::Hasher::new();
+        h.update(&key);
+        h.update(b"mesh compute 5");
         *h.finalize().as_bytes()
     } else {
         key

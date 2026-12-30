@@ -378,6 +378,8 @@ pub(crate) struct RenderPipeline {
 pub(crate) enum Program<'a> {
     Vertex(&'a [u8]),
     Mesh(&'a [u8]),
+    /// A mesh program with its compute form (`silvex_shader::emit::geo::bind`).
+    MeshCompute { mesh: &'a [u8], compute: &'a [u8] },
     /// A vertex program feeding a geometry program (triangles in), through
     /// the shader converter's emulation; the pipeline's `threads` are its
     /// [`stream::GeometrySizes`].
@@ -660,6 +662,7 @@ impl Metal {
         let (kind, first, geometry) = match first {
             Program::Vertex(v) => (1, v, None),
             Program::Mesh(m) => (2, m, None),
+            Program::MeshCompute { mesh, compute } => (2, mesh, Some(compute)),
             Program::Geometry { vertex, geometry } => (3, vertex, Some(geometry)),
         };
         let mesh = kind == 2;
@@ -701,7 +704,7 @@ impl Metal {
     /// root signature) with the bridge's wire coverage fragment program (kind flag [`bridge::WIRE_OVERLAY`]):
     /// an `R16Float` target with additive blending, an `R32Float` one that keeps the most, no depth.
     #[cfg(windows)]
-    pub(crate) fn wire_overlay_pipeline(&self, first: &[u8], mesh: bool, topology: u64) -> Result<Handle, String> {
+    pub(crate) fn wire_overlay_pipeline(&self, first: &[u8], form: Option<&[u8]>, mesh: bool, topology: u64) -> Result<Handle, String> {
         let one = 1; // MTLBlendFactorOne
         let mut colors = [0; 8];
         colors[0] = format::mtl::R16_FLOAT;
@@ -713,8 +716,8 @@ impl Metal {
             kind: (if mesh { 2 } else { 1 }) | bridge::WIRE_OVERLAY,
             first: first.as_ptr() as u64,
             first_len: first.len() as u64,
-            geometry: 0,
-            geometry_len: 0,
+            geometry: form.map_or(0, |f| f.as_ptr() as u64),
+            geometry_len: form.map_or(0, |f| f.len() as u64),
             fragment: 0,
             fragment_len: 0,
             colors,
@@ -1069,6 +1072,31 @@ impl Metal {
         }
     }
 
+    /// mac: what mods draw over the picture (`crate::mod_overlay`): makes their calls and gives the bridge what
+    /// changed. On the presenting thread, under its lock.
+    fn mod_panels(&self, size: (u64, u64)) {
+        for change in crate::mod_overlay::tick(size) {
+            let mut args = PanelArgs { op: 1, slot: change.place, ..Default::default() };
+            if let Some(p) = &change.picture {
+                let pair = |a: f32, b: f32| u64::from(a.to_bits()) | u64::from(b.to_bits()) << 32;
+                args = PanelArgs {
+                    op: 0,
+                    slot: change.place,
+                    width: u64::from(p.width),
+                    height: u64::from(p.height),
+                    pitch: u64::from(p.width) * 4,
+                    pixels: p.pixels().as_ptr() as u64,
+                    place: 2,
+                    inset: pair(p.rect[0], p.rect[1]),
+                    value: pair(p.rect[2], p.rect[3]),
+                    ..Default::default()
+                };
+            }
+            // SAFETY: the entry's struct; the pixels live until the call returns, and the bridge copies them.
+            unsafe { self.bridge.call(Call::Panel, &mut args) };
+        }
+    }
+
     pub(crate) fn pad_audio(&self, block: &mut crate::dualsense::PadAudio) {
         // SAFETY: entry 25 op 8 or 11 consumes the entire value-only block synchronously.
         unsafe { self.bridge.call(Call::DualSense, block) };
@@ -1160,6 +1188,7 @@ impl Metal {
         if crate::overlay::mac::wanted() || crate::live::pending() || crate::hdr::pending() {
             self.panels(p.size);
         }
+        self.mod_panels(p.size);
         // `SVX_METAL_RT`: its counters' line, once a second.
         rt::tick();
         // `SVX_HEAP_PROFILE`: its lines, every ten seconds.

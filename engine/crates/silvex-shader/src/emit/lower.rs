@@ -870,7 +870,10 @@ impl<'a> Lower<'a> {
             }
         }
         let mut s = Shader::new(x.native.stage == HwStage::Ps);
-        if x.mac.dxil_fast_math {
+        s.geo_mode = x.native.stage == HwStage::Ms && super::geo::lowering_compute();
+        // Not in a mesh program's compute form: a pass that tests depth for
+        // equality needs positions with the same bits in every pipeline.
+        if x.mac.dxil_fast_math && !s.geo_mode {
             // LLVM 3.7 FastMathMap: UnsafeAlgebra (0x1) | NoSignedZeros (0x8) | AllowReciprocal (0x10).
             // Leaves NoNaNs/NoInfs off so explicit NaN/Inf guards remain intact.
             s.m.fast_math_flags = 0x19;
@@ -1030,6 +1033,9 @@ impl<'a> Lower<'a> {
         let mut no_barrier = Set::default();
         if let StageIo::Ms(ms) = &x.native.io {
             s.prims = x.prims.clone();
+            // By the program's own signature, before what this pixel shader
+            // leaves out: the same in every pipeline of the program.
+            s.geo_indexed = s.geo_mode && super::geo::indexed() && x.prims.is_empty();
             if let Some(keep) = keep {
                 prune_signature(&mut s.prims, keep);
             }
@@ -3388,6 +3394,8 @@ impl<'a> Lower<'a> {
     /// as zero, so the test is on the exponent bits rather than a float
     /// compare (whose result would depend on the host's denormal mode).
     fn legacy_mul(&mut self, a: V, b: V) -> V {
+        // In a mesh program's compute form only with `SVX_MESH_COMPUTE_FAST=2`
+        // (`emit::translate`), and never fused there.
         if self.x.mac.fast_legacy_mul {
             return self.s.m.bin(self.cur, Bin::Mul, a, b);
         }
@@ -7250,7 +7258,7 @@ impl<'a> Lower<'a> {
                         }
                     }
                     _ => {
-                        if self.x.mac.fast_legacy_mul {
+                        if (self.x.mac.fast_legacy_mul && !self.s.geo_mode) {
                             self.fmad(a, bb, acc)
                         } else {
                             let m = self.legacy_mul(a, bb);
@@ -7341,7 +7349,7 @@ impl<'a> Lower<'a> {
                 let a = f(self, 0)?;
                 let bb = if self.same_sources(inst) { a } else { f(self, 1)? };
                 let cc = f(self, 2)?;
-                let r = if (name == "v_mad_legacy_f32" && self.x.mac.fast_legacy_mul)
+                let r = if (name == "v_mad_legacy_f32" && (self.x.mac.fast_legacy_mul && !self.s.geo_mode))
                     || (name != "v_mad_legacy_f32" && self.x.mac.dxil_fast_math)
                 {
                     self.fmad(a, bb, cc)

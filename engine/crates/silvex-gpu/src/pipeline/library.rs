@@ -687,6 +687,70 @@ fn save_metal_prebuilt_in(dir: &std::path::Path) {
     }
 }
 
+/// The title pipelines whose compute forms are in the forms' archives (`SVX_PREPARE_FORMS=1`).
+const METAL_FORMS_FILE: &str = "prepared-forms.txt";
+static METAL_FORMS: Mutex<Option<MetalPrebuilt>> = Mutex::new(None);
+/// Made since the archives were last written.
+static METAL_FORMS_NEW: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+fn with_forms<R>(f: impl FnOnce(&mut MetalPrebuilt) -> R) -> R {
+    let mut guard = METAL_FORMS.lock().unwrap_or_else(|e| e.into_inner());
+    let state = guard.get_or_insert_with(|| {
+        let mut h = blake3::Hasher::new();
+        h.update(b"compute forms 1");
+        h.update(metal_prebuilt_tag().as_bytes());
+        h.update(&silvex_shader::emit::geo::forms_key().unwrap_or_default());
+        let tag = h.finalize().to_hex()[..32].to_owned();
+        let keys = if crate::metal::has_archive_files() {
+            DIR.get()
+                .and_then(|d| crate::read_file(&d.join(METAL_FORMS_FILE)).ok())
+                .map(|b| listed(&b, &tag))
+                .unwrap_or_default()
+        } else {
+            HashSet::new()
+        };
+        MetalPrebuilt { tag, keys, changed: false }
+    });
+    f(state)
+}
+
+pub(crate) fn form_prepared(key: &str) -> bool {
+    with_forms(|m| m.keys.contains(key))
+}
+
+pub(crate) fn note_form(key: String) {
+    METAL_FORMS_NEW.lock().unwrap_or_else(|e| e.into_inner()).push(key);
+}
+
+/// Lists the forms made so far as prepared, after their archives are written, so the list never names one that a
+/// killed preparation lost: `now`, or once 2048 are waiting.
+pub(crate) fn save_forms(now: bool) {
+    let mut new = METAL_FORMS_NEW.lock().unwrap_or_else(|e| e.into_inner());
+    if new.is_empty() || (!now && new.len() < 2048) {
+        return;
+    }
+    let keys = std::mem::take(&mut *new);
+    drop(new);
+    if let Some(m) = crate::metal::made() {
+        // A file that was not written (a game that starts clears unfinished ones): the next preparation makes its
+        // forms again, and finds the others.
+        static FAILED: AtomicU64 = AtomicU64::new(0);
+        let [_, _, failed, _] = m.flush_archive();
+        if failed > FAILED.swap(failed, Ordering::Relaxed) {
+            tracing::warn!(forms = keys.len(), "not listed as prepared: an archive was not written");
+            return;
+        }
+    }
+    with_forms(|m| {
+        m.keys.extend(keys);
+        let Some(dir) = DIR.get() else { return };
+        let text = list(&m.tag, &m.keys);
+        if let Err(e) = crate::make_dir(dir).and_then(|()| write_atomically(&dir.join(METAL_FORMS_FILE), &[text.as_bytes()])) {
+            tracing::warn!(error = %e, "list of prepared forms not saved");
+        }
+    });
+}
+
 /// Whether the pre-build has the title pipeline `key` in the library.
 pub(crate) fn prebuilt(key: &str) -> bool {
     if crate::metal::on() {

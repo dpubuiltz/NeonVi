@@ -637,6 +637,39 @@ pub(crate) fn halves_local_for(container: &[u8]) -> bool {
     *all || (!only.is_empty() && only.contains(&blake3::hash(container).to_hex()[..16].to_owned()))
 }
 
+/// The programs `SVX_SHADER_CLEAN_FOR=known` names: the costliest compute programs of a frame on an M1 Pro.
+const CLEAN_ALL: [&str; 59] = [
+    "0908c3a85098c08c", "0a5d4f9047b3dce4", "0c028454b58543f0", "117143a278e9a631", "11eeb27c2d15980d",
+    "136986812880cead", "17af15c4015cb4b6", "191ecaed66eea3b1", "2809db6c31de483d", "2cc4c197ee29e291",
+    "2cfa4a6ad9ef005a", "2da4beb386509b77", "2dc364df5d3278b8", "2f03a2df10503cef", "31d703207b51549a",
+    "34fb51b8a0312e82", "36f04a4ed0ad1d9b", "3cf39f4495b908d0", "4518151afe8c6c09", "51e19585b4753814",
+    "55679a0547649d0b", "577248728544d74b", "5c6224a6bc3a4066", "5cf00dc39042edaf", "5ee34f7a7bdae85b",
+    "65de113e23fa4fdd", "6bb493a39685ddcc", "7168dd781ca7efb9", "71883e40620a567a", "776d835da5ffa646",
+    "7b2c3c1db2298f44", "804b342cb4b9d1e9", "811d22a5c9d794db", "84cab312955c0693", "87bf9e3f2bf2f052",
+    "8bbcbda6008eaa37", "8cb27ccf2d50c606", "9146291b38ea9ce1", "922e1d0ee1e19a85", "940c2635dc1312f4",
+    "982f3cccd5c04294", "a25ed0e3d4d521ba", "a53a7977fe762268", "a5dcdb5ab74beaeb", "a64f464c720ebaed",
+    "ab5455fc6abb804f", "b48d48f8304e5bd3", "b7953a05b189dfc1", "b80cd30e37e3fa05", "bad01f53f53248e5",
+    "bc6ca78d5425c179", "c4183d3cbee28e8e", "c7feccae4e01e454", "d3e5b737ea7cc150", "ddff4833d895caf0",
+    "f0c91b4d2578f5bf", "f64bac83df2ea939", "fd46520032208bed", "fdd56d97a806bcca",
+];
+
+/// Whether the program in `container` gets every clean-up pass, also those `SVX_SHADER_CLEAN_PASSES` leaves out
+/// (`SVX_SHADER_CLEAN_FOR=<16-hex hash>[,<hash>...]`, `known` for [`CLEAN_ALL`]). The passes are exact, so the
+/// results are the same; only these programs are translated again. Off unless set.
+pub(crate) fn clean_for(container: &[u8]) -> bool {
+    static RULE: OnceLock<Vec<String>> = OnceLock::new();
+    let only = RULE.get_or_init(|| {
+        let raw = std::env::var("SVX_SHADER_CLEAN_FOR").unwrap_or_default();
+        let raw = if raw.trim() == "known" { CLEAN_ALL.join(",") } else { raw };
+        let rule = uav_size(Some(&raw)).1;
+        if !rule.is_empty() {
+            tracing::info!(count = rule.len(), "SVX_SHADER_CLEAN_FOR: these programs get every clean-up pass");
+        }
+        rule
+    });
+    !only.is_empty() && only.contains(&blake3::hash(container).to_hex()[..16].to_owned())
+}
+
 /// `options` with nothing that keeps the halves of a wave64 program in step ([`halves_local_for`]).
 pub(crate) fn halves_apart(options: silvex_shader::emit::Options) -> silvex_shader::emit::Options {
     silvex_shader::emit::Options {

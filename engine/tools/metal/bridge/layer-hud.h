@@ -76,7 +76,7 @@ static NTSTATUS make_layer(void *p)
 // The present pass: a full-screen triangle that samples the plane at the
 // nearest texel centre for each drawable pixel (composite.rs's rule), plus
 // an optional live FPS HUD pill (disable with SVX_METAL_FPS_OVERLAY=0).
-static id<MTLRenderPipelineState> present_pipeline, present_linear_pipeline, overlay_pipeline, fps_hud_pipeline, panel_pipeline;
+static id<MTLRenderPipelineState> present_pipeline, present_linear_pipeline, overlay_pipeline, fps_hud_pipeline, panel_pipeline, mod_panel_pipeline;
 // The counter's rows: 0 the frame rate and time,
 // 1 the Mac's CPU, the program's memory, and thermal pressure (HEAT 0-4, adapted from earlier GPL-3.0-or-later
 // projects, see NOTICE), 2 and 3 the pipeline queue while pipelines are being made, with a bar under
@@ -434,6 +434,18 @@ static NSString *const PRESENT_SOURCE = @
     "    uint2 size = uint2(plane.get_width(), plane.get_height());\n"
     "    uint2 at = min(uint2(v.uv), size - 1);\n"
     "    return float4(out_colour(plane.read(at).rgb), 1);\n"
+    "}\n"
+    // What a mod draws (place 2): the texture stretched over its rectangle, blended by its own alpha.
+    "vertex V mod_panel_vertex(uint id [[vertex_id]], constant FpsHud &h [[buffer(0)]]) {\n"
+    "    const float2 c[6] = { float2(0,0), float2(1,0), float2(0,1), float2(1,0), float2(1,1), float2(0,1) };\n"
+    "    float2 px = h.rect.xy + c[id] * h.rect.zw;\n"
+    "    V o; o.position = float4(px.x * h.inv_target.x * 2.0 - 1.0, 1.0 - px.y * h.inv_target.y * 2.0, 0.0, 1.0);\n"
+    "    o.uv = c[id]; return o;\n"
+    "}\n"
+    "fragment float4 mod_panel_fragment(V v [[stage_in]], texture2d<float> plane [[texture(0)]]) {\n"
+    "    constexpr sampler s(filter::linear, address::clamp_to_edge);\n"
+    "    float4 c = plane.sample(s, v.uv);\n"
+    "    return float4(out_colour(c.rgb), c.a);\n"
     "}\n";
 
 // What the environment asks for; the settings menu changes `fps_overlay_on` while the title runs (entry 18).
@@ -860,5 +872,10 @@ static id<MTLRenderPipelineState> make_present_pipeline(int pq)
     d.fragmentFunction = [library newFunctionWithName:@"panel_fragment"];
     d.colorAttachments[0].blendingEnabled = NO;
     panel_pipeline = [device newRenderPipelineStateWithDescriptor:d error:&e];
+    d.vertexFunction = [library newFunctionWithName:@"mod_panel_vertex"];
+    d.fragmentFunction = [library newFunctionWithName:@"mod_panel_fragment"];
+    d.colorAttachments[0].blendingEnabled = YES;
+    mod_panel_pipeline = d.vertexFunction ? [device newRenderPipelineStateWithDescriptor:d error:&e] : nil;
+    if (!mod_panel_pipeline) fprintf(stderr, "silvex_metal: mods' overlay: %s\n", e.localizedDescription.UTF8String ?: "no program");
     return hdr_pick_present(pq);
 }
