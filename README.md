@@ -1,7 +1,11 @@
-<p align="center"><img src="docs/logo.png" width="140" alt="NeonVi logo: a white star with a pink glow"></p>
-<h1 align="center">NeonVi</h1>
-<p align="center"><b>Play your game on your Mac.</b> Tuned for M1 and M2, with a mode for every Apple chip.</p>
-<p align="center"><img src="docs/city.png" alt="The NeonVi city at night"></p>
+<p align="center"><img src="docs/banner.png" alt="NeonVi: a neon city at night, and the name with a white star"></p>
+<p align="center">
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download-0.1.0-ff2e8a?style=for-the-badge&labelColor=0b0b0e" alt="Download NeonVi 0.1.0"></a>
+  <img src="https://img.shields.io/badge/macOS-26.4_or_newer-ff2e8a?style=for-the-badge&labelColor=0b0b0e" alt="macOS 26.4 or newer">
+  <img src="https://img.shields.io/badge/Chips-M1_to_M5-ff2e8a?style=for-the-badge&labelColor=0b0b0e" alt="Apple chips from M1 to M5">
+  <img src="https://img.shields.io/badge/License-GPL--3.0-ff2e8a?style=for-the-badge&labelColor=0b0b0e" alt="License GPL-3.0">
+</p>
+<p align="center"><b>Tuned for M1 and M2, with a mode for every Apple chip.</b></p>
 
 NeonVi is a launcher with its own graphics engine for Macs with Apple chips. You bring a game you own, and NeonVi sets it up, prepares the graphics and starts it. It is built on [Silvex](https://github.com/zidhuship/silvex) 3.0.0.
 
@@ -17,7 +21,21 @@ NeonVi is a launcher with its own graphics engine for Macs with Apple chips. You
 
 Mods, saves, controls and everything else from Silvex are there too.
 
-![The modes in NeonVi](docs/modes.png)
+<table>
+<tr><td><img src="docs/play.png" alt="The Play page"></td><td><img src="docs/modes.png" alt="The modes on the Graphics page"></td></tr>
+<tr><td><img src="docs/setup.png" alt="The Setup page"></td><td><img src="docs/updates.png" alt="The Updates page"></td></tr>
+</table>
+
+## Which mode fits your Mac
+
+| Your chip | Mode |
+|---|---|
+| M1 or M2, also Pro and Max | M1 and M2 |
+| M3, M4 or M5 | Smooth 1080 |
+| Newer Pro chips | Quality 1080 |
+| Newer Max chips | Detail 1080 |
+
+Automatic picks it for you. The modes for newer chips come from Silvex, and we haven't been able to test them ourselves yet.
 
 ## Speed
 
