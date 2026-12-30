@@ -51,6 +51,7 @@ With 3x, NeonVi shows two made frames after each real one, so you see about 40 t
 ## What you need
 
 - A Mac with an Apple chip and macOS 26.4 or newer. 16 GB of memory is best.
+- About 5 GB of free disk space for the engine and the prepared graphics.
 - A game you own. NeonVi comes without games and never changes your files.
 
 So far it has only been tested on the Mac above. If you have another one, please tell us under Issues how it runs.
@@ -61,7 +62,7 @@ So far it has only been tested on the Mac above. If you have another one, please
 2. Open it. If macOS blocks it the first time, go to System Settings, Privacy & Security, and choose Open Anyway. NeonVi isn't registered with Apple, because that costs a yearly fee.
 3. Follow the setup and choose your game.
 
-The first start prepares all the graphics and can take more than 20 minutes, so keep your Mac plugged in. After that it starts much faster.
+The first start prepares all the graphics. On our M1 Pro that took about 20 minutes, so keep your Mac plugged in. The next start took a bit more than a minute.
 
 ## Good to know
 
