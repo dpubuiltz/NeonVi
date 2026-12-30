@@ -7,10 +7,7 @@ here=$(cd "$(dirname "$0")" && pwd -P); NAME=${NAME:-NeonVi}; work=${WORK:-/User
 # A fresh copy each time; only the compiler's own cache is kept.
 if [[ -d "$work/src/$NAME/build/ModuleCache" ]]; then rm -rf "$work/ModuleCache.kept"; mv "$work/src/$NAME/build/ModuleCache" "$work/ModuleCache.kept"; fi
 rm -rf "$work/src"; mkdir -p "$work/src"; rsync -a --exclude build --exclude .git "$here/" "$work/src/"; cd "$work/src"
-{ grep -rIl Silvex Silvex; ls ./*.command ./*.zsh menu.py; } | while IFS= read -r f; do
-    NAME=$NAME perl -pi -e 's/(Built on |own_folder=|static let folder = ")Silvex/$1\@S\@/g; s/Silvex Engine/\@S\@ Engine/g; s/io\.github\.zidhuship\.[Ss]ilvex/io.github.dpubuiltz.$ENV{NAME}/g; s/Silvex/$ENV{NAME}/g; s/\@S\@/Silvex/g' "$f"
-done
-find . -depth -name '*Silvex*' | while IFS= read -r f; do b=${f##*/}; mv "$f" "${f%/*}/${b//Silvex/$NAME}"; done
+/usr/bin/python3 rename.py . "$NAME"
 mkdir -p "$NAME/build"; if [[ -d "$work/ModuleCache.kept" ]]; then mv "$work/ModuleCache.kept" "$NAME/build/ModuleCache"; fi
 if [[ ${CHECK:-0} == 1 ]]; then cd "$NAME"; exec swiftc -typecheck -parse-as-library -swift-version 5 -target arm64-apple-macos15.0 -module-cache-path "$PWD/build/ModuleCache" ./*.swift; fi
 exec bash "$NAME/build.sh" "$@"

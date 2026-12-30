@@ -327,7 +327,7 @@ struct SetCards: View {
         }
     }
     private func card(_ id:Int) -> some View {
-        let on = store.picked == id, shape = RoundedRectangle(cornerRadius:14,style:.continuous)
+        let on = store.picked == id, shape = Cut(corner:(14)*0.72)
         let config:Graphics = id == 0 ? .auto() : id == 12 ? .m1 : id == 40 ? .forty : store.profile(.find(id))
         let rate = config.resolvedRate() ?? 30
         return Button { store.pick(id) } label: {
@@ -369,14 +369,14 @@ struct Inspector: View {
         let last = CGSize(width:full.width*fit,height:full.height*fit)
         let unit = 236/max(last.width,1)
         func frame(_ size:CGSize,_ color:Color,_ line:CGFloat) -> some View {
-            RoundedRectangle(cornerRadius:5,style:.continuous).strokeBorder(color,lineWidth:line).background(color.opacity(0.10),in:RoundedRectangle(cornerRadius:5,style:.continuous))
+            Cut(corner:(5)*0.72).strokeBorder(color,lineWidth:line).background(color.opacity(0.10),in:Cut(corner:(5)*0.72))
                 .frame(width:size.width*unit,height:size.height*unit)
         }
         return HStack(spacing:22) {
             ZStack(alignment:.bottomLeading) {
                 frame(last,Color.paper.opacity(0.35),1)
                 frame(full,Color.accentBlue.opacity(0.75),1.5)
-                frame(small,Color.signal,2).background(Color.signal.opacity(0.35),in:RoundedRectangle(cornerRadius:5,style:.continuous))
+                frame(small,Color.signal,2).background(Color.signal.opacity(0.35),in:Cut(corner:(5)*0.72))
             }.accessibilityHidden(true)
             VStack(alignment:.leading,spacing:11) {
                 legend(Color.signal,"Rendered by the game",config.render)

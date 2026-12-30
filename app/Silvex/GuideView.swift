@@ -26,8 +26,8 @@ struct Picture: View {
     let color:Color
     var size:CGFloat = 54
     var body:some View {
-        Circle().fill(Look.now.pair[0].opacity(0.16))
-            .overlay(Circle().strokeBorder(Look.now.blend.opacity(0.75),lineWidth:max(1,size*0.035)))
+        Cut(corner:size*0.26).fill(Look.now.pair[0].opacity(0.14))
+            .overlay(Cut(corner:size*0.26).strokeBorder(Look.now.blend.opacity(0.75),lineWidth:max(1,size*0.035)))
             .overlay(Image(systemName:symbol).font(.system(size:size*0.44,weight:.bold)).foregroundStyle(Look.now.blend))
             .frame(width:size,height:size).accessibilityHidden(true)
     }
@@ -36,7 +36,7 @@ struct Picture: View {
 /// The chip of this Mac.
 private struct ChipPicture: View {
     var body:some View {
-        let shape = RoundedRectangle(cornerRadius:13,style:.continuous)
+        let shape = Cut(corner:(13)*0.72)
         shape.fill(Color(rgb:0x0B0B0D))
             .overlay(shape.strokeBorder(LinearGradient(colors:[Color(rgb:0xFF9A5A),Color(rgb:0xE2568C),Color(rgb:0x5670FF)],startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:2))
             .overlay(Text(verbatim:Hardware.chip.replacingOccurrences(of:"Apple ",with:"")).font(.system(size:20,weight:.bold)).minimumScaleFactor(0.4).lineLimit(1).foregroundStyle(.white).padding(7))
@@ -49,11 +49,11 @@ private struct FolderPicture: View {
     let added:Bool
     var open = false
     private func paper(_ name:String) -> some View {
-        RoundedRectangle(cornerRadius:10,style:.continuous).fill(LinearGradient(colors:[.white,Color(rgb:0xDCE0EC)],startPoint:.top,endPoint:.bottom))
+        Cut(corner:(10)*0.72).fill(LinearGradient(colors:[.white,Color(rgb:0xDCE0EC)],startPoint:.top,endPoint:.bottom))
             .overlay(alignment:.top) {
                 VStack(spacing:9) {
                     Text(verbatim:name).font(.system(size:21,weight:.bold,design:.rounded)).foregroundStyle(Color(rgb:0x2A3ED2))
-                    ForEach([54.0,40.0],id:\.self) { Capsule().fill(Color(rgb:0xB9C0D6)).frame(width:$0,height:5) }
+                    ForEach([54.0,40.0],id:\.self) { Slant().fill(Color(rgb:0xB9C0D6)).frame(width:$0,height:5) }
                 }.padding(.top,14)
             }.frame(width:92,height:116).shadow(color:.black.opacity(0.28),radius:6,y:3)
     }
@@ -61,12 +61,12 @@ private struct FolderPicture: View {
         let up:CGFloat = open ? 12:0
         ZStack(alignment:.bottom) {
             ZStack(alignment:.bottomLeading) {
-                RoundedRectangle(cornerRadius:16,style:.continuous).frame(width:96,height:150)
-                RoundedRectangle(cornerRadius:18,style:.continuous).frame(width:236,height:132)
+                Cut(corner:(16)*0.72).frame(width:96,height:150)
+                Cut(corner:(18)*0.72).frame(width:236,height:132)
             }.foregroundStyle(Color(rgb:0x2336B8))
             paper(".rpf").rotationEffect(.degrees(-8)).offset(x:-46,y:-50-up)
             paper(".exe").rotationEffect(.degrees(7)).offset(x:48,y:-54-up)
-            let front = RoundedRectangle(cornerRadius:20,style:.continuous)
+            let front = Cut(corner:(20)*0.72)
             front.fill(LinearGradient(colors:[Color(rgb:0x7C93FF),Color(rgb:0x3F5BF5)],startPoint:.top,endPoint:.bottom))
                 .overlay(front.strokeBorder(LinearGradient(colors:[.white.opacity(0.6),.white.opacity(0.08)],startPoint:.top,endPoint:.bottom)))
                 .overlay(Image(systemName:added ? "checkmark" : "plus").font(.system(size:44,weight:.bold)).foregroundStyle(.white.opacity(0.94)))
@@ -139,7 +139,7 @@ struct GuideView: View {
         line(title,detail,icon:icon) { EmptyView() }
     }
     private func tile<Content:View>(_ on:Bool,height:CGFloat,_ choose:@escaping () -> Void,@ViewBuilder content:() -> Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius:18,style:.continuous)
+        let shape = Cut(corner:(18)*0.72)
         let inside = content()
         return Button(action:choose) {
             inside.padding(14).frame(maxWidth:.infinity,minHeight:height)
@@ -244,7 +244,7 @@ struct GuideView: View {
                 line("The first start is slow, once",store.library.loadsEveryShader != false ? "It takes about 20 minutes. After that it is much faster." : "The first start builds them. It is slow once.") { Picture(symbol:"hourglass",color:Color(rgb:0xF0752E)) }
                 line("Your saves are kept","Updates never touch them.") { Picture(symbol:"externaldrive.fill",color:Color(rgb:0x2FA866)) }
                 line("Close other large apps","A browser alone can use the memory your game needs.") { Picture(symbol:"xmark",color:Color(rgb:0xDB4C86)) }
-                line("Stuck?","Ask on our GitHub page.") { TelegramMark(size:54) } extra: { Button(tr("Get Help")) { Links.open(Links.help) }.glassButton() }
+                line("Stuck?","Ask on our GitHub page.") { Picture(symbol:"questionmark.bubble.fill",color:Color.signal) } extra: { Button(tr("Get Help")) { Links.open(Links.help) }.glassButton() }
             }.frame(maxWidth:560)
         }
     }

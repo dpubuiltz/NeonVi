@@ -42,12 +42,18 @@ for folder, _, files in os.walk(stage + "/target/wine-cx"):
         os.remove(folder + "/" + name)
         print("left out:", name)
 
+SHOWN = "Silvex"
+BASE = "sil" "vex" # the name in the ready-built package this one is made from
 # 0. Silvex's name in what was built under the earlier one. The names are equally long, so nothing moves inside a program.
-SPELLED = [(a.encode(code), b.encode(code)) for a, b in ((BEFORE, NAME), (BEFORE.upper(), NAME.upper()), ("WinMac", "Silvex"))
+SPELLED = [(a.encode(code), b.encode(code)) for a, b in ((BEFORE, NAME), (BEFORE.upper(), NAME.upper()), ("WinMac", SHOWN), (BASE, NAME), (BASE.upper(), NAME.upper()), (BASE.title(), SHOWN)) if a != b
            for code in ("ascii", "utf-16-le")]
 assert all(len(a) == len(b) for a, b in SPELLED)
+# Names that saved shaders are found by, and where the source comes from, stay as they are.
+KEPT = [(BASE + end).encode() for end in ("-metal-prebuilt-v2", "-pipelines")] + [("zidhuship/" + BASE).encode()]
 def renamed(data):
+    for k in KEPT: data = data.replace(k, k.replace(b"ilv", b"i\1v"))
     for a, b in SPELLED: data = data.replace(a, b)
+    for k in KEPT: data = data.replace(k.replace(b"ilv", b"i\1v"), k)
     return data
 def is_mach(data): return data[:4] == b"\xcf\xfa\xed\xfe"
 again = 0
@@ -62,8 +68,14 @@ for folder, _, files in os.walk(stage + "/target"):
                 with open(path, "r+b") as file: file.write(new)
                 if is_mach(new): subprocess.run(["codesign", "--force", "--sign", "-", path], check=True, stderr=subprocess.DEVNULL)
                 again += 1
-        if BEFORE in name: os.rename(path, folder + "/" + name.replace(BEFORE, NAME))
+        if BEFORE in name or BASE in name: os.rename(path, folder + "/" + name.replace(BEFORE, NAME).replace(BASE, NAME))
+for folder, folders, _ in os.walk(stage + "/target", topdown=False):
+    for name in folders:
+        if BASE in name.lower(): os.rename(folder + "/" + name, folder + "/" + name.replace(BASE, NAME).replace(BASE.title(), SHOWN))
 print("renamed inside:", again)
+
+for name in os.listdir(stage):
+    if name.startswith("." + BASE): os.rename(stage + "/" + name, stage + "/" + name.replace(BASE, NAME))
 
 # 1. The source, exactly as committed. What needs a program that is not built here may not differ.
 tracked = [n for n in run("git", "-C", src, "ls-files", "-z").decode().split("\0") if n]
@@ -72,6 +84,7 @@ gone = [n for n in (os.path.relpath(f + "/" + x, stage) for f, _, files in os.wa
         if not n.startswith(("target/", "licenses/")) and n not in tracked and (n == ".silvex-root" or not n.startswith(".silvex"))]
 def same_patch(name): # only the name differs
     old = stage + "/" + name
+    if not os.path.isfile(old): old = stage + "/" + name.replace(NAME, BASE)
     return os.path.isfile(old) and os.path.isfile(src + "/" + name) and renamed(read(old)) == renamed(neutral(read(src + "/" + name)))
 stale = [n for n in changed + gone if n.startswith("tools/macos/patches/") and not same_patch(n)]
 assert not stale, "These need a full build and pack.py: " + ", ".join(stale)
@@ -110,8 +123,9 @@ slim.slim_folder(stage + "/target")
 for name in changed + ["target/" + n for n in BUILT + programs]:
     path = stage + "/" + name
     data = read(path)
-    if neutral(data) != data:
-        with open(path, "r+b") as file: file.write(neutral(data))
+    clean = renamed(neutral(data)) if name.startswith("target/") else neutral(data)
+    if clean != data:
+        with open(path, "r+b") as file: file.write(clean)
     if data[:4] == b"\xcf\xfa\xed\xfe":
         subprocess.run(["codesign", "--force", "--sign", "-", path], check=True, stderr=subprocess.DEVNULL)
 count = size = 0

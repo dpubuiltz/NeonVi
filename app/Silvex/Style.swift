@@ -5,13 +5,39 @@ import SwiftUI
 typealias LocalState<Value> = SwiftUI.State<Value>
 
 // Black, as the website is, and one kind of button: a round pill. The main action is the white one (`blue` in the code).
-/// Telegram's round mark: a white paper plane on its blue.
-struct TelegramMark: View {
-    var size:CGFloat = 17
-    var body: some View {
-        Circle().fill(LinearGradient(colors:[Color(rgb:0xFF4FA3),Color(rgb:0x9B5CFF)],startPoint:.top,endPoint:.bottom))
-            .overlay(Image(systemName:"questionmark").font(.system(size:size*0.56,weight:.bold)).foregroundStyle(.white))
-            .frame(width:size,height:size).accessibilityHidden(true)
+/// Our plate: two corners are cut off.
+struct Cut: InsettableShape {
+    var corner:CGFloat = 14
+    var gap:CGFloat = 0
+    func inset(by amount:CGFloat) -> Cut { var out = self; out.gap += amount; return out }
+    func path(in rect:CGRect) -> Path {
+        let r = rect.insetBy(dx:gap,dy:gap), k = max(0,min(corner-gap*0.59,min(r.width,r.height)/2))
+        var p = Path()
+        p.addLines([CGPoint(x:r.minX,y:r.minY),CGPoint(x:r.maxX-k,y:r.minY),CGPoint(x:r.maxX,y:r.minY+k),CGPoint(x:r.maxX,y:r.maxY),CGPoint(x:r.minX+k,y:r.maxY),CGPoint(x:r.minX,y:r.maxY-k)])
+        p.closeSubpath(); return p
+    }
+}
+/// Our button: it leans forward.
+struct Slant: InsettableShape {
+    var gap:CGFloat = 0
+    func inset(by amount:CGFloat) -> Slant { var out = self; out.gap += amount; return out }
+    func path(in rect:CGRect) -> Path {
+        let r = rect.insetBy(dx:gap,dy:gap), k = min(r.height*0.30,r.width/3,16)
+        var p = Path()
+        p.addLines([CGPoint(x:r.minX+k,y:r.minY),CGPoint(x:r.maxX,y:r.minY),CGPoint(x:r.maxX-k,y:r.maxY),CGPoint(x:r.minX,y:r.maxY)])
+        p.closeSubpath(); return p
+    }
+}
+extension View {
+    /// Letters that lean like the buttons. The system's widest font has no slanted cut.
+    func lean(_ height:CGFloat) -> some View { transformEffect(CGAffineTransform(a:1,b:0,c:-0.17,d:1,tx:0.17*height*0.6,ty:0)) }
+}
+/// Three stripes before a title, brightest last.
+struct Stripes: View {
+    var height:CGFloat = 38
+    var body:some View {
+        HStack(spacing:height*0.02) { ForEach(0..<3,id:\.self) { i in Slant().fill(Look.now.blend).opacity([0.28,0.58,1][i]).frame(width:height*0.42,height:height) } }
+            .shadow(color:Look.now.pair[0].opacity(0.6),radius:10).accessibilityHidden(true)
     }
 }
 
@@ -40,8 +66,8 @@ struct GlassFill<S:InsettableShape>: View {
                 shape.fill(Look.now.blend).brightness(lit ? 0.08:0).shadow(color:Look.now.pair[0].opacity(glow),radius:18,y:5)
                 shape.strokeBorder(.white.opacity(0.35))
             } else {
-                shape.fill(.white.opacity(lit ? 0.18:0.11))
-                shape.strokeBorder(LinearGradient(colors:[.white.opacity(0.20),.white.opacity(0.06)],startPoint:.top,endPoint:.bottom))
+                shape.fill(Color.black.opacity(0.62)); shape.fill(Look.now.pair[0].opacity(lit ? 0.26:0.07))
+                shape.strokeBorder(Look.now.pair[0].opacity(lit ? 1:0.55),lineWidth:1.3)
             }
         }.compositingGroup().shadow(color:.black.opacity(0.35),radius:4,y:2)
     }
@@ -66,9 +92,9 @@ struct GlassStyle: ButtonStyle {
             let height:CGFloat = size == .large ? 56:34
             configuration.label.font(size == .large ? .system(size:17,weight:.heavy).width(.expanded) : .system(size:13,weight:.semibold)).lineLimit(1)
                 .foregroundStyle(blue ? Look.now.ink : Color.paper)
-                .padding(.horizontal,round ? 0 : size == .large ? 34:16).frame(width:round ? height:nil,height:height).frame(maxWidth:wide ? .infinity:nil)
-                .background(GlassFill(shape:Capsule(style:.circular),blue:blue,lit:hover && enabled))
-                .contentShape(Capsule(style:.circular)).fixedSize(horizontal:!wide,vertical:true)
+                .padding(.horizontal,round ? 0 : size == .large ? 38:19).frame(width:round ? height+8:nil,height:height).frame(maxWidth:wide ? .infinity:nil)
+                .background(GlassFill(shape:Slant(),blue:blue,lit:hover && enabled))
+                .contentShape(Slant()).fixedSize(horizontal:!wide,vertical:true)
                 .opacity(enabled ? 1:0.42).brightness(configuration.isPressed ? -0.12:0)
                 .onHover { hover = $0 }
         }
@@ -84,16 +110,18 @@ struct GlassPicker<Value:Hashable>: View {
     var hint:(Value) -> String = { _ in "" }
     @Environment(\.isEnabled) private var enabled
     var body:some View {
-        HStack(spacing:2) {
+        HStack(spacing:0) {
             ForEach(choices,id:\.0) { choice in
                 let on = selected == choice.0
                 Button { selected = choice.0 } label: {
-                    Text(tr:choice.1).font(.system(size:size,weight:.semibold)).lineLimit(1).foregroundStyle(on ? Look.now.ink:Color.paper.opacity(0.70))
-                        .padding(.horizontal,width == nil ? 16:0).frame(width:width,height:height)
-                        .background { if on { GlassFill(shape:Capsule(style:.circular),blue:true,glow:0.25) } }.contentShape(Capsule(style:.circular))
+                    Text(tr:choice.1).font(.system(size:size,weight:on ? .heavy:.semibold)).lineLimit(1).foregroundStyle(on ? Color.paper:Color.paper.opacity(0.55))
+                        .shadow(color:on ? Look.now.pair[0]:.clear,radius:8)
+                        .padding(.horizontal,width == nil ? 14:0).frame(width:width,height:height)
+                        .overlay(alignment:.bottom) { if on { Slant().fill(Look.now.blend).frame(height:4).padding(.horizontal,8).shadow(color:Look.now.pair[0],radius:6) } else { Rectangle().fill(.white.opacity(0.13)).frame(height:1).padding(.bottom,1.5) } }
+                        .contentShape(Rectangle())
                 }.buttonStyle(.plain).help(tr(hint(choice.0))).accessibilityAddTraits(on ? .isSelected:[])
             }
-        }.padding(4).background { ZStack { Capsule(style:.circular).fill(Color.well.opacity(0.62)); Capsule(style:.circular).strokeBorder(LinearGradient(colors:[Color.paper.opacity(0.12),Color.paper.opacity(0.08)],startPoint:.top,endPoint:.bottom)) }.compositingGroup() }
+        }.padding(.vertical,3)
             .fixedSize().opacity(enabled ? 1:0.42)
     }
 }
@@ -107,17 +135,18 @@ extension GlassPicker {
 extension View {
     /// The flat surface everything sits on.
     func card(_ radius:CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius:radius+6,style:.continuous)
-        return background(Color.well.opacity(0.76),in:shape).overlay(shape.strokeBorder(LinearGradient(colors:[.white.opacity(0.24),.white.opacity(0.05)],startPoint:.top,endPoint:.bottom)))
+        let shape = Cut(corner:radius)
+        return background(Color.well.opacity(0.84),in:shape).overlay(shape.strokeBorder(.white.opacity(0.10)))
+            .overlay(alignment:.leading) { Rectangle().fill(Look.now.blend).frame(width:3).padding(.bottom,radius).shadow(color:Look.now.pair[0].opacity(0.8),radius:7) }
     }
     func glassButton(blue:Bool = false) -> some View { buttonStyle(GlassStyle(blue:blue)) }
     @ViewBuilder func glassPanel(_ radius:CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius:radius,style:.continuous)
+        let shape = Cut(corner:(radius)*0.72)
         background(Color.ground,in:shape).background(GlassFill(shape:shape)).foregroundStyle(Color.paper)
     }
     /// The system's own Liquid Glass, which bends what is behind it. Before macOS 26, a blurred panel with the same rim.
     @ViewBuilder func liquidGlass(_ radius:CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius:radius,style:.continuous)
+        let shape = Cut(corner:(radius)*0.72)
         if CommandLine.arguments.count > 3, CommandLine.arguments[1] == "--preview" {
             // A window that draws itself to a file has no glass. See App.swift.
             background(Color.well.opacity(0.78),in:shape).overlay(shape.strokeBorder(.white.opacity(0.16)))
@@ -173,9 +202,9 @@ struct PageView<Actions:View,Content:View>: View {
     var body:some View {
         VStack(spacing:0) {
             HStack(alignment:.center,spacing:18) {
-                if sticker != nil || Page(rawValue:title) != nil { PageMark(title:title) }
-                VStack(alignment:.leading,spacing:4) {
-                    Text(tr:title).font(.system(size:30,weight:.black).width(.expanded)).tracking(-0.6)
+                Stripes()
+                VStack(alignment:.leading,spacing:3) {
+                    Text(tr:title).textCase(.uppercase).font(.system(size:38,weight:.black).width(.expanded)).tracking(-1).lineLimit(1).minimumScaleFactor(0.6).lean(38)
                     Text(tr:detail).font(.system(size:13)).foregroundStyle(Color.soft).lineLimit(2).fixedSize(horizontal:false,vertical:true)
                 }
                 Spacer(minLength:20)
@@ -196,15 +225,12 @@ struct Heading: View {
     let title:String
     var symbol:String? = nil
     init(_ title:String,_ symbol:String? = nil) { self.title = title; self.symbol = symbol }
-    private static let tones:[String:UInt32] = [
-        "globe":0x0A84FF,"cpu.fill":0x6E6E73,"externaldrive.fill":0x5E5CE6,"info.circle.fill":0x8E8E93,"sparkles.tv":0x5670FF,"wand.and.stars":0xBF5AF2,
-        "camera.filters":0xFF375F,"sun.max.fill":0xFF9F0A,"water.waves":0x32ADE6,"building.2.fill":0x30B158,"macwindow":0x0A84FF,"gamecontroller.fill":0x8F6BFF,
-        "clock.fill":0xFF9F0A,"forward.frame.fill":0x30B158,"l.joystick.fill":0x6E6E73,"computermouse.fill":0x32ADE6,"keyboard.fill":0x5E5CE6,"tray.full.fill":0x0A84FF,"checkmark.seal.fill":0x30B158,"puzzlepiece.extension.fill":0xFF4F9A,"slider.horizontal.3":0x6E6E73]
     var body:some View {
-        HStack(spacing:10) {
-            if let symbol { Picture(symbol:symbol,color:Color(rgb:Self.tones[symbol] ?? 0x5670FF),size:24) }
-            Text(tr:title).font(.system(size:15,weight:.heavy).width(.expanded))
-        }.padding(.top,30).padding(.bottom,2).accessibilityAddTraits(.isHeader)
+        HStack(spacing:9) {
+            Canvas { context,size in NeonStar.draw(&context,CGPoint(x:size.width/2,y:size.height/2),6.5,1,.now,haze:1.4) }.frame(width:24,height:24).accessibilityHidden(true)
+            Text(tr:title).textCase(.uppercase).font(.system(size:12,weight:.heavy).width(.expanded)).tracking(1.6)
+            Rectangle().fill(LinearGradient(colors:[Look.now.pair[0].opacity(0.6),.clear],startPoint:.leading,endPoint:.trailing)).frame(height:1).padding(.leading,6)
+        }.padding(.top,28).padding(.bottom,2).accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -263,20 +289,10 @@ struct Keycaps: View {
     var body:some View {
         HStack(spacing:4) {
             ForEach(keys.indices,id:\.self) { i in
-                let shape = RoundedRectangle(cornerRadius:6,style:.continuous)
+                let shape = Cut(corner:(6)*0.72)
                 Text(verbatim:keys[i]).font(.system(size:12,weight:.medium)).lineLimit(1).padding(.horizontal,7).frame(minWidth:26,minHeight:24)
                     .background(Color.paper.opacity(0.09),in:shape).overlay(alignment:.bottom) { shape.strokeBorder(Color.paper.opacity(0.16)) }
             }
         }.fixedSize().environment(\.layoutDirection,.leftToRight).accessibilityElement(children:.ignore).accessibilityLabel(tr(text))
-    }
-}
-
-// The maker's signature.
-struct MakerLogo: View {
-    private static let image = Bundle.main.url(forResource:"ZidhuXD",withExtension:"png",subdirectory:"Assets").flatMap { NSImage(contentsOf:$0) }
-    var body: some View {
-        if let image = Self.image {
-            Image(nsImage:image).resizable().interpolation(.high).aspectRatio(contentMode:.fit).accessibilityLabel(tr("ZidhuXD"))
-        }
     }
 }

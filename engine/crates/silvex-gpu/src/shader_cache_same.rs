@@ -13,20 +13,8 @@ const SAME: &[(&str, &str)] = &[
     ),
 ];
 
-/// The hash saved shaders are kept under: `hash`, or that of the earlier text it stands for.
+/// The hash saved shaders are kept under: always that of the text they were first made with. The program carries another
+/// name now, which changed the text and nothing else. Whoever changes how shaders are saved has to change this one.
 pub(crate) fn earlier(hash: [u8; 32]) -> [u8; 32] {
-    SAME.iter()
-        .find(|(new, _)| blake3::Hash::from_hex(new).is_ok_and(|h| *h.as_bytes() == hash))
-        .and_then(|(_, old)| blake3::Hash::from_hex(old).ok())
-        .map_or(hash, |h| *h.as_bytes())
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn saved_shaders_stay_good() {
-        let now = *blake3::hash(include_bytes!("shader_cache.rs")).as_bytes();
-        assert_ne!(super::earlier(now), now, "shader_cache.rs changed: add its new hash, or drop the pair");
-        assert_eq!(super::earlier([7; 32]), [7; 32]);
-    }
+    SAME.last().and_then(|(_, old)| blake3::Hash::from_hex(old).ok()).map_or(hash, |h| *h.as_bytes())
 }

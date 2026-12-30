@@ -86,24 +86,11 @@ struct Sticker: View {
 /// The lid of a MacBook, with the mark where the apple would be and stickers around it.
 struct StickerLid: View {
     var width:CGFloat = 330
-    private let places:[(StickerKind,CGFloat,CGFloat,CGFloat,Double)] = [
-        (.pad,0.17,0.24,64,-12),(.bolt,0.385,0.20,36,14),(.puzzle,0.57,0.17,36,-12),(.display,0.80,0.24,58,8),
-        (.save,0.14,0.69,54,10),(.layers,0.36,0.81,42,-6),(.frames,0.59,0.83,44,-7),(.chip,0.84,0.67,56,-9)]
     var body:some View {
-        let height = width*0.655, shape = RoundedRectangle(cornerRadius:width*0.045,style:.continuous)
-        VStack(spacing:0) {
-            shape.fill(LinearGradient(colors:[Color(rgb:0x4B4C52),Color(rgb:0x2E2F34)],startPoint:.topLeading,endPoint:.bottomTrailing))
-                .overlay(shape.strokeBorder(LinearGradient(colors:[.white.opacity(0.38),.white.opacity(0.06)],startPoint:.top,endPoint:.bottom)))
-                .overlay { BrandStrip().frame(width:width*0.21,height:width*0.18) }
-                .overlay {
-                    ForEach(places.indices,id:\.self) { i in
-                        let p = places[i]
-                        Sticker(kind:p.0,size:p.3*width/330,turn:p.4).position(x:p.1*width,y:p.2*height)
-                    }
-                }.frame(width:width,height:height)
-            UnevenRoundedRectangle(bottomLeadingRadius:6,bottomTrailingRadius:6,style:.continuous).fill(LinearGradient(colors:[Color(rgb:0x1B1B1E),Color(rgb:0x55565C)],startPoint:.top,endPoint:.bottom))
-                .frame(width:width*0.95,height:6)
-        }.environment(\.layoutDirection,.leftToRight).accessibilityHidden(true)
+        let shape = Cut(corner:26)
+        Scenery(look:.now,quiet:false).frame(width:width*1.7,height:width*1.1).scaleEffect(0.62).frame(width:width,height:width*0.56)
+            .overlay { Canvas { context,size in NeonStar.draw(&context,CGPoint(x:size.width/2,y:size.height/2),size.height*0.27,1,.now,haze:2) } }
+            .clipShape(shape).overlay(shape.strokeBorder(Look.now.blend,lineWidth:2)).shadow(color:Look.now.pair[0].opacity(0.55),radius:14).accessibilityHidden(true)
     }
 }
 

@@ -77,8 +77,8 @@ struct SetupPage: View {
                 Button(tr("Run Setup Again")) { store.openGuide() }.disabled(store.locked)
                 Button(tr("Open Guide")) { Links.open(Links.guide) }
             }
-            entry("Help","Ask questions in the Silvex group on Telegram.") {
-                Button { Links.open(Links.help) } label: { HStack(spacing:6) { TelegramMark(size:15); Text(tr:"Get Help") } }
+            entry("Help","Ask questions on our GitHub page.") {
+                Button { Links.open(Links.help) } label: { Text(tr:"Get Help") }
             }
             Note(linked ? "The linked launcher keeps its original safeguards." :
                  "Only play games you own and trust. Wine can read the files on your Mac.")

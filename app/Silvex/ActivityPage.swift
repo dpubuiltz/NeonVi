@@ -17,7 +17,7 @@ struct ActivityPage: View {
                 ForEach(days,id:\.day) { item in
                     let today = Calendar.current.isDateInToday(item.day)
                     VStack(spacing:7) {
-                        RoundedRectangle(cornerRadius:5,style:.continuous).fill(item.seconds > 0 ? Color.signal:Color.paper.opacity(0.10))
+                        Cut(corner:(5)*0.72).fill(item.seconds > 0 ? Color.signal:Color.paper.opacity(0.10))
                             .frame(height:item.seconds > 0 ? max(8,112*item.seconds/most):4)
                         Text(verbatim:item.day.formatted(.dateTime.day().locale(store.language.dates))).font(.system(size:11,weight:today ? .bold:.regular)).monospacedDigit().foregroundStyle(today ? Color.paper:Color.soft)
                     }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottom).contentShape(Rectangle())

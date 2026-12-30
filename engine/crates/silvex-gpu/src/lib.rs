@@ -182,6 +182,7 @@ pub mod mips;
 pub mod live;
 pub mod advisor;
 pub mod overlay;
+pub mod pause;
 
 /// mac, diagnostics (`SVX_METAL_HITCH_STACKS`): has `dump` called while
 /// a frame is overdue on the native Metal backend (`metal::watch_hitches`).

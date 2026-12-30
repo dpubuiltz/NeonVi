@@ -823,6 +823,14 @@ pub fn run(
         crate::mixer_filter::install(image.base(), size);
         crate::mixer_direct::install(image.base(), size);
     }
+    // The title's bone matrices (`SVX_BONE_MATRICES=1`) and its search for hidden objects (`SVX_HIDDEN_CHECK=1`) with less work.
+    // SAFETY: the mapped title image; no title thread runs yet.
+    #[cfg(target_arch = "x86_64")]
+    unsafe {
+        let size = image.info().size_of_image as usize;
+        silvex_loader::bone_matrices::install(image.base(), size);
+        silvex_loader::hidden_check::install(image.base(), size);
+    }
     // Four rewrites of hot title code (`SVX_HOT_CODE`).
     // SAFETY: the mapped title image; no title thread runs yet.
     unsafe { silvex_loader::hot_code::install(image.base(), image.info().size_of_image as usize) };

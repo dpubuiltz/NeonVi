@@ -34,7 +34,7 @@ struct OwnKeysPanel: View {
                 Spacer(minLength:8)
                 if on { Text(tr:"Press a key").font(.system(size:12,weight:.semibold)).foregroundStyle(Color.accentBlue) }
                 else { Keycaps(tr(OwnKeys.main(keys).map(OwnKeys.name) ?? "None")) }
-            }.padding(.horizontal,10).frame(height:32).background(on ? Color.accentBlue.opacity(0.16) : .clear,in:RoundedRectangle(cornerRadius:8,style:.continuous)).contentShape(Rectangle())
+            }.padding(.horizontal,10).frame(height:32).background(on ? Color.accentBlue.opacity(0.16) : .clear,in:Cut(corner:(8)*0.72)).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
     private func part(_ group:OwnKeys.Group) -> some View {

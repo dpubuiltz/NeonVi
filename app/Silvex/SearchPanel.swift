@@ -27,11 +27,11 @@ struct SearchPanel: View {
             Spacer(minLength:10)
             if let state = item.on { Toggle(tr(item.title),isOn:state).toggleStyle(.switch).labelsHidden().controlSize(.small) }
             else if !item.keys.isEmpty { Text(verbatim:item.keys).font(.system(size:12,weight:.medium)).foregroundStyle(Color.soft) }
-        }.padding(.horizontal,12).frame(height:42).background(on ? Color.paper.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:10,style:.continuous))
+        }.padding(.horizontal,12).frame(height:42).background(on ? Color.paper.opacity(0.12):.clear,in:Cut(corner:(10)*0.72))
             .contentShape(Rectangle()).opacity(item.enabled ? 1:0.42).accessibilityElement(children:.combine).accessibilityAddTraits(on ? [.isButton,.isSelected]:.isButton)
     }
     var body:some View {
-        let found = store.find(query), shape = RoundedRectangle(cornerRadius:20,style:.continuous)
+        let found = store.find(query), shape = Cut(corner:(20)*0.72)
         ZStack(alignment:.top) {
             Color.black.opacity(0.62).contentShape(Rectangle()).onTapGesture { store.searching = false }.accessibilityHidden(true)
             VStack(spacing:0) {

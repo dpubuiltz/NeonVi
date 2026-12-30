@@ -435,6 +435,8 @@ preset_next() {
   # Less work for the processor, which holds a warm MacBook Air back: the mixer's filters in the shape Rosetta runs best,
   # and path searches that empty only what they used. The engine compares the game's code first. 0 turns one off.
   export SVX_MIXER_FILTER="${SVX_MIXER_FILTER:-1}" SVX_PATH_TABLE="${SVX_PATH_TABLE:-1}"
+  # Less work for the processor in the game's own code, from WinMac 0.1.22: hidden objects, character movement, waiting.
+  export SVX_HIDDEN_CHECK="${SVX_HIDDEN_CHECK:-1}" SVX_BONE_MATRICES="${SVX_BONE_MATRICES:-1}" SVX_TASK_YIELDS="${SVX_TASK_YIELDS:-1}" SVX_SLEEP_PLAIN="${SVX_SLEEP_PLAIN:-1}"
   # Small graphics jobs whose size the game works out itself stay in one go: 1,000 take 2.3 ms in place of 17 on an M5.
   # Ours: only from the M5 on, where it was tried. On an M1 the chip can start such a job before its size is written, which
   # hangs it at random, mostly in the first second of the world.

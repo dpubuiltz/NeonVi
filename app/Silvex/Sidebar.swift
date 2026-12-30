@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 
-/// A slim bar of signs, so that the page behind it has the room.
+/// The street at the bottom: every page is a sign on it.
 struct Sidebar: View {
-    static let width:CGFloat = 78
+    static let height:CGFloat = 70
     @ObservedObject var store:Store
     @AppStorage(Look.key) private var look = Look.stars.rawValue
     @AppStorage(Look.turns) private var changing = true
@@ -15,22 +15,28 @@ struct Sidebar: View {
         page == .updates && store.newer || page == .setup && (store.needsEngine || store.outdated || store.engineUpdate != nil || store.requirement != nil)
     }
     private func face(_ symbol:String,_ name:String,on:Bool = false,badge:Bool = false) -> some View {
-        VStack(spacing:2) {
-            Image(systemName:symbol).font(.system(size:16,weight:.semibold)).foregroundStyle(on ? Look.now.ink:Color.paper.opacity(0.80)).frame(width:46,height:29)
-                .background { if on { RoundedRectangle(cornerRadius:12,style:.continuous).fill(Look.now.blend).shadow(color:Look.now.pair[0].opacity(0.70),radius:9) } }
+        VStack(spacing:5) {
+            Image(systemName:symbol).font(.system(size:18,weight:.bold)).foregroundStyle(on ? AnyShapeStyle(Look.now.blend):AnyShapeStyle(Color.paper.opacity(0.62))).frame(width:40,height:22)
+                .shadow(color:on ? Look.now.pair[0]:.clear,radius:9)
                 .overlay(alignment:.topTrailing) { if badge { Circle().fill(Look.now.go).frame(width:8,height:8).accessibilityLabel(tr("Needs attention")) } }
-            Text(tr:name).font(.system(size:10,weight:on ? .bold:.medium)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(on ? Color.paper:Color.paper.opacity(0.66))
-        }.frame(width:Self.width-8,height:46).contentShape(Rectangle())
+            Text(tr:name).font(.system(size:11,weight:on ? .heavy:.medium)).lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(on ? Color.paper:Color.paper.opacity(0.62))
+        }.frame(maxWidth:.infinity).frame(height:Self.height)
+            .background { if on { LinearGradient(colors:[Look.now.pair[0].opacity(0.34),.clear],startPoint:.top,endPoint:.bottom) } }
+            .overlay(alignment:.top) { if on { Slant().fill(Look.now.blend).frame(height:5).shadow(color:Look.now.pair[0],radius:9) } }
+            .contentShape(Rectangle())
     }
     var body:some View {
-        VStack(spacing:0) {
-            SilvexMark().frame(width:46,height:46).padding(.top,42).padding(.bottom,8)
-            Button { store.searching = true } label: { face("magnifyingglass","Search") }.buttonStyle(.plain).help(tr("Search settings and actions") + " ⌘K")
+        HStack(spacing:0) {
+            HStack(spacing:4) {
+                Canvas { context,size in NeonStar.draw(&context,CGPoint(x:size.width/2,y:size.height/2),14,1,.now,haze:1.8) }.frame(width:48,height:48).accessibilityHidden(true)
+                Text(verbatim:"Silvex").font(.system(size:18,weight:.black).width(.expanded)).tracking(-0.5).fixedSize().lean(18)
+            }.padding(.leading,16).padding(.trailing,20)
             ForEach(Page.allCases,id:\.self) { page in
                 let on = store.page == page
                 Button { open(page) } label: { face(page.icon,page.rawValue,on:on,badge:badge(page)) }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected:[])
             }
-            Spacer(minLength:2)
+            Rectangle().fill(.white.opacity(0.14)).frame(width:1,height:34).padding(.horizontal,6)
+            Button { store.searching = true } label: { face("magnifyingglass","Search") }.buttonStyle(.plain).help(tr("Search settings and actions") + " ⌘K")
             Menu {
                 Button { changing.toggle() } label: { Label(tr("Changes by Itself"),systemImage:changing ? "checkmark":"arrow.triangle.2.circlepath") }
                 Divider()
@@ -42,9 +48,8 @@ struct Sidebar: View {
             if let page = Links.coffee {
                 Button { Links.open(page) } label: { face("cup.and.saucer.fill","Coffee") }.buttonStyle(.plain).help(page.absoluteString)
             }
-        }.padding(.bottom,8).frame(width:Self.width).frame(maxHeight:.infinity)
-            // Black, whatever lies behind it.
-            .background(Color.black.opacity(0.90),in:RoundedRectangle(cornerRadius:26,style:.continuous))
+        }.padding(.trailing,14).frame(height:Self.height).background(Color.black)
+            .overlay(alignment:.top) { Rectangle().fill(Look.now.blend).frame(height:1.5).shadow(color:Look.now.pair[0],radius:8,y:-2).allowsHitTesting(false) }
     }
 }
 
@@ -69,7 +74,7 @@ struct Meters: View {
             part("cpu.fill","Graphics",store.gpu.map { "\($0)%" } ?? "–")
             part("memorychip.fill","Memory",store.ram.map { String(format:"%.1f of %d GB",$0,Hardware.memory) } ?? "–")
             part("thermometer.medium","Heat",word,warn:store.heat == .serious || store.heat == .critical)
-        }.padding(.horizontal,16).frame(height:36).background(Color.well.opacity(0.62),in:Capsule(style:.circular)).overlay(Capsule(style:.circular).strokeBorder(.white.opacity(0.16)))
+        }.padding(.horizontal,16).frame(height:36).background(Color.well.opacity(0.62),in:Slant()).overlay(Slant().strokeBorder(.white.opacity(0.16)))
     }
 }
 
@@ -82,13 +87,13 @@ struct GameBar: View {
                 ForEach(store.library.games.prefix(5)) { game in
                     let on = game.id == store.game?.id
                     Button { store.select(game) } label: { Text(verbatim:game.shownTitle).font(.system(size:12,weight:.semibold)).lineLimit(1).foregroundStyle(on ? Look.now.ink:Color.paper)
-                        .padding(.horizontal,14).frame(height:36).background { if on { Capsule(style:.circular).fill(Look.now.blend) } else { Capsule(style:.circular).fill(Color.well.opacity(0.62)) } }.contentShape(Capsule(style:.circular)) }
+                        .padding(.horizontal,14).frame(height:36).background { if on { Slant().fill(Look.now.blend) } else { Slant().fill(Color.well.opacity(0.62)) } }.contentShape(Slant()) }
                         .buttonStyle(.plain).disabled(store.locked).accessibilityAddTraits(on ? .isSelected:[])
                 }
             }
             Button { store.add() } label: {
                 HStack(spacing:7) { Image(systemName:"plus").font(.system(size:11,weight:.black)); Text(tr:"Add a Game…").font(.system(size:12,weight:.semibold)) }
-                    .padding(.horizontal,14).frame(height:36).background(Color.well.opacity(0.62),in:Capsule(style:.circular)).overlay(Capsule(style:.circular).strokeBorder(.white.opacity(0.16))).contentShape(Capsule(style:.circular))
+                    .padding(.horizontal,14).frame(height:36).background(Color.well.opacity(0.62),in:Slant()).overlay(Slant().strokeBorder(.white.opacity(0.16))).contentShape(Slant())
             }.buttonStyle(.plain).disabled(store.locked)
         }
     }

@@ -13,8 +13,7 @@ struct Dashboard: View {
     private let turn = Timer.publish(every:Look.stay,on:.main,in:.common).autoconnect()
     private let clock = Timer.publish(every:2,on:.main,in:.common).autoconnect()
     private var main: some View {
-        ZStack(alignment:.leading) {
-            // Behind the sidebar as well, so its glass has something to bend.
+        ZStack(alignment:.bottom) {
             if store.page == .play { Backdrop(store:store) } else { Scenery(look:.now,quiet:true).ignoresSafeArea() }
             Group {
                 switch store.page {
@@ -29,8 +28,8 @@ struct Dashboard: View {
                 case .setup:
                     if store.installing { SetupLiveView(store:store) } else { SetupPage(store:store) }
                 }
-            }.frame(maxWidth:.infinity,maxHeight:.infinity).padding(.leading,Sidebar.width+10)
-            Sidebar(store:store).padding(10)
+            }.frame(maxWidth:.infinity,maxHeight:.infinity).padding(.bottom,Sidebar.height)
+            Sidebar(store:store)
             if store.searching { SearchPanel(store:store) }
         }
     }

@@ -68,6 +68,10 @@ pub use clzero::translate_clear_loops;
 mod insertq;
 #[cfg(windows)]
 pub mod hot_code;
+#[cfg(target_arch = "x86_64")]
+pub mod bone_matrices;
+#[cfg(target_arch = "x86_64")]
+pub mod hidden_check;
 #[cfg(windows)]
 pub mod amd_sites;
 #[cfg(windows)]

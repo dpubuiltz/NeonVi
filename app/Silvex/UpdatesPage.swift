@@ -69,7 +69,7 @@ struct UpdatesPage: View {
     }
     private func badge(_ text: String,_ strong: Bool) -> some View {
         Text(tr:text).font(.system(size:10,weight:.heavy)).foregroundStyle(strong ? Look.now.ink:Color.paper).padding(.horizontal,9).frame(height:20)
-            .background { if strong { Capsule(style:.circular).fill(Look.now.blend) } else { Capsule(style:.circular).strokeBorder(.white.opacity(0.35)) } }
+            .background { if strong { Slant().fill(Look.now.blend) } else { Slant().strokeBorder(.white.opacity(0.35)) } }
     }
     private func card(_ news: News,latest: Bool) -> some View {
         HStack(alignment:.top,spacing:18) {

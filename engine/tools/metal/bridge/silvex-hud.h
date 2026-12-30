@@ -6,7 +6,8 @@
 #import <IOKit/IOKitLib.h>
 #include "silvex-live.h"
 #include "silvex-delay.h"
-#define SX_SET " _0123456789%:-SilvexFGPCUhadrstfRwWmoMyHcnguLNGEtkVv"
+// Letter by letter, not as words: renaming the program must not take one away.
+#define SX_SET " _0123456789%:-CEFGHLMNPRSUVWacdefghiklmnorstuvwxy"
 enum { SX_BIG = 46, SX_SMALL = 30, SX_PAD = 24, SX_ROW0 = 56, SX_ROW1 = 40 };
 #define SX_MARK 0.75f // the name's size beside the figures'
 static float sx_advance[2][sizeof(SX_SET)];
@@ -64,54 +65,55 @@ static NSString *const SX_SOURCE = @
     "    }\n"
     "    return best;\n"
     "}\n"
-    // Ours: a strip of dark glass with a neon rim in the two colours of the look. On the left a star that glows,
-    // then the frames shown, those the game drew itself, and the processor and the graphics chip as bars.
-    "fragment float4 sx_fragment(V v [[stage_in]], constant Hud &h [[buffer(0)]]) {\n"
-    "    float2 size2 = v.name ? h.mark_size : h.rect.zw, p = v.uv, mid = size2 * 0.5;\n"
-    "    float bend = min(mid.y, 34.0f);\n"
-    "    float2 q = abs(p - mid) - (mid - bend);\n"
-    "    float d = length(max(q, 0)) + min(max(q.x, q.y), 0.0f) - bend;\n"
-    "    float inside = clamp(0.5 - d, 0.0f, 1.0f);\n"
-    "    if (inside <= 0) discard_fragment();\n"
-    "    float3 tone0 = float3((h.fps_chars >> 16) & 255, (h.fps_chars >> 8) & 255, h.fps_chars & 255) / 255;\n"
-    "    float3 tone1 = float3((h.bar_on >> 16) & 255, (h.bar_on >> 8) & 255, h.bar_on & 255) / 255;\n"
-    "    float3 blend = mix(tone0, tone1, clamp(p.x / size2.x, 0.0f, 1.0f));\n"
-    "    float rim = smoothstep(-3.0f, -1.2f, d);\n"
-    "    float4 c = float4(mix(float3(0.045, 0.024, 0.078) + blend * 0.16 * exp(d * 0.14), blend, rim), (v.name ? 0.58 : 0.76) + 0.24 * rim);\n"
-    "    float ir = v.name ? 17 : 29, tx = 24 + 2 * ir + 15;\n"
-    "    float2 s = (p - float2(24 + ir, mid.y)) / ir;\n"
-    "    const float an = 0.62831853, tip = 0.84, dent = 0.321;\n"
+    // Ours: a plate that leans forward, with a neon edge. The frames shown in large figures, beside them those the game
+    // drew itself and the two chips, and below them six stars that fill as the frame rate rises.
+    "static inline float sx_star(float2 s) {\n"
+    "    const float an = 0.62831853, tip = 1, dent = 0.40;\n"
     "    float way = atan2(s.x, -s.y), turn = abs(way - 2 * an * rint(way / (2 * an)));\n"
     "    float2 e = length(s) * float2(cos(turn), sin(turn));\n"
-    "    float sd = dot(e - float2(tip, 0), normalize(float2(dent * sin(an), tip - dent * cos(an))));\n"
-    "    c.rgb += tone0 * (0.90 * exp(-max(sd - 0.12f, 0.0f) * 6) + 0.26 * exp(-max(sd - 0.12f, 0.0f) * 2));\n"
-    "    c = mix(c, float4(0, 0, 0, 1), clamp(0.5 - (sd - 0.12) * ir, 0.0f, 1.0f));\n"
-    "    c = mix(c, float4(1), clamp(0.5 - sd * ir, 0.0f, 1.0f));\n"
-    "    const float3 plain = float3(0.97, 0.95, 1.0), quiet = float3(0.71, 0.67, 0.81);\n"
+    "    return dot(e - float2(tip, 0), normalize(float2(dent * sin(an), tip - dent * cos(an))));\n"
+    "}\n"
+    "fragment float4 sx_fragment(V v [[stage_in]], constant Hud &h [[buffer(0)]]) {\n"
+    "    const float slope = 0.20;\n"
+    "    float2 size2 = v.name ? h.mark_size : h.rect.zw, mid = size2 * 0.5, p = v.uv;\n"
+    "    p.x += (p.y - mid.y) * slope;\n"
+    "    float edge = mid.y * slope + 1, left = p.x - edge, right = size2.x - edge - p.x;\n"
+    "    float inside = clamp(min(min(left, right), min(p.y, size2.y - p.y)) + 0.5, 0.0f, 1.0f);\n"
+    "    if (inside <= 0) discard_fragment();\n"
+    "    uint tones = h.fps_chars & 0xFFFFFF;\n"
+    "    float3 tone0 = float3((tones >> 16) & 255, (tones >> 8) & 255, tones & 255) / 255;\n"
+    "    float3 tone1 = float3((h.bar_on >> 16) & 255, (h.bar_on >> 8) & 255, h.bar_on & 255) / 255;\n"
+    "    float across = clamp(left / (size2.x - 2 * edge), 0.0f, 1.0f);\n"
+    "    float4 c = float4(tone0 * 0.16 * exp(-left * 0.022), mix(0.84f, 0.50f, across));\n"
+    "    c = mix(c, float4(mix(tone1, tone0, clamp(p.y / size2.y, 0.0f, 1.0f)), 1), clamp(6.5 - left, 0.0f, 1.0f));\n"
+    "    const float3 plain = float3(1), quiet = float3(0.72, 0.70, 0.78);\n"
+    "    float tx = edge + 22;\n"
     "    if (v.name) {\n"
-    "        float2 t = sx_run(h.mark, h.mark0, 0, float2(p.x - tx, p.y - (mid.y - 28)));\n"
-    "        c = mix(c, float4(plain, 1), t.x);\n"
+    "        float2 s = (p - float2(tx + 17, mid.y)) / 17;\n"
+    "        float sd = sx_star(s);\n"
+    "        c.rgb += tone0 * 0.8 * exp(-max(sd, 0.0f) * 5);\n"
+    "        c = mix(c, float4(1), clamp(0.5 - sd * 17, 0.0f, 1.0f));\n"
+    "        c = mix(c, float4(plain, 1), sx_run(h.mark, h.mark0, 0, float2(p.x - tx - 46, p.y - (mid.y - 28))).x);\n"
     "    } else {\n"
     "        float zb = h.color.x, zc = h.color.y;\n"
-    "        float2 far = (p - float2((tx + zb - 18) * 0.5, mid.y)) / float2(52, 30);\n"
-    "        c.rgb += tone0 * 0.20 * exp(-dot(far, far));\n"
-    "        float2 t = sx_run(h.chars, h.count0, 0, float2(p.x - tx, p.y - (mid.y - 28)));\n"
-    "        c = mix(c, float4(mix(mix(tone0, tone1, clamp((p.x - tx) / max(zb - 18 - tx, 1.0f), 0.0f, 1.0f)), float3(1), 0.24), 1), t.x);\n"
-    "        uint row = p.y < mid.y ? 0 : 1;\n"
-    "        float top = mid.y - (row ? 3 : 37), y = p.y - top;\n"
-    "        t = sx_run(h.chars + 32 + 32 * row, row ? h.count2 : h.count1, 1, float2(p.x - zb, y));\n"
-    "        c = mix(c, float4(mix(plain, quiet, t.y), 1), t.x);\n"
+    "        c = mix(c, float4(plain, 1), sx_run(h.chars, h.count0, 0, float2(p.x - tx, p.y - 9)).x);\n"
+    "        uint row = p.y < 38 ? 0 : 1;\n"
+    "        float y = p.y - (row ? 35 : 3);\n"
+    "        float2 t = sx_run(h.chars + 32 + 32 * row, row ? h.count2 : h.count1, 1, float2(p.x - zb, y));\n"
+    "        c = mix(c, float4(mix(plain, row ? quiet : tone1, t.y), 1), t.x);\n"
     "        t = sx_run(h.chars + 96 + 3 * row, 3, 1, float2(p.x - zc, y));\n"
     "        c = mix(c, float4(quiet, 1), t.x);\n"
-    "        float from = zc + h.bar_frac + 14, part = row ? h.color.w : h.color.z;\n"
-    "        float3 light = mix(tone0, tone1, clamp((p.x - from) / h.bar_w, 0.0f, 1.0f));\n"
-    "        float track = length(float2(max(abs(p.x - from - h.bar_w * 0.5) - (h.bar_w * 0.5 - 4), 0.0f), y - 20)) - 4;\n"
-    "        c = mix(c, float4(1), clamp(0.5 - track, 0.0f, 1.0f) * 0.17);\n"
-    "        if (part >= 0) {\n"
-    "            float full = 8 + clamp(part, 0.0f, 1.0f) * (h.bar_w - 8), fill = length(float2(max(abs(p.x - from - full * 0.5) - (full * 0.5 - 4), 0.0f), y - 20)) - 4;\n"
-    "            c.rgb += light * 0.30 * exp(-max(fill, 0.0f) * 0.30);\n"
-    "            c = mix(c, float4(light, 1), clamp(0.5 - fill, 0.0f, 1.0f));\n"
-    "        }\n"
+    "        float from = zc + h.bar_frac + 14, part = row ? h.color.w : h.color.z, x = p.x - from;\n"
+    "        float bar = clamp(min(min(x, h.bar_w - x), min(y - 14, 26 - y)) + 0.5, 0.0f, 1.0f);\n"
+    "        c = mix(c, float4(1), bar * 0.17);\n"
+    "        if (part >= 0) c = mix(c, float4(mix(tone0, tone1, clamp(x / h.bar_w, 0.0f, 1.0f)), 1), bar * clamp(part * h.bar_w - x + 0.5, 0.0f, 1.0f));\n"
+    "        float gap = 38, lit = float(h.fps_chars >> 24) / 255 * 6, at = (p.x - tx) / gap, n = clamp(floor(at), 0.0f, 5.0f);\n"
+    "        float2 s = (float2(p.x - tx - (n + 0.5) * gap, p.y - 95)) / 17;\n"
+    "        s.x -= s.y * slope;\n"
+    "        float sd = sx_star(s), fill = clamp(lit - n, 0.0f, 1.0f);\n"
+    "        c.rgb += tone0 * fill * 0.75 * exp(-max(sd, 0.0f) * 4.5) * step(p.x, tx + 6 * gap + 10);\n"
+    "        c = mix(c, float4(0, 0, 0, 1), clamp(0.5 - (sd - 0.17) * 17, 0.0f, 1.0f) * 0.85);\n"
+    "        c = mix(c, float4(mix(float3(0.30, 0.28, 0.34), float3(1), step(s.x * 0.5 + 0.5, fill + 0.001)), 1), clamp(0.5 - sd * 17, 0.0f, 1.0f));\n"
     "    }\n"
     "    return float4(out_colour(c.rgb), c.a * inside * h.opacity);\n"
     "}\n";
@@ -232,8 +234,8 @@ static void silvex_fill_hud(struct fps_hud_uniform *hud, double real, double sho
     if (!tones[0]) { const char *e = getenv("SILVEX_HUD_TONES"); if (!e || sscanf(e, "%x %x", &tones[0], &tones[1]) != 2) { tones[0] = 0xFF2F92; tones[1] = 0xFF86C6; } }
     hud->fps_chars = tones[0]; hud->bar_on = tones[1];
     if (silvex_hud_label() && !fps_overlay_enabled()) {
-        float w = sx_put_in(hud->mark, 0, &hud->mark0, "Silvex Launcher", 0);
-        hud->mark_size[0] = ceilf(w) + 2 * SX_PAD + 2 * 17 + 15;
+        float w = sx_put_in(hud->mark, 0, &hud->mark0, "Silvex", 0);
+        hud->mark_size[0] = ceilf(w) + 2 * 10 + 22 + 46 + 24;
         hud->mark_size[1] = 32 + SX_ROW0;
         hud->mark_scale = scale * SX_MARK;
     }
@@ -247,13 +249,15 @@ static void silvex_fill_hud(struct fps_hud_uniform *hud, double real, double sho
         w2 = sx_put(hud, 2, &hud->count2, "Real ", 1);
         snprintf(text, sizeof text, "%d", (int)lround(MIN(MAX(real, 0), 999)));
         w2 += sx_put(hud, 2, &hud->count2, text, 0);
-    } else w2 = sx_put(hud, 2, &hud->count2, "Silvex Launcher", 1);
+    } else w2 = sx_put(hud, 2, &hud->count2, "Silvex", 1);
     float label = sx_put(hud, 3, &hud->count3, "CPU", 1);
     label = MAX(label, sx_put(hud, 3, &hud->count3, "GPU", 1));
     int gpu = atomic_load(&sx_gpu);
     hud->bar_frac = label; hud->bar_w = 104;
-    hud->color[0] = 24 + 2 * 29 + 15 + big + 18; hud->color[1] = hud->color[0] + MAX(w1, w2) + 30;
+    // Six full stars are 60 frames a second.
+    hud->fps_chars |= (unsigned)lround(MIN(MAX(rate, 0), 60) / 60 * 255) << 24;
+    hud->color[0] = 13.4f + 22 + big + 16; hud->color[1] = hud->color[0] + MAX(w1, w2) + 30;
     hud->color[2] = cpu >= 0 ? (float)MIN(cpu, 100) / 100 : -1; hud->color[3] = gpu >= 0 ? (float)gpu / 100 : -1;
-    hud->rect[2] = ceilf(hud->color[1] + label + 14 + hud->bar_w) + 32;
-    hud->rect[3] = 92;
+    hud->rect[2] = ceilf(hud->color[1] + label + 14 + hud->bar_w) + 34;
+    hud->rect[3] = 124;
 }

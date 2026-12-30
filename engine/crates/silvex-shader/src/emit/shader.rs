@@ -1148,7 +1148,9 @@ impl Shader {
             .m
             .md_node(vec![Some(main), Some(name), sigs, resources, props]);
 
-        let ident = self.m.md_str("silvex");
+        // The first name of this translator, written backwards so that renaming the program leaves it alone: it is part of
+        // every shader, and with another one all saved shaders would have to be made again.
+        let ident = self.m.md_str(&"xevlis".chars().rev().collect::<String>());
         let ident = self.m.md_node(vec![Some(ident)]);
         self.m.named_md("llvm.ident", vec![ident]);
         let one = i32c(&mut self, 1);

@@ -58,7 +58,7 @@ struct HomePage: View {
     /// Which frames the game renders and which are made.
     private func bars(_ frames:Int) -> some View {
         HStack(spacing:3) {
-            ForEach(0..<24,id:\.self) { i in Capsule(style:.circular).fill(i % max(1,frames) == 0 ? Color.paper:Color.paper.opacity(0.18)).frame(maxWidth:.infinity).frame(height:5) }
+            ForEach(0..<24,id:\.self) { i in Slant().fill(i % max(1,frames) == 0 ? Color.paper:Color.paper.opacity(0.18)).frame(maxWidth:.infinity).frame(height:5) }
         }.padding(.top,7).accessibilityHidden(true)
     }
     private var picture:some View {
@@ -96,7 +96,7 @@ struct HomePage: View {
                 Text(tr:"Not played yet").font(.system(size:20,weight:.semibold))
                 Text(tr:"Your frame rate and play time show up here.").font(.system(size:12)).foregroundStyle(Color.soft)
             }
-        }.background { if let scene = store.scene { Image(nsImage:scene).resizable().aspectRatio(contentMode:.fill).opacity(0.45).clipShape(RoundedRectangle(cornerRadius:24,style:.continuous)) } }
+        }.background { if let scene = store.scene { Image(nsImage:scene).resizable().aspectRatio(contentMode:.fill).opacity(0.45).clipShape(Cut(corner:(24)*0.72)) } }
     }
     private var ready:some View {
         tile("Shaders","square.3.layers.3d",0x30B158,link:"Details",open:{ store.page = .shaders; store.scanCache() }) {
@@ -112,7 +112,7 @@ struct HomePage: View {
     private var deck:some View {
         VStack(alignment:.leading,spacing:12) {
             HStack(spacing:14) {
-                ModePicker(store:store)
+                ModePicker(store:store).padding(.horizontal,14).background(Color.black.opacity(0.80),in:Slant())
                 Spacer(minLength:0)
                 if store.needsAudioUpdate || store.needsSmoothUpdate || store.needsSteadyUpdate || store.needsPerformanceUpdate || store.outdated || store.engineUpdate != nil {
                     Button(tr("Update the Engine")) { store.page = .setup }.glassButton()
@@ -123,19 +123,23 @@ struct HomePage: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:0) {
-            HStack { GameBar(store:store); Spacer(minLength:12); Meters(store:store).padding(.trailing,248) }.padding(.top,20)
+            HStack { GameBar(store:store).padding(.leading,62); Spacer(minLength:12); Meters(store:store).padding(.trailing,248) }.padding(.top,20)
             Spacer()
             HStack(spacing:8) {
                 Circle().fill(store.game == nil || store.needsEngine ? Color.orange:Look.now.go).frame(width:8,height:8)
                 Text(tr:store.readyLabel).font(.system(size:13,weight:.semibold)).lineLimit(1)
-            }.padding(.horizontal,14).frame(height:30).background(Color.well.opacity(0.62),in:Capsule(style:.circular)).overlay(Capsule(style:.circular).strokeBorder(.white.opacity(0.16))).padding(.bottom,8)
-            Text(verbatim:(store.game?.shownTitle ?? tr("Bring your own game")) + "\u{2009}")
-                .font(.system(size:store.game == nil ? 40:68,weight:.black).width(.expanded)).tracking(-1.6).lineLimit(1).minimumScaleFactor(0.4)
-            actions.padding(.top,14).padding(.bottom,26)
+            }.padding(.horizontal,14).frame(height:30).background(Color.well.opacity(0.62),in:Slant()).overlay(Slant().strokeBorder(.white.opacity(0.16))).padding(.bottom,8)
+            // The name on the left, the way in on the right.
+            HStack(alignment:.bottom,spacing:26) {
+                Text(verbatim:(store.game?.shownTitle ?? tr("Bring your own game")) + "\u{2009}")
+                    .font(.system(size:store.game == nil ? 38:62,weight:.black).width(.expanded)).tracking(-1.6).lineLimit(1).minimumScaleFactor(0.4).lean(60)
+                Spacer(minLength:0)
+                actions.fixedSize().padding(.bottom,8)
+            }.padding(.bottom,22)
             deck
             LogPanel(store:store).padding(.top,12)
         }.shadow(color:.black.opacity(0.35),radius:12,y:2)
-            .padding(.leading,30).padding(.trailing,24).padding(.bottom,20).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
+            .padding(.horizontal,26).padding(.bottom,18).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
     }
 }
 
@@ -163,7 +167,7 @@ struct LogPanel:View {
                     copied = true
                     DispatchQueue.main.asyncAfter(deadline:.now()+2) { copied = false }
                 } label: { Label(tr(copied ? "Copied" : "Copy Log"),systemImage:copied ? "checkmark":"doc.on.doc") }
-                    .glassButton().disabled(lines.isEmpty).help(tr("Copies the log for the Silvex group on Telegram. Your name, folders and the game's name are left out.")) }
+                    .glassButton().disabled(lines.isEmpty).help(tr("Copies the log, ready to paste on our GitHub page. Your name, folders and the game's name are left out.")) }
             }.frame(height:34)
             if !log { ReadyList(store:store) }
             else if lines.isEmpty {
@@ -211,7 +215,7 @@ struct ModePicker:View {
                 // Left out where there is no room, rather than one letter under the other.
                 ViewThatFits(in:.horizontal) {
                     Text(tr:"Your own").font(.system(size:13,weight:.semibold)).foregroundStyle(Color.accentBlue).lineLimit(1).fixedSize()
-                        .padding(.horizontal,14).frame(height:32).background(Color.well.opacity(0.76),in:Capsule(style:.circular))
+                        .padding(.horizontal,14).frame(height:32).background(Color.well.opacity(0.76),in:Slant())
                     Color.clear.frame(width:0,height:0)
                 }
             }

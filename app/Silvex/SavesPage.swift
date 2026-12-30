@@ -53,7 +53,7 @@ struct SavesPage: View {
                 now
                 Heading("Your save files","tray.full.fill")
                 if store.saveCopies.isEmpty {
-                    let shape = RoundedRectangle(cornerRadius:20,style:.continuous)
+                    let shape = Cut(corner:(20)*0.72)
                     VStack(spacing:8) {
                         Image(systemName:"tray.and.arrow.down").font(.system(size:30,weight:.medium)).foregroundStyle(Color.accentBlue)
                         Text(tr:"Drop a .svx file here").font(.system(size:16,weight:.semibold))

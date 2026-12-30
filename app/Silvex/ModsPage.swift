@@ -34,7 +34,7 @@ struct ModsPage: View {
         }.containerValue(\.isLine,true)
     }
     private var empty:some View {
-        let shape = RoundedRectangle(cornerRadius:20,style:.continuous)
+        let shape = Cut(corner:(20)*0.72)
         return VStack(spacing:10) {
             Image(systemName:"puzzlepiece.extension").font(.system(size:34,weight:.medium)).foregroundStyle(Color.accentBlue)
             Text(tr:"Drop a mod here").font(.system(size:17,weight:.semibold))

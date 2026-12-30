@@ -271,7 +271,7 @@ import Combine
         add("Window",[system("Minimize",#selector(NSWindow.performMiniaturize(_:)),"m"),system("Zoom",#selector(NSWindow.performZoom(_:))),system("Close",#selector(NSWindow.performClose(_:)),"w")])
         add("Help",[own("Open Guide") { _ in Links.open(Links.guide) },own("Run Setup Again",when:{ !$0.locked }) { $0.openGuide() },line(),
                     own("Get Help…") { _ in Links.open(Links.help) }] + (Links.coffee.map { page in [own("Buy Me a Coffee…") { _ in Links.open(page) }] } ?? [])
-                    + [line(),own("Built on Silvex by @zidhuship…") { _ in Links.open(Links.base) }])
+                    + [line(),own("Credits and License…") { _ in Links.open(Links.base) }])
         NSApp.mainMenu = menu
     }
     private final class Command { let when:(Store) -> Bool; let run:(Store) -> Void; init(when:@escaping (Store) -> Bool,run:@escaping (Store) -> Void) { self.when = when; self.run = run } }
