@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Tests Silvex on every push. A tag such as v2.4.0 also builds the disk image and publishes the release.
+name: Silvex
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Silvex/Info.plist)
+          engine=$(sed -n 's/^version=//p' Silvex/Engine/release.txt)
+          if [[ $GITHUB_REF == refs/tags/* && $GITHUB_REF_NAME != "v$version" ]]; then echo "The tag is not v$version"; exit 1; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "ENGINE=$engine" >> "$GITHUB_ENV"
+      - name: Test
+        run: ./Silvex/Tests/check.sh
+      - name: Fetch the engine and check it
+        run: |
+          # A push to main can come before its engine is published. It is tested then, and nothing is packaged. A release needs its engine.
+          if [[ $GITHUB_REF != refs/tags/* ]] && ! gh release view "engine-$ENGINE" > /dev/null; then
+            echo "::notice::Engine $ENGINE is not published yet, so there is no disk image"
+            echo "PACKAGE=no" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          gh release download "engine-$ENGINE" --dir engine
+          grep -v '^source=' Silvex/Engine/release.txt > engine/Engine.txt
+          echo "$(sed -n 's/^sha256=//p' Silvex/Engine/release.txt)  engine/Engine.tar.xz" | shasum -a 256 -c
+          echo "$(sed -n 's/^source=//p' Silvex/Engine/release.txt)  engine/engine-$ENGINE-source.tar.gz" | shasum -a 256 -c
+      - name: Build the disk image
+        if: env.PACKAGE != 'no'
+        run: |
+          ENGINE_DIR="$PWD/engine" ./Silvex/build.sh --dmg | tee build.log
+          app=$(sed -n 's/^Built //p' build.log)
+          # Signed ad hoc by build.sh: there is no Apple Developer account. Checked again as it is inside the disk image.
+          disk=$(mktemp -d)
+          hdiutil attach "$(dirname "$app")/Silvex.dmg" -nobrowse -readonly -mountpoint "$disk"
+          codesign --verify --deep --strict --verbose=2 "$disk/Silvex.app"
+          codesign -dv "$disk/Silvex.app" 2>&1 | tee signature.log
+          grep -q '^Signature=adhoc' signature.log
+          hdiutil detach "$disk"
+          mkdir out
+          cp "$(dirname "$app")/Silvex.dmg" "engine/engine-$ENGINE-source.tar.gz" out/
+          cd out && shasum -a 256 * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: env.PACKAGE != 'no'
+        with:
+          name: Silvex
+          path: out
+          retention-days: 7
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release create "$GITHUB_REF_NAME" out/* --verify-tag --title "Silvex $VERSION" --notes-file .github/release-notes.md

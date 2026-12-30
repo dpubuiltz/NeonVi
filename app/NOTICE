@@ -1,0 +1,42 @@
+Silvex
+Copyright (C) 2026 Sidharth S (@zidhuship)
+
+Portions copyright (C) 2026 Raj Aryan (@rajaryan2204)
+Portions copyright (C) 2026 Texasforever48 (@Texasforever48), pull requests 10, 12 and 13
+Portions copyright (C) 2026 SCP2609 (@SCP2609), engine settings from pull request 14
+Portions copyright (C) 2026 WinMac contributors
+https://github.com/Dhwaj1108/WinMac-16GB (commit c5e5aa9)
+https://github.com/sahib453/WinMac (reverb code in smooth.patch, commit f3376aa)
+https://github.com/sahib453/WinMac (the engine included in versions 1.1 to 2.3, commit
+54821e1 with pull requests 350, 375, 472, 508, 546, 584, 586, 590, 597, 598, 599,
+600, 606, 608 and 613, and changes by Silvex. From version 1.2 on, also pull
+requests 616, 617, 618, 619, 634 and 635. The water texture
+patch is by autoclave73 in issue 468, based on pull request 353 by 5ame-24)
+
+The Silvex Engine
+-----------------
+Silvex runs on the Silvex Engine. We develop and build it ourselves, and all of its
+source code is open under GPL-3.0-or-later.
+
+Before version 2.4, Silvex used WinMac as its engine. The Silvex Engine grew out of
+WinMac 0.1.19 and has been developed separately since. It is not WinMac, and the WinMac
+contributors neither made nor checked our changes. On macOS 15 to 26.3, which the
+ready-built Silvex Engine does not support, Silvex still builds that older engine. The
+parts that came from there keep their credit:
+
+Contains code from WinMac by sahib453 and the WinMac contributors
+https://github.com/sahib453/WinMac
+
+Released under GPL-3.0-or-later, without warranty. See LICENSE. Modified in
+December 2026.
+
+The disk image from version 1.0.1 on includes a built engine: from version 2.4
+on the Silvex Engine, before that WinMac, with its Rust crates (GPL-3.0-or-later),
+Wine from CrossOver 26.3.0 (LGPL-2.1-or-later),
+GMP 6.3.0 and Nettle 3.10 (LGPL-3.0-or-later), GnuTLS 3.8.13
+(LGPL-2.1-or-later), FreeType 2.14.3 (FreeType License) and SDL 2.32.10 (zlib
+License). Their notices are in the installed engine folder, and their source
+code is on https://github.com/zidhuship/silvex/releases.
+
+Apple's Game Porting Toolkit and games are not included. Silvex is not
+affiliated with any game developer, publisher or platform holder.

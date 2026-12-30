@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+/Silvex/build/
+*.exe
+*.dmg
+/release/
+# The website is kept and published on its own.
+/public/
+/web/
