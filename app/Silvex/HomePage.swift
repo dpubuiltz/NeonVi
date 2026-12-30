@@ -209,7 +209,8 @@ struct ModePicker:View {
             if selected == nil {
                 // Left out where there is no room, rather than one letter under the other.
                 ViewThatFits(in:.horizontal) {
-                    Text(tr:"Your own").font(.system(size:13,weight:.medium)).foregroundStyle(Color.accentBlue).lineLimit(1).fixedSize()
+                    Text(tr:"Your own").font(.system(size:13,weight:.semibold)).foregroundStyle(Color.accentBlue).lineLimit(1).fixedSize()
+                        .padding(.horizontal,14).frame(height:32).background(Color.well.opacity(0.76),in:Capsule(style:.circular))
                     Color.clear.frame(width:0,height:0)
                 }
             }

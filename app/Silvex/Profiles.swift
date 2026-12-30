@@ -256,14 +256,17 @@ struct Graphics: Codable, Equatable {
     /// Balanced on a Mac without a fan. The CPU holds the frame back there, so a finer picture costs nothing measurable:
     /// 50 % with less sharpening keeps hair and leaves free of speckles.
     var finer: Bool { finished && base.id == 7 }
-    var percent: Int { min(most, max(frames > 2 ? 45 : 33, scale ?? (output.seriesX ? mode.scalePercent : finer ? 50 : base.scale))) }
+    /// Ours, and still an experiment: 1440p on a Mac without the memory for the Series X profile. The game runs as at 1080p,
+    /// and only the finished picture is larger.
+    var light1440: Bool { output == .qhd && !Self.supportsSeriesX }
+    var percent: Int { min(most, max(frames > 2 ? 45 : 33, scale ?? (light1440 ? 45 : output.seriesX ? mode.scalePercent : finer ? 50 : base.scale))) }
     /// 3x and 4x need a picture of 43 % of the output's height or more, which 45 % is the first to reach at 1080p.
     /// The game stops itself at the start when the picture it renders does not fit the memory it sets aside.
     /// Measured: about 1280 × 720 fits on Series S, and 1184 × 672 with Ultra water. Series X: 2560 × 1440, the engine's own limit.
     var most: Int {
         switch output {
         case .uhd: return 66
-        case .qhd: return 100
+        case .qhd: return light1440 ? 49 : 100
         case .full: return waterLevel == 2 ? 62 : 66
         case .plus: return waterLevel == 2 ? 71 : 76
         case .hd: return waterLevel == 2 ? 92 : 100
@@ -317,9 +320,12 @@ struct Graphics: Codable, Equatable {
     }
     var environment: [String:String] {
         // The saved choice may come from another Mac.
-        if output.seriesX && !Self.supportsSeriesX { return onSeriesS.environment }
+        if output.seriesX && !Self.supportsSeriesX && !light1440 { return onSeriesS.environment }
         var env = ["SILVEX_OUTPUT":output.dimensions, "SILVEX_FG":fg ? "1":"0"]
-        if output.seriesX {
+        if light1440 {
+            env["SILVEX_LIGHT_1440"] = "1"
+            env["SILVEX_SCALE"] = String(percent)
+        } else if output.seriesX {
             env["SILVEX_UPSCALER_MODE"] = mode.rawValue
             if scale != nil { env["SILVEX_SCALE"] = String(percent) }
         } else {

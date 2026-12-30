@@ -69,17 +69,19 @@ struct GraphicsPanel: View {
     }
     @ViewBuilder private var picture:some View {
         let seriesX = store.modernEngine && store.game?.linked != true && Graphics.supportsSeriesX
-        let config = seriesX ? store.library.graphics : store.library.graphics.onSeriesS
+        let trial = store.modernEngine && store.game?.linked != true && !Graphics.supportsSeriesX
+        let config = seriesX || trial && store.library.graphics.light1440 ? store.library.graphics : store.library.graphics.onSeriesS
         let base = store.profile(config.base)
         Heading("Picture","sparkles.tv")
-        Row(title:"Resolution",detail:!Graphics.supportsSeriesX ? "1440p and 4K need 24 GB of memory and an M3 Pro or better"
+        Row(title:"Resolution",detail:config.light1440 ? "Experimental. The game runs as at 1080p, and only the finished picture is larger. It costs real frames"
+                : !Graphics.supportsSeriesX ? "1440p is an experiment on this Mac. 4K needs 24 GB of memory and an M3 Pro or better"
                 : config.output.seriesX ? "Runs the game as on a Series X console. Needs more memory and runs warmer"
                 : config.upscaler == nil ? "What MetalFX builds from each frame" : nil,
             reset:undo(config.output != base.output) { $0.show(base.output) }) {
             GlassPicker(Binding(get:{config.output},set:{ var next = config; next.show($0); store.library.graphics = next }),
-                        Output.allCases.filter { seriesX || !$0.seriesX }.map { ($0,$0.name) })
+                        Output.allCases.filter { seriesX || !$0.seriesX || trial && $0 == .qhd }.map { ($0,trial && $0 == .qhd ? "1440p test" : $0.name) })
         }
-        if config.output.seriesX {
+        if config.output.seriesX && !config.light1440 {
             Row(title:"Upscaler mode",detail:"How large the game renders before the picture is enlarged",reset:undo(config.upscalerMode != nil) { $0.upscalerMode = nil }) {
                 GlassPicker(choices:UpscalerMode.allCases.map { ($0,$0.name) },selected:Binding<UpscalerMode?>(get:{ config.scale == nil ? config.mode : nil },set:{
                     var next = config
@@ -102,13 +104,13 @@ struct GraphicsPanel: View {
                 GlassPicker(Binding(get:{config.enlarged},set:{store.library.graphics.scaling = $0 == .edge ? nil : $0}),Scaling.allCases.map { ($0,$0.name) })
             }
         }
-        if config.base.temporal && !config.output.seriesX {
+        if config.base.temporal && (!config.output.seriesX || config.light1440) {
             Row(title:"Upscaling quality",detail:"The sizes AMD names for FSR. The same as moving Render scale") {
                 GlassPicker(choices:config.qualities.map { ($0.0,$0.1) },selected:Binding<Int?>(get:{ config.qualities.first { $0.0 == config.percent }?.0 },set:{ store.library.graphics.scale = $0 }),height:26)
             }
         }
         if store.modernEngine && store.game?.linked != true && (Self.brighter || config.hdr == true) {
-            option("HDR","The game's own HDR picture. A MacBook Air shows it only while its screen is below full brightness",\.hdr,usual:false)
+            option("HDR test","Experimental. The game's own HDR picture, not tuned for our engine yet. Dim the screen a little to see it",\.hdr,usual:false)
         }
         if store.hasFSR4 { option("FSR 4","AMD's upscaler in place of MetalFX. Steadier thin lines, and slower",\.fsr4,usual:false) }
     }

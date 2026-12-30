@@ -56,5 +56,7 @@ struct Dashboard: View {
 /// The place and hour of the chosen look. The last session's own picture is on its card.
 struct Backdrop: View {
     @ObservedObject var store:Store
-    var body:some View { Scenery(look:.now).ignoresSafeArea() }
+    var body:some View {
+        ZStack { Scenery(look:.now); StreetLife(look:.now,still:store.tracking || store.locked); Palms(look:.now) }.ignoresSafeArea()
+    }
 }

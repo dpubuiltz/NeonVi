@@ -40,8 +40,8 @@ private struct Seeded {
     }
 }
 
-/// The mark: a setting sun with a robber's mask. Drawn in a square of 100, the sun reaches 34 to each side of its middle.
-enum MaskedSun {
+/// The mark: a setting sun with sunglasses. Drawn in a square of 100, the sun reaches 34 to each side of its middle.
+enum CoolSun {
     static func draw(_ context: inout GraphicsContext,_ u: CGFloat,_ origin: CGPoint,_ look: Look) {
         func at(_ x:CGFloat,_ y:CGFloat) -> CGPoint { CGPoint(x:origin.x+x*u,y:origin.y+y*u) }
         let r:CGFloat = 34
@@ -64,45 +64,49 @@ enum MaskedSun {
             layer.fill(Path(ellipseIn:CGRect(origin:at(50-r,50-r),size:CGSize(width:2*r*u,height:2*r*u))),
                        with:.linearGradient(Gradient(colors:look.sun),startPoint:at(50,16),endPoint:at(50,84)))
         }
-        let cloth = Color(rgb:0x12061F)
-        for (tip,low) in [(CGPoint(x:101,y:29),CGFloat(36)),(CGPoint(x:100,y:46),CGFloat(43))] {
-            var ribbon = Path()
-            ribbon.move(to:at(84,37))
-            ribbon.addQuadCurve(to:at(tip.x,tip.y),control:at(93,low+1))
-            ribbon.addLine(to:at(tip.x-2.5,tip.y+5.5))
-            ribbon.addQuadCurve(to:at(84,43),control:at(92,low+5))
-            context.fill(ribbon,with:.color(cloth))
-        }
-        var mask = Path()
-        mask.move(to:at(13,33))
-        mask.addQuadCurve(to:at(50,35.5),control:at(32,28))
-        mask.addQuadCurve(to:at(87,33),control:at(68,28))
-        mask.addQuadCurve(to:at(82,50),control:at(89.5,44))
-        mask.addQuadCurve(to:at(56,47),control:at(68,57))
-        mask.addQuadCurve(to:at(44,47),control:at(50,42))
-        mask.addQuadCurve(to:at(18,50),control:at(32,57))
-        mask.addQuadCurve(to:at(13,33),control:at(10.5,44))
-        context.fill(mask,with:.color(cloth))
+        // Sunglasses, with the evening in their lenses.
+        let frame = Color(rgb:0x12061F)
+        func rim(_ width:CGFloat) -> StrokeStyle { StrokeStyle(lineWidth:width*u,lineCap:.round,lineJoin:.round) }
         for side in [CGFloat(-1),1] {
-            var eye = Path()
-            eye.move(to:at(50+side*25,39.5))
-            eye.addQuadCurve(to:at(50+side*7.5,44),control:at(50+side*15,34.5))
-            eye.addQuadCurve(to:at(50+side*25,39.5),control:at(50+side*17,49.5))
+            func lens(_ x:CGFloat,_ y:CGFloat) -> CGPoint { at(50+side*x,y) }
+            var glass = Path()
+            glass.move(to:lens(29.5,34))
+            glass.addQuadCurve(to:lens(5.5,36.5),control:lens(17,33.5))
+            glass.addQuadCurve(to:lens(8,49),control:lens(4.2,44))
+            glass.addQuadCurve(to:lens(17,53.5),control:lens(10.5,53.5))
+            glass.addQuadCurve(to:lens(27.5,47.5),control:lens(25,53.5))
+            glass.addQuadCurve(to:lens(29.5,34),control:lens(30.5,41))
+            glass.closeSubpath()
+            context.fill(glass,with:.linearGradient(Gradient(stops:[.init(color:Color(rgb:0x1A0B33),location:0),.init(color:Color(rgb:0x2C1150),location:0.38),
+                                                                    .init(color:look.pair[0],location:0.80),.init(color:look.pair[1],location:1)]),startPoint:at(50,33),endPoint:at(50,54)))
             context.drawLayer { layer in
-                layer.addFilter(.blur(radius:2.2*u))
-                layer.fill(eye,with:.color(look.go))
+                layer.clip(to:glass)
+                for (x,width,strength) in [(CGFloat(0),CGFloat(5),0.42),(8,2.2,0.26)] {
+                    var shine = Path()
+                    let left = 50+side*17-6+x
+                    shine.addLines([at(left+4,32),at(left+4+width,32),at(left-4+width,56),at(left-4,56)])
+                    shine.closeSubpath()
+                    layer.fill(shine,with:.color(.white.opacity(strength)))
+                }
             }
-            context.fill(eye,with:.color(.white))
+            context.stroke(glass,with:.color(frame),style:rim(3.4))
+            var arm = Path()
+            arm.addLines([lens(29.5,35.5),lens(33.5,38.5)])
+            context.stroke(arm,with:.color(frame),style:rim(3.6))
         }
+        var bridge = Path()
+        bridge.move(to:at(44.5,38))
+        bridge.addQuadCurve(to:at(55.5,38),control:at(50,34.6))
+        context.stroke(bridge,with:.color(frame),style:rim(3.6))
     }
 }
 
-/// A place at its hour: sky, the masked sun, a skyline with lit windows, water and palms.
+/// A place at its hour: sky, the sun, a skyline with lit windows, water and palms.
 struct Scenery: View {
     var look: Look
     /// Behind the settings: only the light of the place, so that small text stays easy to read.
     var quiet = false
-    private static func palm(_ context: inout GraphicsContext,_ foot: CGPoint,_ height: CGFloat,_ lean: CGFloat,_ crown: CGFloat,_ color: Color) {
+    static func palm(_ context: inout GraphicsContext,_ foot: CGPoint,_ height: CGFloat,_ lean: CGFloat,_ crown: CGFloat,_ color: Color) {
         let top = CGPoint(x:foot.x+lean*height,y:foot.y-height), w = crown*0.022
         var trunk = Path()
         trunk.move(to:CGPoint(x:foot.x-w*1.5,y:foot.y))
@@ -135,13 +139,13 @@ struct Scenery: View {
                 return
             }
             var random = Seeded(state:11)
-            let horizon = h*0.53, r = min(w*0.15,h*0.21), sun = CGPoint(x:w*0.77,y:horizon-r*0.93)
+            let stage = Stage(w:w,h:h), horizon = stage.horizon, r = stage.r, sun = stage.sun
             context.fill(all,with:.linearGradient(Gradient(colors:look.sky),startPoint:.zero,endPoint:CGPoint(x:0,y:horizon)))
             for _ in 0..<look.stars {
                 let p = CGPoint(x:random.next()*w,y:random.next()*horizon*0.62), d = 0.8+random.next()*1.6
                 context.fill(Path(ellipseIn:CGRect(x:p.x,y:p.y,width:d,height:d)),with:.color(.white.opacity(0.25+0.6*Double(random.next()))))
             }
-            MaskedSun.draw(&context,r/34,CGPoint(x:sun.x-50*r/34,y:sun.y-50*r/34),look)
+            CoolSun.draw(&context,r/34,CGPoint(x:sun.x-50*r/34,y:sun.y-50*r/34),look)
             // The city stands lower in front of the sun, so that its face stays free.
             var x:CGFloat = -12
             while x < w {
@@ -159,15 +163,27 @@ struct Scenery: View {
                 }
                 x += width
             }
-            context.fill(Path(CGRect(x:0,y:horizon,width:w,height:h-horizon)),with:.linearGradient(Gradient(colors:look.water),startPoint:CGPoint(x:0,y:horizon),endPoint:CGPoint(x:0,y:h*0.92)))
+            Waterfront.draw(&context,stage,look)
+            let shore = horizon+stage.road
+            context.fill(Path(CGRect(x:0,y:shore,width:w,height:h-shore)),with:.linearGradient(Gradient(colors:look.water),startPoint:CGPoint(x:0,y:horizon),endPoint:CGPoint(x:0,y:h*0.92)))
             for i in 0..<40 {
-                let t = CGFloat(i)/40, y = horizon+4+t*t*h*0.34, width = r*(0.35+1.5*random.next())*(1-t*0.35)
+                let t = CGFloat(i)/40, y = shore+5+t*t*h*0.32, width = r*(0.35+1.5*random.next())*(1-t*0.35)
                 context.fill(Path(roundedRect:CGRect(x:sun.x-width/2+(random.next()-0.5)*r*0.7,y:y,width:width,height:1.6+3*t),cornerRadius:2),with:.color(look.sun[1].opacity(0.62*Double(1-t))))
             }
-            Self.palm(&context,CGPoint(x:w*0.985,y:h*1.04),h*0.94,-0.07,h*0.60,look.city)
-            Self.palm(&context,CGPoint(x:w*0.925,y:h*1.04),h*0.74,0.04,h*0.40,look.city)
             context.fill(all,with:.linearGradient(Gradient(colors:[.black.opacity(0.66),.black.opacity(0.30),.black.opacity(0)]),startPoint:CGPoint(x:w*0.05,y:0),endPoint:CGPoint(x:w*0.64,y:0)))
             context.fill(all,with:.linearGradient(Gradient(colors:[.black.opacity(0),.black.opacity(0.55)]),startPoint:CGPoint(x:0,y:h*0.55),endPoint:CGPoint(x:0,y:h)))
+        }.accessibilityHidden(true)
+    }
+}
+
+/// The palms in front of everything that moves.
+struct Palms: View {
+    var look: Look
+    var body: some View {
+        Canvas { context,size in
+            let w = size.width, h = size.height
+            Scenery.palm(&context,CGPoint(x:w*0.988,y:h*1.04),h*0.94,-0.055,h*0.56,look.city)
+            Scenery.palm(&context,CGPoint(x:w*0.952,y:h*1.04),h*0.72,0.03,h*0.36,look.city)
         }.accessibilityHidden(true)
     }
 }
