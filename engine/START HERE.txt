@@ -1,0 +1,7 @@
+Silvex Engine
+
+To play, you do not need this folder. Get Silvex from
+https://github.com/zidhuship/silvex and open Setup in the app.
+It installs this engine for you.
+
+This is the engine's complete source code. README.md says what is where.

@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SILVEX_LIVE=<file>: the bridge's part of what the launcher changes during play (crates/winmac-hle/src/live_file.rs
+// has the rest). `made=N`, 2 to 10: the most pictures shown for one real frame with WINMAC_METALFX_FG_FILL=1.
+// `filter=edge` or `linear`: a cheaper last step to the screen than the one the title was started with (present-edge.h).
+// `up=metalfx`, `fsr3`, `fsr1`, `bicubic` or `bilinear`, and `cas=0` or `1`: how the real frame is made full-size (silvex-upscale.h).
+// `detail=0` or `1`: the step after MetalFX (silvex-detail.h).
+// `note=text`: a few words for Silvex's counter. Read once a second, away from the frame; no file or no line: none.
+#pragma once
+static _Atomic int silvex_live_made;            // 0: as many as fit
+static _Atomic int present_filter_live;         // also in present-edge.h
+static _Atomic int silvex_live_up, silvex_live_cas, silvex_live_detail; // for silvex-upscale.h: one more than the choice, 0: as started
+static _Atomic int silvex_live_noted;           // the note's place in silvex_live_notes, 0: none
+static char silvex_live_notes[3][24];           // written in turn, so a reader never sees half of one
+
+static int up_named(const char *s)
+{
+    static const char *names[] = { "metalfx", "fsr3", "fsr1", "bicubic", "bilinear" };
+    size_t n = s ? strcspn(s, "\r\n ") : 0;
+    for (int i = 0; i < 5; i++) if (n == strlen(names[i]) && !strncmp(s, names[i], n)) return i;
+    return -1;
+}
+
+static void silvex_live_parse(const char *text)
+{
+    static int turn;
+    int made = 0, filter = 0, up = 0, cas = 0, detail = 0;
+    char note[24] = "";
+    for (const char *line = text; line && *line; line = strchr(line, '\n') ? strchr(line, '\n') + 1 : NULL) {
+        if (!strncmp(line, "made=", 5)) made = atoi(line + 5);
+        if (!strncmp(line, "filter=", 7)) filter = !strncmp(line + 7, "edge", 4) ? 3 : !strncmp(line + 7, "linear", 6) ? 1 : 0;
+        if (!strncmp(line, "up=", 3)) up = up_named(line + 3) + 1;
+        if (!strncmp(line, "cas=", 4)) cas = line[4] == '1' ? 2 : line[4] == '0' ? 1 : 0;
+        if (!strncmp(line, "detail=", 7)) detail = line[7] == '1' ? 2 : line[7] == '0' ? 1 : 0;
+        if (!strncmp(line, "note=", 5)) snprintf(note, sizeof note, "%.*s", (int)strcspn(line + 5, "\r\n"), line + 5);
+    }
+    atomic_store(&silvex_live_made, made >= 2 && made <= 10 ? made : 0);
+    atomic_store(&silvex_live_up, up); atomic_store(&silvex_live_cas, cas); atomic_store(&silvex_live_detail, detail);
+    if (atomic_exchange(&present_filter_live, filter) != filter)
+        fprintf(stderr, "winmac_metal: SILVEX_LIVE: %s\n", filter == 3 ? "edge scaling" : filter == 1 ? "linear scaling" : "scaling as started");
+    int at = atomic_load(&silvex_live_noted);
+    if (!*note) { atomic_store(&silvex_live_noted, 0); return; }
+    if (at && !strcmp(silvex_live_notes[at - 1], note)) return;
+    turn = (turn + 1) % 3;
+    memcpy(silvex_live_notes[turn], note, sizeof note);
+    atomic_store(&silvex_live_noted, turn + 1);
+}
+
+static void silvex_live_watch(void)
+{
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        const char *path = getenv("SILVEX_LIVE");
+        if (!path || !*path) return;
+        static dispatch_source_t timer;
+        static char *kept;
+        kept = strdup(path);
+        timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+        dispatch_source_set_timer(timer, DISPATCH_TIME_NOW, NSEC_PER_SEC, NSEC_PER_SEC / 4);
+        dispatch_source_set_event_handler(timer, ^{
+            char text[1024] = "";
+            FILE *file = fopen(kept, "r");
+            if (file) { text[fread(text, 1, sizeof text - 1, file)] = 0; fclose(file); }
+            silvex_live_parse(text);
+        });
+        dispatch_resume(timer);
+    });
+}
