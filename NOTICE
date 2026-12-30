@@ -39,3 +39,8 @@ code is on https://github.com/zidhuship/silvex/releases.
 
 Apple's Game Porting Toolkit and games are not included. Silvex is not
 affiliated with any game developer, publisher or platform holder.
+
+Changes in this repository
+--------------------------
+Silvex M1, December 2026, by dpubuiltz (https://github.com/dpubuiltz), made with Claude. The changes start with the
+second commit; docs/SWITCHES.md lists them. The Silvex and WinMac makers neither made nor checked them.
