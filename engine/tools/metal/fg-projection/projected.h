@@ -57,12 +57,14 @@ static id<MTLTexture> fg_project_plane(id<MTLDevice> d, id<MTLTexture> src)
 //   beside it are tried, and what has left the picture goes by the motion of now, not by the one before.
 // SVX_FG_CALM: leaves of a far tree in front of the sky alternate from pixel to pixel, and what is behind them changes from one
 //   picture to the next. Where everything around moves alike nothing is uncovered: both pictures are mixed, without a jump.
+// SVX_FG_EDGE: what slides out of the picture in a turn goes by the motion of now where that differs from the one before. A hand
+//   never turns evenly, and by the old motion the strip at the edge of the screen did not fit. (SUDDEN has this as well.)
 static NSDictionary *fg_tidy_macros(void)
 {
-    static const char *const names[] = { "CRACKS", "STAY", "SUDDEN", "CALM" };
+    static const char *const names[] = { "CRACKS", "STAY", "SUDDEN", "CALM", "EDGE" };
     NSMutableDictionary *all = [NSMutableDictionary new];
     NSMutableString *on = [NSMutableString new];
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 5; i++) {
         const char *e = getenv([NSString stringWithFormat:@"SVX_FG_%s", names[i]].UTF8String);
         const BOOL yes = e && !strcmp(e, "1");
         all[[NSString stringWithFormat:@"FG_%s", names[i]]] = yes ? @"1" : @"0";
@@ -388,6 +390,8 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             @"    float room = 0.75f + 0.02f * (abs(u.x) + abs(u.y));\n"
             @"    return all(abs(velocity(m, bound(q, a), a) - u) <= room);\n"
             @"}\n"
+            @"#endif\n"
+            @"#if FG_SUDDEN || FG_EDGE\n"
             @"// The motion of what has left the picture by now: of the surfaces at the edge, the nearest that the older picture shows there.\n"
             @"inline float2 leaving(texture2d<float, access::read> z, texture2d<float, access::read> m, texture2d<float, access::read> oldZ, float2 sampleAt, float2 first, constant MotionParams &a)\n"
             @"{\n"
@@ -492,6 +496,18 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             @"        if (left) { gone = leaving(z, m, oldZ, sampleAt, gone, a); back = 0u; }\n"
             @"    }\n"
             @"#endif\n"
+            @"#if FG_EDGE && !FG_SUDDEN\n"
+            @"    bool left = false; float2 gone = float2(0);\n"
+            @"    if (!key && history) {\n"
+            @"        gone = velocity(m, cell, a);\n"
+            @"        float2 q = sampleAt - s * gone;\n"
+            @"        if (length(gone) > 2.0f && (any(q < 0.0f) || any(q >= float2(a.w, a.h)))) {\n"
+            @"            float2 then = back ? velocity(oldM, location(back, a), a) : float2(1e6f);\n"
+            @"            left = length(then - gone) > 0.75f;\n"
+            @"            if (left) { gone = leaving(z, m, oldZ, sampleAt, gone, a); back = 0u; }\n"
+            @"        }\n"
+            @"    }\n"
+            @"#endif\n"
             @"#if FG_CRACKS\n"
             @"#if FG_SUDDEN\n"
             @"    bool hole = torn;\n"
@@ -503,8 +519,11 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             @"        uint far = behind(mid, cell, a);\n"
             @"        if (far || !back) { key = far; back = 0u; hole = key != 0u; }\n"
             @"    }\n"
+            @"#elif FG_EDGE\n"
+            @"    if (!key && !back && !left) { key = behind(mid, cell, a); hole = key != 0u; }\n"
             @"#else\n"
             @"    if (!key && !back) { key = behind(mid, cell, a); hole = key != 0u; }\n"
+
             @"#endif\n"
             @"#endif\n"
             @"    bool useHistory = back && (!key || (back >> 22) > (key >> 22) + 4u);\n"
@@ -562,7 +581,7 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             @"        } else {\n"
             @"            applyConfidence = true;\n"
             @"        }\n"
-            @"#if FG_SUDDEN\n"
+            @"#if FG_SUDDEN || FG_EDGE\n"
             @"    } else if (left) {\n"
             @"        v = gone;\n"
             @"        prevWeight = 1.0h;\n"
