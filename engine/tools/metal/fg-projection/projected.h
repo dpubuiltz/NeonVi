@@ -55,12 +55,14 @@ static id<MTLTexture> fg_project_plane(id<MTLDevice> d, id<MTLTexture> src)
 //   road, which else was dragged to the bottom edge of the picture.
 // SVX_FG_SUDDEN: a quick turn or a sharp start: where the two pictures contradict the motion at an outline, the other surfaces
 //   beside it are tried, and what has left the picture goes by the motion of now, not by the one before.
+// SVX_FG_CALM: leaves of a far tree in front of the sky alternate from pixel to pixel, and what is behind them changes from one
+//   picture to the next. Where everything around moves alike nothing is uncovered: both pictures are mixed, without a jump.
 static NSDictionary *fg_tidy_macros(void)
 {
-    static const char *const names[] = { "CRACKS", "STAY", "SUDDEN" };
+    static const char *const names[] = { "CRACKS", "STAY", "SUDDEN", "CALM" };
     NSMutableDictionary *all = [NSMutableDictionary new];
     NSMutableString *on = [NSMutableString new];
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         const char *e = getenv([NSString stringWithFormat:@"SVX_FG_%s", names[i]].UTF8String);
         const BOOL yes = e && !strcmp(e, "1");
         all[[NSString stringWithFormat:@"FG_%s", names[i]]] = yes ? @"1" : @"0";
@@ -466,6 +468,7 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             @"    float2 v;\n"
             @"    float4 view = *camera;\n"
             @"    float2 curve = float2(0);\n"
+            @"    float deep = 1.0f;\n"
             @"    float s = 1.0f - a.t;\n"
             @"    float arc = 4.0f * a.t * s;\n"
             @"    half prevWeight = half(s);\n"
@@ -548,6 +551,9 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             @"        if (history) {\n"
             @"            uint2 then = bound(float2(from) + 0.5f + v, a);\n"
             @"            float now = nearD(z, from, a), before = nearD(oldZ, then, a);\n"
+            @"#if FG_CALM\n"
+            @"            deep = max(now, before);\n"
+            @"#endif\n"
             @"            // Do not mix in a foreground object that covered the\n"
             @"            // reprojected surface only in the previous frame.\n"
             @"            if (before > now * 1.12f + 0.00001f) prevWeight = 0.0h;\n"
@@ -631,7 +637,23 @@ static BOOL fg_project_compile(id<MTLDevice> d)
             @"#endif\n"
             @"    // Suppress conspicuous double contours on large photometric changes.\n"
             @"    half confidence = 1.0h - smoothstep(0.10h, 0.38h, deviation);\n"
+            @"#if FG_CALM\n"
+            @"    // Far away only, and only where the pictures differ: a near thing that turns or changes its light is judged as before.\n"
+            @"    if (deep < 0.006f && deviation > 0.03h && dot(v, v) > 0.04f && all(old >= 0.0f) && all(old < extent) && all(cur >= 0.0f) && all(cur < extent)) {\n"
+            @"        const int2 way[4] = { int2(2, 1), int2(-2, -1), int2(-1, 2), int2(1, -2) };\n"
+            @"        float differs = 0.0f;\n"
+            @"        for (int i = 0; i < 4; i++) {\n"
+            @"            uint2 beside = bound(float2(int2(cell) + way[i]), a);\n"
+            @"            uint k = mid[beside.y * a.w + beside.x];\n"
+            @"            if (k) differs = max(differs, length(velocity(m, location(k, a), a) - v));\n"
+            @"        }\n"
+            @"        half calm = half((1.0f - smoothstep(0.35f, 1.0f, differs)) * (1.0f - smoothstep(0.003f, 0.006f, deep)));\n"
+            @"        half usual = applyConfidence ? prevWeight * confidence : prevWeight;\n"
+            @"        prevWeight = mix(usual, half(s), calm); applyConfidence = false;\n"
+            @"    }\n"
+            @"#endif\n"
             @"    if (applyConfidence) prevWeight *= confidence;\n"
+
             @"    half4 rgb = mix(b, c, prevWeight);\n"
             @"#if FG_STAY\n"
             @"    // The two pictures differ along the motion but not in place: the shade of a car on the road it drives on, a reflection.\n"

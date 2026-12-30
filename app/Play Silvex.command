@@ -14,7 +14,7 @@ early_mac() { [[ "$(/usr/sbin/sysctl -n machdep.cpu.brand_string 2>/dev/null)" =
 early_part() {
   local usual=0; if early_mac; then usual=1; fi
   # With 3x and 4x every finished frame reaches the screen, and made frames have cleaner edges.
-  if [[ "${SILVEX_FULL_FRAMES:-$usual}" == 1 ]]; then export SVX_FG_LINE_DRAWN=1 SVX_FG_CRACKS=1 SVX_FG_STAY=1; fi
+  if [[ "${SILVEX_FULL_FRAMES:-$usual}" == 1 ]]; then export SVX_FG_LINE_DRAWN=1 SVX_FG_CRACKS=1 SVX_FG_STAY=1 SVX_FG_CALM="${SVX_FG_CALM:-1}"; fi
   if [[ "${SILVEX_CALM_TURNS:-0}" == 1 ]]; then export SVX_FG_CRACKS=1 SVX_FG_STAY=1 SVX_FG_SUDDEN=1; else unset SVX_FG_SUDDEN; fi
   # A thread of the game rests between its looks, and the sound mixer has less to do.
   if [[ "${SILVEX_LIGHTER_LOAD:-$usual}" == 1 ]]; then export SVX_SPIN_REST=200 SVX_MIXER_FILTER=1; fi
