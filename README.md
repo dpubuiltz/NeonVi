@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/banner.png" alt="NeonVi: a neon city at night, and the name with a white star"></p>
 <p align="center">
-  <a href="../../releases/latest/download/NeonVi.dmg"><img src="https://img.shields.io/badge/Download-0.1.0_early_version-ff2e8a?style=for-the-badge&labelColor=0b0b0e" alt="Download NeonVi 0.1.0"></a>
+  <a href="../../releases/latest/download/NeonVi.dmg"><img src="https://img.shields.io/badge/Download-0.2.0-ff2e8a?style=for-the-badge&labelColor=0b0b0e" alt="Download NeonVi 0.2.0"></a>
   <img src="https://img.shields.io/badge/macOS-26.4_or_newer-ff2e8a?style=for-the-badge&labelColor=0b0b0e" alt="macOS 26.4 or newer">
   <img src="https://img.shields.io/badge/Chips-M1_to_M5-ff2e8a?style=for-the-badge&labelColor=0b0b0e" alt="Apple chips from M1 to M5">
   <img src="https://img.shields.io/badge/License-GPL--3.0-ff2e8a?style=for-the-badge&labelColor=0b0b0e" alt="License GPL-3.0">
@@ -21,6 +21,7 @@ NeonVi is a launcher for Macs with Apple chips. You bring a game you own, and Ne
 - **Calmer made frames.** Far things and the edges of the picture flicker less between the real frames.
 - **Mods by drag and drop.** Drop a .zip, .7z, .rar, .dll or .asi file on the Mods page. Mods that replace the game's own files don't work.
 - **Fewer freezes on older chips.** A setting made for M5 stays off there, and preparing the graphics starts itself again when it hangs.
+- **Starts that repair themselves.** If mods block each other or the game hangs while it loads, NeonVi starts it again.
 - **Chip signs on every mode.** You see at once which one suits your Mac.
 - **An honest FPS counter.** It shows the frames you see and, next to them, the real ones the game draws.
 - **A look of its own.** Black and neon, a living city at night, and five looks that change by themselves.
@@ -52,10 +53,11 @@ Measured on a MacBook Pro with M1 Pro (14 GPU cores) and 16 GB, on macOS 27.2.1,
 | | Real frames per second |
 |---|---|
 | Without mods | 13 to 14 |
-| With ViceMenu and Superman | about 12 |
-| While you turn the camera quickly | 11 to 13 |
+| With ViceMenu and Superman | 12 to 14 |
+| While you turn the camera quickly | 12 to 13 |
+| The same at 1440p | 11 to 12 |
 
-With 3x, NeonVi shows two made frames after each real one, so you see about 40 to 44 without mods. That looks smoother, but the controls don't react faster. Two of six test starts were slower, with 8 to 9 real frames.
+With 3x, NeonVi shows two made frames after each real one, so you see about 40 to 44 without mods. That looks smoother, but the controls don't react faster. At 1440p it is about 31 to 34 while you turn.
 
 ## What you need
 
@@ -75,7 +77,7 @@ The first start prepares all the graphics. On our M1 Pro that took about 20 minu
 
 ## Good to know
 
-- 1440p can freeze the game on Macs with 16 GB, because the graphics memory is full there. Stay at 1080p.
+- 1440p is still a test on Macs with 16 GB, because the graphics memory is full there. Keep the view distance at 50 % or less, and save often.
 - HDR is new and still needs work.
 - Long, fast rides heat up the Mac, and then it slows down for a while.
 
