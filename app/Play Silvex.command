@@ -485,7 +485,12 @@ preset_next() {
   # macOS begins to pack and unpack memory (about 10.9 GiB), and frames wait for it. Turning on an M1 Pro: 2.1 slow frames a
   # second with the game's own size, 1.2 with 3000 MB, 0.5 with 2600, 0.7 with 2300. The same still scene looks the same.
   if [[ "$(/usr/sbin/sysctl -n machdep.cpu.brand_string 2>/dev/null)" == 'Apple M'[12]([^0-9]*|) ]] && (( $(/usr/sbin/sysctl -n hw.memsize 2>/dev/null || print 0) <= 17179869184 )); then
-    if [[ "${output:-}" == 2560x1440 ]]; then export SVX_STREAM_BUDGET="${SVX_STREAM_BUDGET:-2300}"; else export SVX_STREAM_BUDGET="${SVX_STREAM_BUDGET:-2600}"; fi
+    # Too little and the city no longer loads in time: with 2300 MB, a view of 100 % and a fast car the roads stayed blurred, and after
+    # eleven minutes the game stopped itself with 2288 MB in use. So it grows with the view distance, and past 75 % the game has its own.
+    local view=$(( 10#${${SVX_DRAW_SCALE:-0.40}//./} )) pool=2800
+    if [[ "${output:-}" == 2560x1440 ]]; then pool=2600; fi
+    if (( view > 50 )); then pool=$(( pool + 500 )); fi
+    if (( view <= 75 )); then export SVX_STREAM_BUDGET="${SVX_STREAM_BUDGET:-$pool}"; fi
   fi
   # Ours: what comes into view while the camera turns or a car drives fast has its textures brought up to date before the
   # frame, by one thread. On an M1 or M2 with six or more fast cores three helpers share that work, the threads a frame waits
