@@ -308,6 +308,37 @@ static int mtl4_first_replacement_fault(int is_disp, uint32_t gen)
     return 0;
 }
 
+// Ours: SVX_HANG_FILE=<path> (the start script's): "gpu" into it at the second hang of the GPU, "frozen" when nothing went to
+// the GPU for a minute after the first picture. The script makes the start again; it looks for five minutes.
+static void hang_say(const char *what)
+{
+    static _Atomic int said;
+    const char *path = getenv("SVX_HANG_FILE");
+    if (!path || !path[0] || atomic_exchange(&said, 1)) return;
+    FILE *f = fopen(path, "w");
+    if (f) { fprintf(f, "%s\n", what); fclose(f); }
+    fprintf(stderr, "silvex_metal: the start went wrong (%s), said to the start script\n", what);
+}
+static void hang_watch(void) // at the first picture
+{
+    static dispatch_source_t tick;
+    static dispatch_once_t once;
+    const char *path = getenv("SVX_HANG_FILE");
+    if (!path || !path[0]) return;
+    dispatch_once(&once, ^{
+        const u64 begun = now_ns();
+        tick = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+        dispatch_source_set_timer(tick, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC), 5 * NSEC_PER_SEC, NSEC_PER_SEC);
+        dispatch_source_set_event_handler(tick, ^{
+            const u64 now = now_ns(), last = atomic_load(&cb_last_commit_ns);
+            if (last && now > last + 60000000000ull) hang_say("frozen");
+            else if (now < begun + 300000000000ull) return;
+            dispatch_source_cancel(tick);
+        });
+        dispatch_resume(tick);
+    });
+}
+
 static int mtl4_note_fault_gen(const char *where, u64 serial, uint32_t qgen, NSError *err) API_AVAILABLE(macos(26.0))
 {
     if (!err) return 0;
@@ -321,6 +352,8 @@ static int mtl4_note_fault_gen(const char *where, u64 serial, uint32_t qgen, NSE
     long iogpu = mtl4_iogpu_err_code(err, 0);
     // Innocent victim of an earlier fault does not count toward halt budget.
     if (iogpu == 5) return 0;
+    static _Atomic int hangs;
+    if ((iogpu == 2 || iogpu == 3) && atomic_fetch_add(&hangs, 1) == 1) hang_say("gpu");
 
     u64 logged = atomic_fetch_add(&mtl4_fault_logged, 1);
     int first = cur_gen > 1 && m4q_notes_on() && mtl4_first_replacement_fault(is_disp, cur_gen);
@@ -817,9 +850,66 @@ static int gt4_pool_n = 0;
 static int gt4_live_n = 0;
 static _Atomic int gt4_cap_hit = 0;
 
+// SVX_GPU_FAULT_STEPS (1 unless set; 0: off, 2: from the start): after the first GPU error of a run every step of a
+// submission gets a time mark before and behind it, and the next submission that fails says which steps the GPU came out
+// of. A run without an error has no marks and is what it was. Level 3 also gives every compute program a step of its own.
+static int mtl4_fault_steps(void)
+{
+    static int level = -1;
+    if (level < 0) { const char *e = getenv("SVX_GPU_FAULT_STEPS"); level = e && e[0] ? atoi(e) : 1; }
+    return level > 1 || (level == 1 && atomic_load_explicit(&mtl4_fault_logged, memory_order_relaxed) > 0) ? level : 0;
+}
+
+static void mtl4_gt_say_failed(id h, const struct gt_rec *rec, int n, const char *where, u64 serial) API_AVAILABLE(macos(26.0))
+{
+    static _Atomic int said;
+    if (!h || !rec || n <= 0 || atomic_fetch_add(&said, 1) >= 10) return;
+    NSData *data = [(id<MTL4CounterHeap>)h resolveCounterRange:NSMakeRange(0, (NSUInteger)(2 * n))];
+    if (!data || data.length < (NSUInteger)(16 * n)) { fprintf(stderr, "silvex_metal: steps of the failed %s %llu: no marks\n", where, serial); return; }
+    const uint64_t *t = (const uint64_t *)data.bytes;
+    int first = -1, out = 0;
+    for (int i = 0; i < n; i++) {
+        const int done = t[2 * i + 1] && t[2 * i + 1] != ~0ull;
+        out += done;
+        if (!done && first < 0) first = i;
+    }
+    fprintf(stderr, "silvex_metal: steps of the failed %s %llu: %d, the GPU came out of %d, first it did not come out of: %d\n", where, serial, n, out, first);
+    // A step that hangs is broken off, and what follows it passes in no time: the long one is it. All of them in short,
+    // then the four longest in full.
+    char line[1200]; int at = 0, top[4] = {-1, -1, -1, -1};
+    for (int i = 0; i < n; i++) {
+        const uint64_t a = t[2 * i], b = t[2 * i + 1];
+        const double ms = a && b && a != ~0ull && b != ~0ull && b > a ? (double)(b - a) / 24000.0 : 0.0;
+        if (at < (int)sizeof line - 40) at += snprintf(line + at, sizeof line - (size_t)at, " %d%c%u:%.1f", i, rec[i].kind == 0 ? 'c' : 'r', rec[i].calls, ms);
+        for (int k = 0; k < 4; k++) {
+            const int o = top[k];
+            if (o >= 0 && (double)(t[2 * o + 1] - t[2 * o]) / 24000.0 >= ms) continue;
+            if (ms <= 0) break;
+            for (int m = 3; m > k; m--) top[m] = top[m - 1];
+            top[k] = i;
+            break;
+        }
+    }
+    fprintf(stderr, "silvex_metal:   all steps (number, kind, calls, ms):%s\n", line);
+    for (int k = 0; k < 4; k++) if (top[k] >= 0) {
+        const struct gt_rec *r = &rec[top[k]];
+        fprintf(stderr, "silvex_metal:   long step %d %s %ux%u, %u calls, programs %u, first %#llx last %#llx, groups %ux%ux%u, %.1f ms\n", top[k], r->kind == 0 ? "compute" : "render",
+                r->w, r->h, r->calls, r->pipes, r->pipe, r->last_pipe, r->gx, r->gy, r->gz, (double)(t[2 * top[k] + 1] - t[2 * top[k]]) / 24000.0);
+    }
+    for (int i = 0; i < n; i++) {
+        const struct gt_rec *r = &rec[i];
+        const uint64_t a = t[2 * i], b = t[2 * i + 1];
+        const int in = a && a != ~0ull, done = b && b != ~0ull;
+        if (first >= 0 && (i < first - 4 || i > first + 5) && done) continue;
+        if (first < 0) break;
+        fprintf(stderr, "silvex_metal:   step %d %s %ux%u, %u calls, programs %u, first %#llx last %#llx, %s %s %.2f ms\n", i, r->kind == 0 ? "compute" : r->kind == 1 ? "render" : "other",
+                r->w, r->h, r->calls, r->pipes, r->pipe, r->last_pipe, in ? "began" : "NOT BEGUN", done ? "finished" : "NOT FINISHED", in && done && b > a ? (double)(b - a) / 24000.0 : 0.0);
+    }
+}
+
 static id mtl4_gt_acquire(u64 words) API_AVAILABLE(macos(26.0))
 {
-    if (gt_env_level() <= 0) return nil;
+    if (gt_env_level() <= 0 && !mtl4_fault_steps()) return nil;
     int heavy = (words >= 1500ull);
     id h = nil;
     os_unfair_lock_lock(&gt4_pool_lock);
@@ -868,7 +958,7 @@ static void mtl4_gt_release(id h) API_AVAILABLE(macos(26.0))
 static void mtl4_gt_account_and_release(id h, const struct gt_rec *rec, int n) API_AVAILABLE(macos(26.0))
 {
     if (!h) return;
-    if (n > 0) {
+    if (n > 0 && gt_env_level() > 0) {
         id<MTL4CounterHeap> ch = (id<MTL4CounterHeap>)h;
         NSData *data = [ch resolveCounterRange:NSMakeRange(0, (NSUInteger)(2 * n))];
         if (data && data.length >= (NSUInteger)(16 * n)) {

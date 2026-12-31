@@ -4,6 +4,8 @@
 #import <Foundation/Foundation.h>
 #include "projected.h"
 enum { W = 960, H = 544, OW = 1920, OH = 1088 };
+static int hasHEAD, hasHOUSES; // asked once: this is read for every pixel
+__attribute__((constructor)) static void has(void) { hasHEAD = getenv("HEAD") != NULL; hasHOUSES = getenv("HOUSES") != NULL; }
 static float hash(int x, int y, int s) { unsigned n = (unsigned)x * 374761393u + (unsigned)y * 668265263u + (unsigned)s * 2147483647u; n = (n ^ (n >> 13)) * 1274126177u; return (float)((n ^ (n >> 16)) & 0xffff) / 65535; }
 static const float leafV[2] = { 6.4f, 0.7f }, skyV[2] = { 6.1f, 0.7f }, postV[2] = { 31, 1.5f }; // pixels of the small picture a frame
 // What is seen at a place at a time: 0 sky, 1 leaf, 2 post. `f` >= 0: leaves as thin as a pixel come and go, as they do in the game.
@@ -17,7 +19,7 @@ static int scene(float x, float y, float time, int f, float *c)
     float real = time; time = at(time);
     // A head close by, that moves by itself: 3. Its hair lets the background through.
     static __thread int inside = 0;
-    if (getenv("HEAD") && !inside) {
+    if (hasHEAD && !inside) {
         float r = headAt(x, y, time), hx = x - 470 - time * headV[0], hy = y - 285 - time * headV[1];
         if (r < 1) {
             float light = 0.86f - 0.30f * r * r + 0.10f * (hx / 92), eye = hypotf((fabsf(hx) - 34) / 13, (hy + 22) / 6), lip = hypotf(hx / 26, (hy - 58) / (5 + 2.5f * sinf(real * 2.1f)));
@@ -39,7 +41,7 @@ static int scene(float x, float y, float time, int f, float *c)
     float lx = x - time * leafV[0], ly = y - time * leafV[1]; int cx = (int)floorf(lx / 1.7f), cy = (int)floorf(ly / 1.7f);
     float r = hypotf(lx - 380, (ly - 260) * 1.1f), leaf = hash(cx, cy, 1), clump = hash((int)floorf(lx / 23), (int)floorf(ly / 19), 2);
     if (r < 330 && leaf < 0.38f + 0.35f * clump && !(f >= 0 && leaf > 0.30f && hash(cx, cy, 77 + f) < 0.25f)) { float g = 0.10f + 0.22f * hash(cx, cy, 3); c[0] = g * 0.7f; c[1] = g; c[2] = g * 0.45f; return 1; }
-    float bx = x - time * skyV[0], by = y - time * skyV[1]; if (getenv("HOUSES") && by > 60) { float w = hash((int)floorf(bx / 13), (int)floorf(by / 11), 5); int gap = fmodf(bx + 9000, 13) < 3 || fmodf(by + 9000, 11) < 3; float g = gap ? 0.30f : 0.12f + 0.75f * w * w; c[0] = g; c[1] = g * 0.9f; c[2] = g * 0.8f; return 0; }
+    float bx = x - time * skyV[0], by = y - time * skyV[1]; if (hasHOUSES && by > 60) { float w = hash((int)floorf(bx / 13), (int)floorf(by / 11), 5); int gap = fmodf(bx + 9000, 13) < 3 || fmodf(by + 9000, 11) < 3; float g = gap ? 0.30f : 0.12f + 0.75f * w * w; c[0] = g; c[1] = g * 0.9f; c[2] = g * 0.8f; return 0; }
     float sx = x - time * skyV[0]; c[0] = 0.62f + 0.06f * sinf(sx * 0.02f); c[1] = 0.72f + 0.04f * sinf(y * 0.03f); c[2] = 0.88f; return 0;
 }
 static id<MTLDevice> gpu;
@@ -77,7 +79,7 @@ int main(void)
             // t: how far from the older picture to the newer
             float time = f - 1 + t; picture(truth, time, -1); uint8_t *a = malloc(OW * OH * 4), *b = malloc(OW * OH * 4); [out getBytes:a bytesPerRow:OW * 4 fromRegion:MTLRegionMake2D(0, 0, OW, OH) mipmapLevel:0]; [truth getBytes:b bytesPerRow:OW * 4 fromRegion:MTLRegionMake2D(0, 0, OW, OH) mipmapLevel:0];
             for (int y = 40; y < OH - 40; y++) for (int x = 0; x < OW; x++) { if (x == 90) x = OW - 90; float e = (a[(y * OW + x) * 4 + 1] - b[(y * OW + x) * 4 + 1]) / 2.55f; side += e * e; sides++; }
-            if (getenv("HEAD")) { float now = at(time); for (int y = 40; y < OH - 40; y++) for (int x = 100; x < OW - 100; x++) {
+            if (hasHEAD) { float now = at(time); for (int y = 40; y < OH - 40; y++) for (int x = 100; x < OW - 100; x++) {
                 float r = headAt((x + 0.5f) * 0.5f, (y + 0.5f) * 0.5f, now); if (r < 0.15f || r > 1.45f) continue;
                 float e = (a[(y * OW + x) * 4 + 1] - b[(y * OW + x) * 4 + 1]) / 2.55f; face += e * e; faces++;
                 int ox = (int)lroundf(x - now * headV[0] * 2) + 100, oy = (int)lroundf(y - now * headV[1] * 2) + 100;

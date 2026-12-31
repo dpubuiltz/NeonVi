@@ -25,6 +25,36 @@ static int fg_line_drawn_mode(void)
     }
     return mode;
 }
+// SVX_FG_LINE_LOG=2: a line for every picture with the moment of each step in ms: given to the thread, drawn on the GPU
+// (begin, end), its turn, its drawable there, copied on the GPU (begin, end), on the screen; and the wait asked for.
+struct fg_line_times { u64 value; int made; double given, turn, got, copy0, copy1, shown, apart; };
+static struct fg_line_times fg_pic_times[256];
+static struct { _Atomic u64 value; double begin, end; } fg_pic_drawn[256];
+static int fg_line_each(void)
+{
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("SVX_FG_LINE_LOG"); on = e && atoi(e) == 2; }
+    return on;
+}
+static void fg_line_drawn_at(u64 value, double begin, double end)
+{
+    if (!value || !fg_line_each()) return;
+    fg_pic_drawn[value & 255].begin = begin; fg_pic_drawn[value & 255].end = end;
+    atomic_store(&fg_pic_drawn[value & 255].value, value);
+}
+static void fg_line_print(u64 value)
+{
+    static double base;
+    const struct fg_line_times p = fg_pic_times[value & 255];
+    if (p.value != value) return;
+    if (!base) base = p.given;
+    const BOOL has = atomic_load(&fg_pic_drawn[value & 255].value) == value;
+#define FG_MS(t) ((t) > 0 ? ((t) - base) * 1e3 : -1.0)
+    fprintf(stderr, "silvex_metal: pic %llu %c given %.1f drawn %.1f %.1f turn %.1f got %.1f copy %.1f %.1f shown %.1f apart %.1f\n", value, p.made ? 'm' : 'r', FG_MS(p.given),
+            has ? FG_MS(fg_pic_drawn[value & 255].begin) : -1.0, has ? FG_MS(fg_pic_drawn[value & 255].end) : -1.0, FG_MS(p.turn), FG_MS(p.got), FG_MS(p.copy0), FG_MS(p.copy1), FG_MS(p.shown), p.apart * 1e3);
+#undef FG_MS
+}
+
 static _Atomic int fg_line_turn;    // the test: 1 while only drawn ones count
 static BOOL fg_line_drawn_now(void)
 {

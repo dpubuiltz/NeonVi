@@ -362,6 +362,12 @@ enum Session {
     }
     func setMod(_ mod: Mod,_ enabled: Bool) { changeMods { try $0.set(mod.id,enabled:enabled) } }
     func setMods(_ on: Bool) { changeMods { try $0.turn(on) } }
+    func setVise(_ on: Bool) { changeMods { try $0.setVise(on) } }
+    func removeVise() {
+        guard !locked, confirm("Remove \(mods.viseNames)?","Its settings go too. You can add it again from your download.",button:"Remove") else { return }
+        modNote = ""
+        changeMods { try $0.removeVise() }
+    }
     func removeMod(_ mod: Mod) {
         guard !locked, confirm("Remove \(mod.name)?","Its settings go too. You can add it again from your download.",button:"Remove") else { return }
         modNote = ""
@@ -1280,7 +1286,7 @@ enum Session {
         }
         if !check, !asked, askAboutApps(approved) { return }
         do {
-            let job = try Job.make(library,check:check,mods:activeMods)
+            let job = try Job.make(library,check:check,mods:activeMods,vise:mods.activeVise)
             if !check, let game, !game.linked {
                 let file = try GameFile.inspect(URL(fileURLWithPath:game.path))
                 if approved == file { approvedFiles[game.id] = file; confirmed.insert(game.id) }

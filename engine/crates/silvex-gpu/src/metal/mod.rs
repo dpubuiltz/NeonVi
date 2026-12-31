@@ -765,7 +765,11 @@ impl Metal {
         let began = Instant::now();
         unsafe { self.bridge.call(Call::Submit, &mut a) };
         SUBMIT_ALL_NS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
-        if a.ok == 0 { Err(a.bad) } else { Ok(a.serial) }
+        if a.ok == 0 {
+            return Err(a.bad);
+        }
+        LAST_SERIAL.fetch_max(a.serial, Ordering::Relaxed);
+        Ok(a.serial)
     }
 
     /// [`Metal::submit`] of a stream sealed already ([`Stream::sealed`]),
@@ -777,7 +781,11 @@ impl Metal {
         let began = Instant::now();
         unsafe { self.bridge.call(Call::Submit, &mut a) };
         SUBMIT_ALL_NS.fetch_add(began.elapsed().as_nanos() as u64, Ordering::Relaxed);
-        if a.ok == 0 { Err(a.bad) } else { Ok(a.serial) }
+        if a.ok == 0 {
+            return Err(a.bad);
+        }
+        LAST_SERIAL.fetch_max(a.serial, Ordering::Relaxed);
+        Ok(a.serial)
     }
 
     /// The last serial the GPU finished (one atomic load).
@@ -951,6 +959,37 @@ static SUBMIT_ALL_NS: AtomicU64 = AtomicU64::new(0);
 #[cfg(windows)]
 /// When the last frame was presented, in nanoseconds since [`epoch`] (0: none yet).
 static LAST_PRESENT_NS: AtomicU64 = AtomicU64::new(0);
+
+/// Ours: the last submission's serial, and what it was at each of the last eight presents.
+static LAST_SERIAL: AtomicU64 = AtomicU64::new(0);
+#[cfg(windows)]
+static AT_PRESENT: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
+#[cfg(windows)]
+static PRESENTS: AtomicU64 = AtomicU64::new(0);
+/// Ours: from a frame's start to its present, summed for the frame line (`start_ms`).
+#[cfg(windows)]
+static START_NS: AtomicU64 = AtomicU64::new(0);
+#[cfg(windows)]
+static START_N: AtomicU64 = AtomicU64::new(0);
+
+/// Ours: `SVX_SHORT_QUEUE=<n>` (off unless set). A title that the GPU holds back begins its next frame at once and reads
+/// the controls then, and that frame waits behind one or two others. With this the frame begins when the GPU is through
+/// with the `n`-th last frame presented (1: the last one), 60 ms later at the most.
+#[cfg(windows)]
+pub(crate) fn hold_frame() {
+    static LEFT: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    let n = *LEFT.get_or_init(|| std::env::var("SVX_SHORT_QUEUE").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0));
+    let seen = PRESENTS.load(Ordering::Acquire);
+    if n == 0 || n > 6 || seen < 60 {
+        return;
+    }
+    let serial = AT_PRESENT[((seen + 1 - n) & 7) as usize].load(Ordering::Relaxed);
+    if let Some(m) = metal() {
+        if m.completed() < serial {
+            m.wait(serial, Duration::from_millis(60));
+        }
+    }
+}
 
 #[cfg(windows)]
 fn epoch() -> Instant {
@@ -1184,6 +1223,13 @@ impl Metal {
             return;
         }
         HAS_LAYER.store(true, Ordering::Release);
+        let nth = PRESENTS.load(Ordering::Relaxed) + 1;
+        AT_PRESENT[(nth & 7) as usize].store(LAST_SERIAL.load(Ordering::Relaxed), Ordering::Relaxed);
+        PRESENTS.store(nth, Ordering::Release);
+        if let Some(ns) = crate::frame::since_began(frame) {
+            START_NS.fetch_add(ns, Ordering::Relaxed);
+            START_N.fetch_add(1, Ordering::Relaxed);
+        }
         // The settings menu's panel and what it changed, ahead of the present that shows them.
         if crate::overlay::mac::wanted() || crate::live::pending() || crate::hdr::pending() {
             self.panels(p.size);
@@ -1306,6 +1352,7 @@ impl Metal {
                 gpu_errors = self.errors(),
                 completed = self.completed(),
                 worst_ms = format_args!("{:.0}", p.worst_ns as f64 / 1e6),
+                start_ms = format_args!("{:.1}", START_NS.swap(0, Ordering::Relaxed) as f64 / 1e6 / START_N.swap(0, Ordering::Relaxed).max(1) as f64),
                 hitches = p.hitches,
                 held_poll = queue::take_poll_runs(),
                 skipped = crate::pipeline::take_pending_skips(),

@@ -158,6 +158,21 @@ pub(crate) extern "system" fn schedule(
     S_OK
 }
 
+/// Ours: when each of the last sixteen frames began (ns since the first call).
+static BEGAN: [AtomicU64; 16] = [const { AtomicU64::new(0) }; 16];
+
+fn since_start() -> u64 {
+    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_nanos() as u64 + 1
+}
+
+/// Ours: how long ago `frame` began, for the frame line.
+pub(crate) fn since_began(frame: u64) -> Option<u64> {
+    let at = BEGAN[(frame & 15) as usize].load(Ordering::Relaxed);
+    let ns = since_start().checked_sub(at)?;
+    (at != 0 && ns < 1_000_000_000).then_some(ns)
+}
+
 /// Frames begun so far (frame waits that ended).
 pub(crate) fn current() -> u64 {
     FRAME.load(Ordering::Relaxed)
@@ -219,6 +234,11 @@ pub(crate) extern "system" fn wait(
     token: *mut u64,
 ) -> HRESULT {
     let origin = kind == ORIGIN;
+    // Ours: `SVX_SHORT_QUEUE`, so that the controls are read later and seen sooner.
+    #[cfg(windows)]
+    if origin {
+        crate::metal::hold_frame();
+    }
     let limit = Duration::from_millis(u64::from(timeout_ms));
     // The tick is only logged (diagnostics); taking it is what counts.
     #[cfg_attr(not(feature = "diagnostics"), allow(unused_variables))]
@@ -241,6 +261,7 @@ pub(crate) extern "system" fn wait(
     if origin && (hr == S_OK || flags & TOKEN_ON_TIMEOUT != 0) {
         // Tokens count frames (consecutive), not ticks.
         let frame = FRAME.fetch_add(1, Ordering::Relaxed) + 1;
+        BEGAN[(frame & 15) as usize].store(since_start(), Ordering::Relaxed);
         if !token.is_null() {
             // SAFETY: checked non-null; the title passes its token.
             unsafe { token.write(frame) };

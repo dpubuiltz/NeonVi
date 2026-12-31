@@ -1443,6 +1443,7 @@ static BOOL present_mtl4_body_impl(
     }
 
     // Stage 2: cross-queue handoff from q4 (render + FG compute) to dq4 (display queue).
+    hang_watch();
     u64 handoff_val = ++mtl4_xval;
     [q4 signalEvent:mtl4_xev value:handoff_val];
     // With frame generation its two presents are handed over together.
@@ -1600,9 +1601,11 @@ static BOOL present_mtl4_body_impl(
         __block uint32_t idisp_gen = m4q_epoch(M4Q_SCREEN);
         MTL4CommitOptions *iopts = [MTL4CommitOptions new];
         __block u64 interp_commit_ns = now_ns();
+        __block u64 line_value = 0;
         [iopts addFeedbackHandler:^(id<MTL4CommitFeedback> fb) {
             (void)disp_i_retain;
             mtl4_slow_note("present of a made frame", interp_commit_ns, 0, 0, fb.GPUStartTime, fb.GPUEndTime);
+            fg_line_drawn_at(line_value, fb.GPUStartTime, fb.GPUEndTime);
             if (disp_i_unres) { for (id<MTLAllocation> al in disp_i_unres) unresident(al); }
             if (fb.error) {
                 if (error_word) atomic_fetch_add(error_word, 1);
@@ -1636,6 +1639,7 @@ static BOOL present_mtl4_body_impl(
                 later[ahead_n].t = line_tex; later[ahead_n].cb = cb_i4; later[ahead_n].opts = iopts;
                 later[ahead_n].place = line_place; later[ahead_n++].turn = made + 1;
             } else {
+                line_value = mtl4_disp_val + 1;
                 [dq4 commit:&cb_i4 count:1 options:iopts];
                 u64 drawn = ++mtl4_disp_val;
                 [dq4 signalEvent:mtl4_disp_ev value:drawn];
@@ -1796,7 +1800,9 @@ static BOOL present_mtl4_body_impl(
     MTL4CommitOptions *ropts = [MTL4CommitOptions new];
     __block u64 real_commit_ns = now_ns();
     id<MTLTexture> shown = plane && (!mfx_fg_enabled || fg_paced_real) && !a->pq && silvex_picture_due() ? plane : nil; // not a loading screen, nor HDR, which a picture file would show grey
+    __block u64 line_value_r = 0;
     [ropts addFeedbackHandler:^(id<MTL4CommitFeedback> fb) {
+        fg_line_drawn_at(line_value_r, fb.GPUStartTime, fb.GPUEndTime);
         (void)real_retain;
         if (shown && !fb.error) silvex_picture(shown);
         defer_unresident_drain(real_defer_unres);
@@ -1829,6 +1835,7 @@ static BOOL present_mtl4_body_impl(
         else [drawable present];
     };
     if (line_real) {
+        line_value_r = disp_done;
         [dq4 commit:&cb_r4 count:1 options:ropts];
         [dq4 signalEvent:mtl4_disp_ev value:disp_done];
         if (ahead) {

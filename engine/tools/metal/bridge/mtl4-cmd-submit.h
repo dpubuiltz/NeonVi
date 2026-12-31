@@ -229,7 +229,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
         const int rt_split = mtl4_rt_split_n();
         const int clamp_barrier = mtl4_clamp_barrier_on();
         const int gt_level = gt_env_level();
-        const int gt_split = (gt_level >= 2);
+        const int gt_split = (gt_level >= 2) || mtl4_fault_steps() >= 3;
 
         static int serial_compute = -1;
         if (serial_compute < 0) {
@@ -742,6 +742,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
         if (fb.error) { \
             if (error_word) atomic_fetch_add(error_word, 1); \
             mtl4_note_fault_gen("mid_cb", 0, _mid_qgen, fb.error); \
+            mtl4_gt_say_failed(_mid_gth, _mid_gtr, _mid_gtn, "part", _mid_commit_ns); \
         } else if (gpu_word && fb.GPUEndTime > fb.GPUStartTime && (fb.GPUEndTime - fb.GPUStartTime) < 60.0) { \
             atomic_fetch_add(gpu_word, (u64)((fb.GPUEndTime - fb.GPUStartTime) * 1e9)); \
         } \
@@ -3910,6 +3911,7 @@ static NTSTATUS submit_mtl4_impl(struct submit_args *a) API_AVAILABLE(macos(26.0
             if (fb.error) {
                 if (error_word) atomic_fetch_add(error_word, 1);
                 mtl4_note_fault_gen("submit", serial, cb_qgen, fb.error);
+                mtl4_gt_say_failed(done_gth, done_gtr, done_gtn, "submission", serial);
             } else if (gpu_word && fb.GPUEndTime > fb.GPUStartTime && (fb.GPUEndTime - fb.GPUStartTime) < 60.0) {
                 atomic_fetch_add(gpu_word, (u64)((fb.GPUEndTime - fb.GPUStartTime) * 1e9));
             }

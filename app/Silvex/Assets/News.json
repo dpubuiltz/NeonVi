@@ -1,5 +1,12 @@
 [
   {
+    "tag_name": "v0.2.0",
+    "name": "Silvex 0.2.0",
+    "published_at": "2026-12-31T10:00:00Z",
+    "html_url": "https://github.com/dpubuiltz/silvex-m1/releases",
+    "body": "Smoother, and starts that repair themselves.\n\n## Smoother on M1 and M2\n- **Fewer stutters:** with 16 GB of memory the game keeps fewer textures in reserve, and helpers bring new ones in faster. While turning on an M1 Pro that is 0.5 slow frames a second in place of 2.1.\n- **The right speed:** below 15 real frames a second the world ran in slight slow motion. It keeps up with the clock now.\n- **1440p with made frames:** they were missing there. It now runs about as fast as 1080p did before. With 16 GB it is still a test.\n\n## Starts\n- **It starts again by itself** when mods block each other, when the graphics chip hangs, or when the picture stops while the game loads.\n\n## Mods\n- **Superman and other mods for VISE** have their own place on the Mods page, with a switch.\n- All mods load together again."
+  },
+  {
     "tag_name": "v0.1.0",
     "name": "Silvex 0.1.0",
     "published_at": "2026-12-30T12:00:00Z",

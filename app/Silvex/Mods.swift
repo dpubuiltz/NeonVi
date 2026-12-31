@@ -27,7 +27,7 @@ struct ModLibrary {
     static let loaders: Set<String> = ["dinput8.dll","version.dll","winmm.dll","xinput1_4.dll","xinput1_3.dll","xinput9_1_0.dll","dsound.dll"]
     static let graphics: Set<String> = ["dxgi.dll","d3d12.dll","d3d11.dll","d3d9.dll","reshade64.dll","reshade.dll","opengl32.dll"]
     static let most: Int64 = 2_000_000_000
-    private struct List: Codable { var on = true; var mods = [Mod]() }
+    private struct List: Codable { var on = true; var mods = [Mod](); var vise: Bool? }
 
     let root: URL
     private var list = List()
@@ -54,7 +54,66 @@ struct ModLibrary {
     var hasHost: Bool { there(hostOn) || there(hostOff) }
     func lacksHost(_ mod: Mod) -> Bool { mod.needsHost && !hasHost }
     /// The folder the next game loads from, or nil when there is nothing to load.
-    var active: URL? { list.on && list.mods.contains { $0.enabled && !lacksHost($0) } ? on : nil }
+    var active: URL? { list.on && (activeVise != nil || list.mods.contains { $0.enabled && !lacksHost($0) }) ? on : nil }
+    var isEmpty: Bool { list.mods.isEmpty && !hasVise }
+
+    // MARK: Mods for VISE
+
+    /// VISE is a loader of its own with packages, Superman for one. Its files stay together in a folder here, and the start script puts
+    /// them beside the engine, where VISE looks for them.
+    static let core = "vise_core.dll", door = "xinput1_4.dll"
+    private var viseFolder: URL { root.appendingPathComponent("Vise",isDirectory:true) }
+    var hasVise: Bool { there(viseFolder.appendingPathComponent(Self.core)) }
+    var viseOn: Bool { list.vise ?? true }
+    var activeVise: URL? { list.on && viseOn && hasVise ? viseFolder : nil }
+    /// What the player knows it by: its packages, and the mods that have a settings file.
+    var viseNames: String {
+        let fm = FileManager.default
+        let packages = ((try? fm.contentsOfDirectory(atPath:viseFolder.appendingPathComponent("packages").path)) ?? []).filter { !$0.hasPrefix(".") }
+        let named = viseSettings.map { String($0.lastPathComponent.dropLast("_settings.ini".count)) }
+        var seen = Set<String>()
+        let names = (named + packages).map { Self.title($0) }.filter { seen.insert($0.lowercased()).inserted }
+        return names.isEmpty ? "VISE" : names.sorted().joined(separator:", ")
+    }
+    var viseSettings: [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at:viseFolder,includingPropertiesForKeys:nil)) ?? []).filter { $0.lastPathComponent.lowercased().hasSuffix("_settings.ini") }
+    }
+    mutating func setVise(_ on: Bool) throws { list.vise = on; try save() }
+    mutating func removeVise() throws { try FileManager.default.removeItem(at:viseFolder); list.vise = nil; try save() }
+    /// The folder in a download that has VISE itself, or with VISE here already, one with packages for it.
+    private func viseRoot(in source: URL) -> URL? {
+        guard let walk = FileManager.default.enumerator(at:source,includingPropertiesForKeys:[.isDirectoryKey]) else { return nil }
+        var packages: URL?
+        for case let url as URL in walk {
+            if walk.level > 5 { walk.skipDescendants(); continue }
+            let name = url.lastPathComponent.lowercased()
+            if name == Self.core { return url.deletingLastPathComponent() }
+            if name == "packages", (try? url.resourceValues(forKeys:[.isDirectoryKey]))?.isDirectory == true { packages = packages ?? url.deletingLastPathComponent() }
+        }
+        return hasVise ? packages : nil
+    }
+    private mutating func keepVise(_ from: URL) throws {
+        let fm = FileManager.default
+        if there(from.appendingPathComponent(Self.core)) {
+            guard there(from.appendingPathComponent(Self.door)) else { throw Problem("VISE needs its xinput1_4.dll beside vise_core.dll. Add the whole download.") }
+            for name in [Self.core,Self.door] { try Self.checkProgram(from.appendingPathComponent(name)) }
+        }
+        func merge(_ from: URL,_ to: URL) throws {
+            try fm.createDirectory(at:to,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+            for url in try fm.contentsOfDirectory(at:from,includingPropertiesForKeys:[.isDirectoryKey,.isSymbolicLinkKey]) {
+                let name = url.lastPathComponent, about = try url.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey]), target = to.appendingPathComponent(name)
+                guard about.isSymbolicLink != true else { throw Problem("This download has links to other files in it, so it was not added.") }
+                if name.hasPrefix(".") || name == "__MACOSX" || ["exe","bat","cmd","ps1","vbs","msi","sh","command","log"].contains(url.pathExtension.lowercased()) { continue }
+                if about.isDirectory == true { try merge(url,target); continue }
+                if there(target) { try fm.removeItem(at:target) }
+                try fm.copyItem(at:url,to:target)
+            }
+        }
+        try merge(from,viseFolder)
+        try fm.createDirectory(at:on,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+        list.vise = true
+        try save()
+    }
 
     // MARK: Changing the list
 
@@ -157,6 +216,7 @@ struct ModLibrary {
             else if Self.replacements.contains(kind) { throw Problem(Self.replaces) }
             else { throw Problem("Choose a .zip, .7z or .rar, a folder, or a .dll or .asi file.") }
         }
+        if !single, let vise = viseRoot(in:source) { try keepVise(vise); return [viseNames] }
         let found = try Self.find(in:source,only:single ? url.lastPathComponent : nil)
         for plugin in found.plugins + (found.host.map { [$0] } ?? []) { try Self.checkProgram(source.appendingPathComponent(plugin)) }
         if let host = found.host { try keepHost(source.appendingPathComponent(host)) }

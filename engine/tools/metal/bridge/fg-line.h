@@ -109,8 +109,12 @@ static void fg_line_show(CAMetalLayer *to, id<MTLTexture> t, int place, id<MTLSh
 {
     atomic_fetch_add(&fg_line_left, 1);
     dispatch_semaphore_t sem = fg_line_sem[place];
+    const BOOL each = fg_line_each();
+    struct fg_line_times *times = &fg_pic_times[value & 255];
+    if (each) *times = (struct fg_line_times){ .value = value, .made = made, .given = (double)now_ns() * 1e-9, .apart = apart };
     dispatch_async(fg_line_queue, ^{
         @autoreleasepool {
+            if (each) times->turn = (double)now_ns() * 1e-9;
             // Counting this one: more than a rendered frame's worth, so the next one's are here already.
             const int most = worth + (fg_fill_on() ? 2 : 0);
             BOOL late = atomic_fetch_sub(&fg_line_left, 1) > most;
@@ -124,6 +128,7 @@ static void fg_line_show(CAMetalLayer *to, id<MTLTexture> t, int place, id<MTLSh
             const u64 asked = log ? now_ns() : 0;
             id<CAMetalDrawable> drawable = done && !(made && late) ? [to nextDrawable] : nil;
             if (log) fg_line_log_one(made, drawable != nil, given, drawn, unborn, drawable ? (double)(now_ns() - asked) * 1e-6 : 0);
+            if (each) times->got = (double)now_ns() * 1e-9;
             id<MTLCommandBuffer> cb = drawable ? [fg_line_gpu commandBuffer] : nil;
             if (!cb) {
                 atomic_fetch_add(&fg_line_dropped, 1);
@@ -140,12 +145,17 @@ static void fg_line_show(CAMetalLayer *to, id<MTLTexture> t, int place, id<MTLSh
             [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
             [enc endEncoding];
             [cb addCompletedHandler:^(id<MTLCommandBuffer> ended) {
+                if (each) { times->copy0 = ended.GPUStartTime; times->copy1 = ended.GPUEndTime; }
                 if (ended.error && error_word) atomic_fetch_add(error_word, 1);
                 dispatch_semaphore_signal(sem);
             }];
             if (pace_on()) pace_display(drawable, value, made);
             silvex_delay_watch(drawable, began);
             if (log) fg_line_log_screen(drawable, began);
+            if (each) [drawable addPresentedHandler:^(id<MTLDrawable> d) {
+                times->shown = d.presentedTime;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 200 * NSEC_PER_MSEC), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{ fg_line_print(value); });
+            }];
             if (apart > 0) [cb presentDrawable:drawable afterMinimumDuration:apart];
             else [cb presentDrawable:drawable];
             [cb commit];

@@ -233,7 +233,7 @@ preset_next() {
     *) fail 'Invalid frame generation option.' ;;
   esac
   # 3x and 4x need a picture rendered at 43 % of the output or more.
-  local least=45; if [[ "$output" == 2560x1440 && "${SILVEX_LIGHT_1440:-0}" == 1 ]]; then least=43; fi # ours: every frame counts there
+  local least=45; if [[ "$output" == 2560x1440 && "${SILVEX_LIGHT_1440:-0}" == 1 ]]; then least=38; fi # ours: the size 1080p draws, every frame counts there
   if (( fg > 2 && scale < least )); then scale=$least; fi
   if [[ "${SILVEX_DETAIL:-0}" == 1 ]]; then draw=1.00; traffic=0.50; crowd=0.50; fi
   case "${SILVEX_LIGHT_WORLD:-0}" in
@@ -355,7 +355,13 @@ preset_next() {
     export SVX_DSTORAGE_MEMCACHE_MB="${SILVEX_DSTORAGE_MEMCACHE_MB:-$cached}"
     [[ "$SVX_DSTORAGE_MEMCACHE_MB" == <1-8192> ]] || fail 'Invalid file cache size.'
   else
-    if (( scale >= 44 && scale <= 66 )); then
+    if [[ "$output" == 2560x1440 ]]; then
+      # Ours: 1440p without the Series X profile goes through the engine's ultrawide patches, and there the game keeps its own
+      # upscaler: no MetalFX, no motion data, and so not one made frame. The upscaler is asked for, as for other shapes.
+      export SVX_UPSCALER="${SVX_UPSCALER:-metalfx}"
+      printf -v SVX_RENDER_SCALE '%d.%02d' $(( scale / 100 )) $(( scale % 100 ))
+      export SVX_RENDER_SCALE
+    elif (( scale >= 44 && scale <= 66 )); then
       export SVX_UPSCALER_MODE="$scale%"
     else
       printf -v SVX_RENDER_SCALE '%d.%02d' $(( scale / 100 )) $(( scale % 100 ))
@@ -416,7 +422,12 @@ preset_next() {
     export SVX_MODS_DIR="Z:${SILVEX_MODS//\//\\}"
     # Ours: Superman brings a loader of its own, which stands beside the engine. It runs together with the other mods, and
     # the switch for all mods turns it off as well.
-    if [[ -f "$engine/target/x86_64-pc-windows-gnullvm/release/xinput1_4.dll" && -d "$engine/target/x86_64-pc-windows-gnullvm/release/packages/superman" ]]; then
+    # Ours: VISE is a loader of its own with packages (Superman). The app keeps its files with the other mods; they are put beside the
+    # engine here. Settings changed since then are newer there and stay.
+    if [[ "${SILVEX_VISE:-}" == /* && -f "$SILVEX_VISE/vise_core.dll" ]]; then
+      /usr/bin/rsync -a --update --exclude '*.log' "$SILVEX_VISE/" "$engine/target/x86_64-pc-windows-gnullvm/release/" || fail 'Could not put the mods for VISE in place. Free some disk space, then try again.'
+    fi
+    if [[ "${SILVEX_VISE:-}" != 0 ]] && [[ -f "$engine/target/x86_64-pc-windows-gnullvm/release/xinput1_4.dll" && -f "$engine/target/x86_64-pc-windows-gnullvm/release/vise_core.dll" ]]; then
       export WINEDLLOVERRIDES="xinput1_4.dll=n,b${WINEDLLOVERRIDES:+;$WINEDLLOVERRIDES}"
       # It comes in with ViceHook, which asks for it. Loaded before that, it crashes as the world loads (30 Dec, ten of ten starts).
       rm -f "$engine/target/x86_64-pc-windows-gnullvm/release/vise.log"
@@ -466,6 +477,23 @@ preset_next() {
   # Air M5: 73 ms a frame, not 81.
   if [[ -z "${SVX_THREAD_ORDER:-}" && "${SILVEX_FAST_CORES:-$(/usr/sbin/sysctl -n hw.perflevel0.physicalcpu 2>/dev/null)}" == 4 ]]; then
     export SVX_THREAD_ORDER=1
+  fi
+  # Ours: the game moves its world on by 1/15 of a second a frame at the most. Below 15 real frames a second everything in it
+  # then runs in slow motion, at 13 with 87 % of its speed. With this it follows the clock down to 8 frames a second.
+  export SVX_TIME_STEP_MAX="${SVX_TIME_STEP_MAX:-0.125}"
+  # Ours: the game takes up to 4 GB for its textures and shapes. With 16 GB that puts the graphics memory above the point where
+  # macOS begins to pack and unpack memory (about 10.9 GiB), and frames wait for it. Turning on an M1 Pro: 2.1 slow frames a
+  # second with the game's own size, 1.2 with 3000 MB, 0.5 with 2600, 0.7 with 2300. The same still scene looks the same.
+  if [[ "$(/usr/sbin/sysctl -n machdep.cpu.brand_string 2>/dev/null)" == 'Apple M'[12]([^0-9]*|) ]] && (( $(/usr/sbin/sysctl -n hw.memsize 2>/dev/null || print 0) <= 17179869184 )); then
+    if [[ "${output:-}" == 2560x1440 ]]; then export SVX_STREAM_BUDGET="${SVX_STREAM_BUDGET:-2300}"; else export SVX_STREAM_BUDGET="${SVX_STREAM_BUDGET:-2600}"; fi
+  fi
+  # Ours: what comes into view while the camera turns or a car drives fast has its textures brought up to date before the
+  # frame, by one thread. On an M1 or M2 with six or more fast cores three helpers share that work, the threads a frame waits
+  # for stay on those cores, and emptied streaming memory is kept for the next area (not at 1440p, where memory is short).
+  # Turning on an M1 Pro, two rounds each: 2.7 -> 1.5 slow frames a second, the longest in 5 s 276 -> 181 ms.
+  if [[ "$(/usr/sbin/sysctl -n machdep.cpu.brand_string 2>/dev/null)" == 'Apple M'[12]([^0-9]*|) ]] && (( $(/usr/sbin/sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || print 0) >= 6 )); then
+    export SVX_METAL_THREAD_PRIORITY="${SVX_METAL_THREAD_PRIORITY:-1}" SVX_UPLOAD_ASSIST="${SVX_UPLOAD_ASSIST:-1}"
+    [[ "${output:-}" == 2560x1440 ]] || export SVX_ARENA_KEEP="${SVX_ARENA_KEEP:-128}"
   fi
   # Made frames after the newest real one, which then waits for nothing, in place of between two.
   case "${SVX_FG_AHEAD:-0}" in 0|1) ;; *) fail 'Invalid response setting.' ;; esac
@@ -806,34 +834,64 @@ if [[ "${SILVEX_GAME_MODE:-0}" == 1 ]] && /usr/bin/xcode-select -p >/dev/null 2>
    "$policy" game-mode set on >/dev/null 2>&1; then
   print 'Game Mode on.'
   trap '"$policy" game-mode set auto >/dev/null 2>&1' EXIT
-  ./tools/macos/repro-native.sh "$exe" &
-  game=$!
-  trap 'kill -TERM $game 2>/dev/null' TERM INT HUP
-  wait $game
-  code=$?
-  # A forwarded signal ends the first wait early. Stay until the game is gone.
-  while kill -0 $game 2>/dev/null; do wait $game; code=$?; done
-  exit $code
 fi
+# Ours: a start that went wrong is made again by itself.
 # Two mod loaders (ViceHook, and VISE, which Superman brings) hook the game by stopping all other threads for a moment. Now and
 # then each stops the other, and the start stays there for good. Both write down when they are ready. If they are not 15
 # seconds after the first began, the game is started again, five times at most.
-if [[ "${WINEDLLOVERRIDES:-}" == *xinput1_4* ]]; then
-  beside="$engine/target/x86_64-pc-windows-gnullvm/release" hook="$SILVEX_MODS/ViceHook"
-  ready() { grep -q 'probe deferred' "$beside/vise.log" 2>/dev/null && { [[ ! -f "${SILVEX_MODS}/ViceHook.dll" ]] || grep -q 'ready: console' "${SILVEX_MODS}/ViceHook.log" 2>/dev/null; }; }
-  for try in 1 2 3 4 5; do
-    rm -f "$beside/vise.log" "${SILVEX_MODS}/ViceHook.log"
-    unsetopt bg_nice # or the shell gives the game a lower priority than everything else on the Mac
-    ./tools/macos/repro-native.sh "$exe" & game=$!
-    # Stop in the app ends this script: the game has to go with it.
-    trap 'WINEPREFIX="$engine/target/wineprefix-play" "$engine/target/wine-cx/bin/wineserver" -k 2>/dev/null || true; kill $game 2>/dev/null || true; exit 143' TERM INT HUP
-    while kill -0 $game 2>/dev/null && [[ ! -s "$beside/vise.log" ]]; do sleep 0.5; done
-    for (( i = 0; i < 30; i++ )); do ready && break; kill -0 $game 2>/dev/null || break; sleep 0.5; done
-    if ready || (( try == 5 )) || ! kill -0 $game 2>/dev/null; then code=0; wait $game || code=$?; exit $code; fi
-    print "The mods blocked each other. Starting again ($try)."
-    WINEPREFIX="$engine/target/wineprefix-play" "$engine/target/wine-cx/bin/wineserver" -k 2>/dev/null || true
-    for (( i = 0; i < 16; i++ )); do kill -0 $game 2>/dev/null || break; sleep 0.5; done
-    kill $game 2>/dev/null || true; wait $game 2>/dev/null || true
+# In about one start of twelve on an M1 Pro the graphics chip hangs as the world appears, and hangs again in every frame. In a
+# few, the picture stops for good while the game loads. The engine writes either into SVX_HANG_FILE. Only the first five
+# minutes are watched, so that nobody is thrown out of a game, and only two more starts are made for it.
+beside="$engine/target/x86_64-pc-windows-gnullvm/release" modded=0
+if [[ "${WINEDLLOVERRIDES:-}" == *xinput1_4* ]]; then modded=1; fi
+ready() { grep -q 'probe deferred' "$beside/vise.log" 2>/dev/null && { [[ ! -f "${SILVEX_MODS}/ViceHook.dll" ]] || grep -q 'ready: console' "${SILVEX_MODS}/ViceHook.log" 2>/dev/null; }; }
+export SVX_HANG_FILE="${TMPDIR:-/tmp/}silvex-hang.$$"
+# Right after an update macOS looks through all the new files (Spotlight, XProtect). The first start or two then froze, or the mods
+# blocked each other. The game waits for that, a minute and a half at the most.
+if [[ "${SILVEX_CALM_START:-1}" == 1 ]]; then
+  for (( i = 0; i < 45; i++ )); do
+    busy=$(/bin/ps -Ao %cpu=,comm= | /usr/bin/awk '/mds_stores|\/mds$|mdworker|fseventsd|syspolicyd|XProtect|Xprotect/ { s += $1 } END { printf "%d", s }')
+    if (( busy <= 60 )); then break; fi
+    if (( i == 0 )); then print 'macOS is still looking through new files. The game starts in a moment.'; fi
+    sleep 2
   done
 fi
-exec ./tools/macos/repro-native.sh "$exe"
+blocks=0 hangs=0
+for try in {1..9}; do
+  rm -f "$SVX_HANG_FILE"
+  if (( modded )); then rm -f "$beside/vise.log" "${SILVEX_MODS}/ViceHook.log"; fi
+  unsetopt bg_nice # or the shell gives the game a lower priority than everything else on the Mac
+  ./tools/macos/repro-native.sh "$exe" & game=$!
+  # Stop in the app ends this script: the game has to go with it.
+  trap 'WINEPREFIX="$engine/target/wineprefix-play" "$engine/target/wine-cx/bin/wineserver" -k 2>/dev/null || true; kill $game 2>/dev/null || true; rm -f "$SVX_HANG_FILE"; exit 143' TERM INT HUP
+  why='' hung=0 last=0
+  if (( modded )); then
+    while kill -0 $game 2>/dev/null && [[ ! -s "$beside/vise.log" ]]; do sleep 0.5; done
+    for (( i = 0; i < 30; i++ )); do ready && break; kill -0 $game 2>/dev/null || break; sleep 0.5; done
+    ready || why='The mods blocked each other.'
+  fi
+  if [[ -z "$why" ]]; then
+    for (( i = 0; i < 150; i++ )); do
+      kill -0 $game 2>/dev/null || break
+      if [[ -s "$SVX_HANG_FILE" ]]; then
+        hung=1 why='The picture stopped while the game was loading.'
+        if [[ "$(<"$SVX_HANG_FILE")" == gpu* ]]; then why='The graphics chip hung at the start.'; fi
+        break
+      fi
+      sleep 2
+    done
+  fi
+  # Four more starts for the mods and four more for the rest: each has its own count.
+  if (( hung )); then hangs=$(( hangs + 1 )); if (( hangs > 4 )); then last=1; fi
+  elif [[ -n "$why" ]]; then blocks=$(( blocks + 1 )); if (( blocks > 4 )); then last=1; fi; fi
+  if [[ -z "$why" ]] || (( last )) || ! kill -0 $game 2>/dev/null; then
+    code=0; wait $game || code=$?
+    # A forwarded signal ends the first wait early. Stay until the game is gone.
+    while kill -0 $game 2>/dev/null; do code=0; wait $game || code=$?; done
+    rm -f "$SVX_HANG_FILE"; exit $code
+  fi
+  print "$why Starting again ($try)."
+  WINEPREFIX="$engine/target/wineprefix-play" "$engine/target/wine-cx/bin/wineserver" -k 2>/dev/null || true
+  for (( i = 0; i < 16; i++ )); do kill -0 $game 2>/dev/null || break; sleep 0.5; done
+  kill $game 2>/dev/null || true; wait $game 2>/dev/null || true
+done

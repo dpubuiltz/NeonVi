@@ -33,6 +33,22 @@ struct ModsPage: View {
             }.padding(.vertical,10).frame(minHeight:58)
         }.containerValue(\.isLine,true)
     }
+    /// The mods that come through VISE, Superman for one. They are switched together.
+    private var viseRow:some View {
+        HStack(spacing:14) {
+            Image(systemName:"puzzlepiece.extension.fill").font(.system(size:16,weight:.semibold)).foregroundStyle(Color.accentBlue).frame(width:22)
+            VStack(alignment:.leading,spacing:3) {
+                Text(verbatim:store.mods.viseNames).font(.system(size:14,weight:.medium)).lineLimit(1)
+                Text(tr:"Comes with VISE, a loader of its own. Starts with the game.").font(.system(size:12)).foregroundStyle(Color.soft).lineLimit(2)
+            }
+            Spacer(minLength:12)
+            HStack(spacing:8) {
+                if let file = store.mods.viseSettings.first { Button(tr("Settings")) { NSWorkspace.shared.open(file) }.help(tr("Opens the mod's own settings file.")) }
+                Button(tr("Remove")) { store.removeVise() }.disabled(store.locked)
+                Toggle(isOn:Binding(get:{ store.mods.viseOn },set:{ store.setVise($0) })) { Text(verbatim:store.mods.viseNames) }.toggleStyle(.switch).labelsHidden().disabled(store.locked).padding(.leading,6)
+            }.glassButton().fixedSize()
+        }.padding(.vertical,10).frame(minHeight:58).containerValue(\.isLine,true)
+    }
     private var empty:some View {
         let shape = Cut(corner:(20)*0.72)
         return VStack(spacing:10) {
@@ -47,16 +63,17 @@ struct ModsPage: View {
     }
     var body:some View {
         PageView(title:"Mods",detail:"Silvex loads them when the game starts. Your game's files are never changed.",sticker:.puzzle) {
-            if !store.mods.mods.isEmpty {
+            if !store.mods.isEmpty {
                 Text(tr:"Use mods").font(.system(size:13)).foregroundStyle(Color.soft)
                 Toggle(tr("Use mods"),isOn:Binding(get:{ store.mods.isOn },set:{ store.setMods($0) })).toggleStyle(.switch).labelsHidden().disabled(store.locked)
                 Button(tr("Add a Mod…")) { store.pickMod() }.glassButton(blue:true).disabled(store.locked || !store.modernEngine).padding(.leading,8)
             }
         } content: {
             if !store.modernEngine { Note("Mods need the engine that comes with Silvex. Install it in Setup.") }
-            if store.mods.mods.isEmpty { empty } else {
+            if store.mods.isEmpty { empty } else {
                 Heading("Your mods","puzzlepiece.extension.fill")
                 ForEach(store.mods.mods) { row($0).opacity(store.mods.isOn ? 1:0.5) }
+                if store.mods.hasVise { viseRow.opacity(store.mods.isOn ? 1:0.5) }
                 if store.mods.hasHost {
                     Row(title:"ViceHook \(store.mods.hostVersion ?? "")",detail:"Loads by itself when a mod needs it. The newest one you added is kept.") { EmptyView() }
                 }
@@ -64,7 +81,7 @@ struct ModsPage: View {
                 Button(tr("Show in Finder")) { store.showMods() }.glassButton().padding(.top,16)
             }
             Heading("What works","checkmark.seal.fill")
-            Note("Plugins that change how the game plays: .dll and .asi files, also ones made for ViceHook. The game has to be the version the mod was made for.")
+            Note("Plugins that change how the game plays: .dll and .asi files, also ones made for ViceHook, and VISE with its packages, such as Superman. The game has to be the version the mod was made for.")
             Note("What does not: mods that replace files inside the game (.rpf), and ones for Windows graphics such as ReShade.")
             Note("A mod is a program. It can read the files on your Mac and use the internet, so add only mods you trust. Back up your saves first, and turn mods off if the game stops.")
         }

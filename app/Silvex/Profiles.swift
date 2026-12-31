@@ -97,7 +97,7 @@ struct Graphics: Codable, Equatable {
     // Ours: the mode for M1 and M2. It stays this mode when its own options change.
     var earlyMode: Bool?
     /// The render scale that belongs to a finished size in that mode. 0 is faster, 1 balanced, 2 sharper: about as many pixels each time.
-    static func share(_ size: Output,_ level: Int) -> Int { size == .qhd ? [43,45,49][level] : max(45,Int(([486.0,540,626][level]/Double(size.rawValue)*100).rounded())) }
+    static func share(_ size: Output,_ level: Int) -> Int { size == .qhd ? [38,41,45][level] : max(45,Int(([486.0,540,626][level]/Double(size.rawValue)*100).rounded())) }
     var fineness: Int { (0...2).min { abs(Self.share(output,$0)-percent) < abs(Self.share(output,$1)-percent) } ?? 1 }
     mutating func fit(_ size: Output,_ level: Int) { output = size; upscalerMode = nil; scale = Self.share(size,level) }
     // The game's own quality levels above Series S. Off unless turned on.
@@ -345,7 +345,7 @@ struct Graphics: Codable, Equatable {
         if isQuick { env["SVX_FG_AHEAD"] = "1" }
         if fg, method != nil { env["SILVEX_FG_METHOD"] = making.rawValue }
         if Self.early && fasterShapes == false { env["SILVEX_SHAPES"] = "0" }
-        if fg, calmTurns == true { env["SILVEX_CALM_TURNS"] = "1" }
+        if fg, calmTurns ?? Self.early { env["SILVEX_CALM_TURNS"] = "1" }
         if let fullFrames { env["SILVEX_FULL_FRAMES"] = fullFrames ? "1":"0" }
         if let lighterLoad { env["SILVEX_LIGHTER_LOAD"] = lighterLoad ? "1":"0" }
         for (name,on) in [("STEADY_EDGES",edges),("SMOOTH_LIGHT",light),("SMOOTH_GLASS",glass)] where on {

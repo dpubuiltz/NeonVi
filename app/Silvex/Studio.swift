@@ -247,7 +247,7 @@ struct GraphicsPanel: View {
             }
             option("Lighter load",Graphics.early ? "The processor waits instead of asking all the time. A little cooler" : "The processor waits instead of asking all the time. Tested on an M1 Pro so far",\.lighterLoad,usual:Graphics.early)
             if config.fg {
-                option("Calm sudden turns","Fewer torn outlines when a turn starts suddenly. Long quick turns stay as they are",\.calmTurns,usual:false)
+                option("Calm sudden turns","Fewer torn outlines when a turn starts suddenly. Long quick turns stay as they are",\.calmTurns,usual:Graphics.early)
             }
             if Graphics.early {
                 option("Faster shapes","Made for M1 and M2: about a quarter more real frames. Prepared once, in about 8 minutes",\.fasterShapes)
